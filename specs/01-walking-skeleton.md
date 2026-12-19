@@ -1,0 +1,311 @@
+# Spec 01: Walking Skeleton
+
+- **Status:** Draft
+- **Capability:** `platform`
+- **Amends:** none
+- **Related ADRs:** [ADR-002](../docs/adr/002-technology-stack.md) (stack), [ADR-004](../docs/adr/004-data-model-occasions-claims.md) (zero-leakage contract guard). [ADR-003](../docs/adr/003-authentication-and-sessions.md) is out of scope here (no authentication in the skeleton).
+
+## Objective
+The thinnest end-to-end slice of the product: a Protobuf contract, a Go ConnectRPC handler, PostgreSQL, a generated TypeScript client and a React SPA embedded in a distroless binary. It is driven by operational `mise` tasks, runs locally with Docker Compose, and is gated by CI.
+
+It contains no domain features and no authentication. Its purpose is to fix the repository layout, the codegen pipeline, the verification loop and the delivery pipeline, so that later specs only add behavior.
+
+Delivery is split into three independently mergeable slices (see [section 6](#6-prerequisite-slices-and-merge-order)) after one prerequisite policy PR.
+
+## Interface Contracts
+
+### Protobuf
+- `proto/giftlist/health/v1/health.proto`, package `giftlist.health.v1`:
+  - `HealthService.Check(CheckRequest) returns (CheckResponse)`.
+  - `CheckResponse { ServingStatus status = 1; ServingStatus database = 2; }`.
+  - `enum ServingStatus { SERVING_STATUS_UNSPECIFIED = 0; SERVING_STATUS_SERVING = 1; SERVING_STATUS_NOT_SERVING = 2; }`.
+  - The RPC is a plain POST: no `NO_SIDE_EFFECTS` and no GET, so it is never cacheable (ADR-004).
+  - A custom proto is used instead of `grpc.health.v1` so that the skeleton exercises the Go and TypeScript codegen for our own package.
+- `proto/giftlist/options/v1/audience.proto` defines the contract-guard annotations (ADR-004, layer 2):
+  - a message option `audience` of enum type `Audience { UNSPECIFIED, PUBLIC, OWNER, VIEWER }`;
+  - a `claim_data` marker, usable as a message option and as a field option.
+- All health messages are annotated `audience = PUBLIC`.
+
+### HTTP surface
+One binary listening on `HTTP_ADDR` (default `:8080`):
+- Connect routes under `/giftlist.*`.
+- The SPA at `/`, with an `index.html` fallback for client-side routes.
+- A missing file under `/assets/*` returns `404`, never the `index.html` fallback.
+- Every Connect response carries `Cache-Control: private, no-store` and `Vary: Cookie` (ADR-004, HTTP caching).
+
+### CLI
+- `app serve` (default): runs the HTTP server.
+- `app migrate up|down|status`: runs the goose migrations embedded in the binary, using `MIGRATE_DATABASE_URL`.
+- `app healthcheck`: calls `HealthService.Check` on the local server and exits `0` when both statuses are `SERVING`, otherwise `1`. It exists because the distroless image has no shell and no curl; Compose uses it as the container healthcheck.
+
+### Configuration (12-factor, environment only)
+| Variable | Used by | Meaning |
+|---|---|---|
+| `HTTP_ADDR` | serve, healthcheck | listen address, default `:8080` |
+| `DATABASE_URL` | serve | DSN of the runtime role `giftlist_app` |
+| `MIGRATE_DATABASE_URL` | migrate | DSN of the owner role `giftlist_owner` |
+| `LOG_LEVEL` | all | `debug`, `info` (default), `warn`, `error` |
+
+Logs are JSON through `log/slog`. DSNs and passwords are never logged.
+
+### Database
+- Roles, created by `db/init/01-roles.sql`:
+  - `giftlist_owner` owns the schema and runs migrations;
+  - `giftlist_app` is the runtime role, is not the owner and never holds DDL rights (ADR-004).
+- `db/init/01-roles.sql` is the **single source** for the roles. Compose mounts it into `/docker-entrypoint-initdb.d`, and the testcontainers setup applies the same file. There are no inline copies.
+- Migration `db/migrations/00001_init.sql` (goose, reversible): schema privileges and default privileges granting `giftlist_app` DML only.
+- `db/queries/health.sql` holds one sqlc query, `Ping :one`, used by the health handler.
+- The domain schema (families, wishlists, claims, RLS policies) is out of scope.
+
+### `mise` tasks
+These replace the placeholders in `mise.toml`.
+
+| Task | Behavior | Needs Docker |
+|---|---|---|
+| `gen` | `buf generate` + `sqlc generate` | no |
+| `gen:check` | `gen`, then `git diff --exit-code` on generated paths | no |
+| `lint` | `buf lint`, `buf format --diff --exit-code`, `golangci-lint run ./...`, web lint + `tsc --noEmit` | no |
+| `test:unit` | `go test ./...` and Vitest | no |
+| `test:integration` | `go test -tags integration ./...` (testcontainers) | yes |
+| `test` | `test:unit` then `test:integration` | yes |
+| `build` | build the SPA, then the Go binary with `-trimpath` into `bin/app` | no |
+| `build:image` | `docker build` of the production image | yes |
+| `dev` | `docker compose up --build` | yes |
+| `dev:web` | Vite dev server with HMR, proxying Connect calls to `:8080` | no |
+| `e2e` | compose up, wait until healthy, run Playwright, compose down | yes |
+
+### Image
+- Multi-stage `Dockerfile`:
+  - a Node/pnpm stage builds `web/dist`;
+  - a Go stage builds with `GOOS=linux GOARCH=amd64 GOAMD64=v1 CGO_ENABLED=0 -trimpath`, embedding `web/dist`.
+- Final stage `gcr.io/distroless/static-debian13:nonroot`, running as uid 65532.
+- Base images are pinned by digest in the `Dockerfile`.
+
+### Docker Compose (`compose.yaml`)
+- `db`: `postgres:18.7` pinned by digest, a `pg_isready` healthcheck, a named volume, published on `127.0.0.1:5432` only, `db/init/01-roles.sql` mounted into the init directory.
+- `migrate`: the app image running `app migrate up` with the owner DSN; starts when `db` is healthy and must complete successfully.
+- `app`: starts when `migrate` has completed successfully; published on `127.0.0.1:8080` only; healthcheck `app healthcheck`.
+- Default passwords are local-only values supplied with `${VAR:-default}` and are documented as non-secret. No `.env` file is needed or read.
+
+### Continuous integration
+Each job arrives with the slice whose code it gates. All jobs run on `ubuntu-24.04`, install the toolchain with `jdx/mise-action` pinned by commit SHA, and cache the Go and pnpm stores. They sit next to the existing `hygiene` job in `.github/workflows/ci.yml`.
+
+| Job | Slice A | Slice B | Slice C |
+|---|---|---|---|
+| `lint` | `buf lint` and format, `golangci-lint`, `gen:check` | adds web lint, `tsc --noEmit`, TS gen check | adds `buf breaking` |
+| `test` | Go unit and integration (testcontainers on the runner's Docker) | adds Vitest | |
+| `build` | | image build, `go version -m` settings check, container smoke test (db + migrate + app + `app healthcheck`) | |
+
+Required checks are added to the ruleset on `main` incrementally by the user, each after the job's first green run on its slice PR:
+- `lint` and `test` when slice A closes;
+- `build` when slice B closes;
+- slice C verifies the final set: `hygiene`, `lint`, `test`, `build`.
+
+### Dependabot (slice C)
+`.github/dependabot.yml` gains the `gomod`, `npm` (directory `web`), `docker` (Dockerfile) and `docker-compose` (image digests live in `compose.yaml`) ecosystems, all weekly, with the `chore(deps)` commit prefix. Updates are grouped to limit noise: one group per ecosystem for minor and patch updates (`patterns: ["*"]`, `update-types: [minor, patch]`); major updates stay as individual PRs. The existing `github-actions` entry gets the same group. During implementation, verify that the `docker-compose` ecosystem is supported and covers digests.
+
+### Repository hygiene
+- `.gitignore` gains the stack entries: `bin/`, `web/node_modules/`, `web/dist/`, Playwright and coverage output.
+- `.gitattributes` marks generated directories `linguist-generated`.
+
+## Execution Flow & Edge Cases
+- **Startup order:** `db` healthy, then `migrate` completes, then `app` starts.
+- **Database unavailable:** `Check` still answers `OK` at the transport level, with `status = NOT_SERVING` and `database = NOT_SERVING`, after a 2 s ping timeout. `app healthcheck` exits `1`.
+- **Missing configuration:** `serve` without `DATABASE_URL`, or `migrate` without `MIGRATE_DATABASE_URL`, exits non-zero with a clear message that echoes no value.
+- **Shutdown:** on `SIGTERM` the server stops accepting connections, drains in-flight requests and exits `0` within 10 s.
+- **SPA routing:** unknown non-asset paths get `index.html`; unknown `/assets/*` paths get `404`.
+- **Migrations:** running `migrate up` twice is a no-op. `down` reverts the initial migration cleanly.
+- **`buf breaking` on the first run:** if the base ref has no `proto/` directory, the check is skipped with a notice instead of failing.
+- **Embed before the SPA exists (slice A):** the Go package embedding `web/dist` must compile before the SPA does. A placeholder `web/dist/index.html` (or a build tag) covers this; the choice is made in the slice's plan.
+
+## Open questions
+Each question has a recommendation. They are resolved when the spec moves to Approved.
+
+### 1. Is generated code committed, or generated in CI/build?
+**Recommendation: commit it** (`internal/gen/` for Go Protobuf/Connect and sqlc output, `web/src/gen/` for TypeScript), with a `gen:check` drift gate in CI.
+- Contract changes become visible in PR diffs, which is the point of a contract-first workflow.
+- Agents read the real generated types instead of guessing them.
+- `go build`, `go test` and the sandboxed loop need no codegen step and no extra tools.
+- Cost: noisier diffs, mitigated by `linguist-generated` and by never editing generated files by hand (AGENTS.md).
+
+### 2. How are the protoc plugins pinned (Go and TypeScript)?
+**Recommendation: local plugins only, no BSR remote plugins.** This is deterministic, works offline and has no rate limits.
+- **Go:** `protoc-gen-go` and `protoc-gen-connect-go` are `tool` directives in `go.mod`, invoked from `buf.gen.yaml` as `local: ["go", "tool", "protoc-gen-go"]` (and likewise for Connect). `go.mod` and `go.sum` lock the versions.
+- **TypeScript:** `@bufbuild/protoc-gen-es` is an exact-pinned devDependency in `web/package.json`, locked by the pnpm lockfile. protobuf-es v2 emits the service descriptors that connect-web and connect-query v2 consume, so no separate Connect plugin is expected; verify during implementation.
+- **Buf CLI:** pinned in `mise.toml`.
+
+### 3. `buf breaking` baseline strategy
+**Recommendation:** compare against the merge base, in category `WIRE_JSON`.
+- On PRs: against the merge-base commit, `.git#ref=<base sha>,subdir=proto`.
+- On pushes to `main`: against `HEAD~1`.
+- `WIRE_JSON` rather than `FILE`: the server and the SPA are regenerated together, so source-level breaks are harmless. The real risk is a stale SPA bundle in a browser talking JSON to a newer server.
+- An intentional break goes through a new package version (`v2`), never a bypass.
+- No BSR module publishing.
+
+### 4. Repository layout
+**Recommendation:**
+```
+cmd/app/                  main and subcommands (serve, migrate, healthcheck)
+internal/server/          HTTP mux, middleware, SPA handler
+internal/health/          HealthService implementation
+internal/platform/db/     pgx pool (per-request transaction wrapper comes later)
+internal/contractguard/   contract-guard harness (question 5)
+internal/gen/             generated Go (Protobuf, Connect, sqlc)
+proto/giftlist/...        Buf module (buf.yaml and buf.gen.yaml at the repo root)
+db/migrations/            goose migrations
+db/queries/               sqlc queries (sqlc.yaml at the repo root)
+db/init/                  01-roles.sql, the single source for DB roles
+web/                      Vite SPA; web/embed.go (package web, //go:embed all:dist)
+Dockerfile, compose.yaml
+```
+Go module path: `github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab`. A single module at the repository root; `web/` is its own pnpm project.
+
+### 5. How is the zero-leakage contract guard scaffolded?
+**Recommendation: a Go test (`internal/contractguard`), not a Buf check plugin.** Only the hook is built now, not the logic.
+- The harness walks `protoregistry.GlobalFiles` for `giftlist.*` files and visits messages transitively, including nested and shared submessages.
+- It needs no new dependency or plugin binary and runs in the fast `go test` loop. If it later moves to a Buf plugin, that goes through an ADR when it adds a dependency.
+- Now: the option protos, the `PUBLIC` annotation on the health messages, and a harness that asserts it saw at least one `giftlist` file, so it cannot pass vacuously. The rule function returns no violations and documents where the first claims spec must fill in "no `claim_data` reachable from an `OWNER` message". No `t.Skip`.
+- The metamorphic owner-response test is not scaffolded here; it needs claims to exist.
+- This resolves the follow-up that ADR-004 assigned to this spec.
+
+### 6. Are migrations run at app startup or as a one-shot job?
+**Recommendation: a one-shot `app migrate up`** (a separate Compose service using the owner DSN), never on app startup. The runtime role then never needs DDL rights, which keeps the role split from ADR-004 meaningful.
+
+### 7. Which frontend linter?
+**Recommendation: Biome plus `tsc --noEmit`.** Biome does not depend on the TypeScript compiler API, which matters with the TypeScript 7 native compiler. Fall back to ESLint with typescript-eslint if it supports TypeScript 7 by implementation time.
+
+### 8. How may agents run Docker (Compose, testcontainers, image build)?
+- **Risk:** access to the Docker socket is root-equivalent. A command that reaches `/var/run/docker.sock` could run `docker run -v /:/host …` and read `~/.ssh` or `~/.config/gh`, which the Claude Code sandbox hides. That would bypass both the sandbox and the deny rules.
+- **Recommendation:**
+  - Never expose the socket to the sandbox (no `allowUnixSockets` for `docker.sock`).
+  - Docker-dependent commands run **outside the sandbox with per-command approval**: listed under `excludedCommands` and in the `ask` rules.
+  - Docker-free checks stay sandboxed and auto-allowed: `gen`, `lint`, `test:unit`, `build`.
+  - The user runs `mise run test`, `test:integration` and `e2e` themselves (`! mise run test`), or approves them once per session.
+- **Proposed `.claude/settings.json` changes** (status: **proposed, unverified**; not applied by this spec):
+  ```jsonc
+  {
+    "permissions": {
+      "ask": [
+        // existing entries, plus:
+        "Bash(docker *)", "Bash(docker-compose *)",
+        "Bash(mise run test)", "Bash(mise run test:integration*)",
+        "Bash(mise run dev*)", "Bash(mise run e2e*)", "Bash(mise run build:image*)"
+      ],
+      "deny": [
+        // existing entries, plus:
+        "Bash(docker run *--privileged*)", "Bash(docker run *-v /:*)",
+        "Bash(docker run *--volume /:*)", "Bash(docker run *--pid=host*)"
+      ]
+    },
+    "sandbox": {
+      "excludedCommands": [
+        "docker", "docker compose", "mise run test", "mise run test:integration",
+        "mise run dev", "mise run e2e", "mise run build:image"
+      ],
+      "network": {
+        "allowedDomains": [
+          "proxy.golang.org", "sum.golang.org", "registry.npmjs.org",
+          "github.com", "api.github.com",
+          "objects.githubusercontent.com", "release-assets.githubusercontent.com"
+        ]
+      }
+    }
+  }
+  ```
+  The deny patterns are best effort: string matching can be evaded. The real control is human approval of each Docker command, plus reviewing what the Compose, Dockerfile and testcontainers code mounts.
+- **Sandbox network allowlist for the Docker-free loop** (same status):
+  - Go: `proxy.golang.org` (module proxy) and `sum.golang.org` (checksum database).
+  - npm: `registry.npmjs.org`.
+  - mise tool downloads: `github.com`, `api.github.com`, `objects.githubusercontent.com` and `release-assets.githubusercontent.com` for GitHub release assets and their redirects. If `mise install` runs inside the sandbox, the upstream hosts of the Go and Node backends (`go.dev`/`dl.google.com`, `nodejs.org`) are needed too.
+  - No `buf.build`: plugins are local and there are no BSR dependencies.
+  - Keep the list minimal, with no wildcard registries. Any host added later needs a one-line justification in the commit body.
+- **Trade-off for the agent loop:**
+  - The fast inner loop (compile, lint, unit tests) stays autonomous.
+  - Integration tests, image builds and e2e need a human approval or a user-run command, so those failures surface later and cost more round-trips.
+  - Mitigation: keep most logic unit-testable without Docker (testcontainers tests sit behind the `integration` build tag), and let CI run the full suite on every push from slice A on.
+- **Rollout:** applied by hand by the user in the prerequisite PR (section 6), because `.claude/settings.json` is in the sandbox `denyWrite`. Before that PR, the key names (`excludedCommands`, `network.allowedDomains`, the `ask` and `deny` pattern syntax) and the exact host list are checked against the current Claude Code docs, and this block is updated from "proposed, unverified" to final.
+- **Rejected options:**
+  - `allowUnixSockets` for `docker.sock`: silent root-equivalence.
+  - Rootless Docker or Podman: lower risk but a toolchain change; a possible future ADR.
+
+## Acceptance Criteria
+Written as Given/When/Then and grouped by the slice that closes them.
+
+### Slice A: backend, database, codegen, mise tasks, contract-guard scaffold
+- **AC-01** Given a clean checkout, when `mise run gen:check` runs, then it exits 0 and leaves the Go Protobuf, Connect and sqlc output unchanged.
+- **AC-02** Given the Go code and the proto module, when `mise run lint` runs, then `buf lint`, `buf format` and `golangci-lint` all pass.
+- **AC-03** Given the Go code, when `mise run test:unit` runs inside the sandbox without Docker, then it passes; and when `mise run test:integration` runs with Docker, then the testcontainers tests pass.
+- **AC-04** Given `mise run build`, when `go version -m bin/app` runs, then it reports `CGO_ENABLED=0` and `GOAMD64=v1`.
+- **AC-05** Given the app is running against a migrated database, when a client calls `HealthService.Check` over Connect JSON, then the response is `status = SERVING` and `database = SERVING`.
+- **AC-06** Given the database is unreachable, when `Check` is called, then it answers within 2 s with `database = NOT_SERVING` and `status = NOT_SERVING`, and `app healthcheck` exits 1.
+- **AC-07** Given a fresh PostgreSQL 18.7, when `migrate up`, `migrate down` and `migrate up` run in turn, then each succeeds; and when `migrate up` runs once more, then it changes nothing.
+- **AC-08** Given a database initialised from `db/init/01-roles.sql` (the same file in Compose and in the testcontainers setup) and migrated, when connected as `giftlist_app`, then that role is not the schema owner and `CREATE TABLE` fails.
+- **AC-09** Given a Connect response, when its headers are inspected, then it carries `Cache-Control: private, no-store` and `Vary: Cookie`.
+- **AC-10** Given the server is serving requests, when it receives `SIGTERM`, then it drains in-flight requests and exits 0 within 10 s.
+- **AC-11** Given `DATABASE_URL` is missing, when `app serve` starts, then it exits non-zero with a clear message; and given any configuration, when the app logs at any level, then no DSN password appears in the output.
+- **AC-12** Given the contract-guard harness, when it runs, then it has visited at least one `giftlist` proto file, reports zero violations, and every health message carries `audience = PUBLIC`.
+- **AC-13** Given a PR, when CI runs, then the `lint` and `test` jobs run; and a lint error, a failing Go unit or integration test, or generated-code drift makes the PR fail.
+
+Slice A keeps a placeholder `web/dist/index.html` (or a build tag) so that `go:embed` compiles before the SPA exists.
+
+### Slice B: SPA embed, image, Compose, e2e
+- **AC-14** Given the Protobuf contract, when `mise run gen:check` runs, then the TypeScript stubs are reproducible too; and web lint, `tsc --noEmit` and Vitest pass.
+- **AC-15** Given the built binary, when `/` and a client-side route are requested, then both return `index.html`; and when a missing `/assets/*` file is requested, then it returns 404.
+- **AC-16** Given the SPA is loaded and the API is healthy, when the page renders, then it shows the health status obtained through the generated client.
+- **AC-17** Given the production image, when it is inspected, then it is distroless, runs as uid 65532, contains no shell, is smaller than 50 MB, and the binary targets `linux/amd64` with the build settings of AC-04.
+- **AC-18** Given a clean checkout with Docker, when `mise run dev` runs, then `db`, `migrate` and `app` start in that order and the app is healthy on `127.0.0.1:8080` within 60 s.
+- **AC-19** Given the Compose stack is up, when `mise run e2e` runs, then Playwright observes `SERVING` on the page. This runs locally only; e2e in CI is out of scope.
+- **AC-20** Given a PR, when CI runs, then the `build` job (image build, `go version -m` check, container smoke test) runs, and `lint` and `test` also cover web lint, typecheck, TypeScript gen drift and Vitest; any failure fails the PR.
+
+### Slice C: contract governance and enforcement
+- **AC-21** Given a PR that removes a proto field present on the base ref, when CI runs, then `buf breaking` in the `lint` job fails.
+- **AC-22** Given `.github/dependabot.yml`, when it is validated, then it declares grouped weekly updates for `github-actions`, `gomod`, `npm`, `docker` and `docker-compose`.
+- **AC-23** Given slices A and B have closed, when the ruleset on `main` is inspected, then it requires exactly `hygiene`, `lint`, `test` and `build`. The user adds them incrementally; this is checked manually in the repository settings.
+
+## 6. Prerequisite, slices and merge order
+- **P0, prerequisite (before slice A):**
+  - A small PR (`chore/agent-docker-policy`) puts the open-question-8 settings in `.claude/settings.json`: Docker `ask` and `deny` rules, `excludedCommands`, and the sandbox network allowlist for the Docker-free loop.
+  - The user applies it by hand: the file is in the sandbox `denyWrite`, so an agent may only prepare the diff as text.
+  - Before it, every key and the host list are checked against the current Claude Code docs, and open question 8 is updated from "proposed, unverified" to final.
+- **Slices:** one spec, one short-lived branch and PR per slice, in the order A, B, C: `feat/01a-backend`, `feat/01b-spa-image`, `feat/01c-contract-governance`. Each is rebased on `main` and merged fast-forward only.
+- **No slice merges code that CI does not run:**
+  - A adds `lint` and `test` for everything it introduces. When A closes, the user makes `lint` and `test` required in the ruleset on `main`, after their first green run.
+  - B adds `build` and extends `lint` and `test` to the web. When B closes, the user makes `build` required.
+  - C adds no application code. It adds `buf breaking` and Dependabot, and verifies the final required set (AC-23).
+- Each slice leaves `main` green (`hygiene` plus the jobs that exist at that point).
+- The spec stays Approved, not Implemented, until C merges. Each slice PR lists the ACs it closes.
+
+## 7. Test Plan
+| ACs | Level | Where |
+|---|---|---|
+| AC-01, AC-14 (gen part) | task check | `mise run gen:check`, CI `lint` |
+| AC-02 | lint | `mise run lint`, CI `lint` |
+| AC-03, AC-05, AC-06, AC-07, AC-08, AC-09, AC-10, AC-11 | Go unit and integration | `internal/...`, `cmd/app`; integration tests under the `integration` build tag |
+| AC-04, AC-17 | build inspection | `go version -m`, `docker image inspect` in CI `build` |
+| AC-12 | Go unit | `internal/contractguard` |
+| AC-14 (web part), AC-16 | Vitest | `web/` |
+| AC-15 | Go integration | `internal/server` against the embedded assets |
+| AC-18 | smoke | CI `build` smoke test; locally `mise run dev` |
+| AC-19 | e2e | Playwright, `mise run e2e` |
+| AC-13, AC-20, AC-21 | CI | the slice PR itself, plus a deliberately failing change |
+| AC-22 | config validation | Dependabot's config check on the PR |
+| AC-23 | manual | repository ruleset settings |
+
+- Test names carry the AC ID (for example `TestHealth_AC05_ServingWithDatabase`; Playwright `test('AC-19 …')`).
+- CI ACs (AC-13, AC-20, AC-21) are verified on the slice PR and with a throwaway draft PR from a `spike/*` branch that breaks the check on purpose and is closed without merging, so the slice's history stays clean. Opening it needs the user's OK.
+
+## 8. Manual verification (not an AC; does not gate CI)
+- **MV-01:** on the Synology DS920+, confirm that `grep -c avx /proc/cpuinfo` prints `0`. Run the built image against a temporary PostgreSQL 18.7 container, then check that `app healthcheck` exits 0 and that `Check` returns `SERVING`.
+- Record the date and result in this spec. This closes the ADR-002 follow-up ("Check: `grep -c avx /proc/cpuinfo` on the DS920+, and run the distroless image there"). A follow-up is not the decision, so the Accepted ADR is not edited.
+
+## 9. On reaching Implemented
+- Update the `Commands` section of `AGENTS.md`: the tasks are operational (drop "tasks become operative with spec 01"), `test:unit` and `test:integration` are listed, and the Docker approval rule from open question 8 is added (Docker-dependent tasks need approval or are run by the user).
+- Set this spec to Implemented, link the tests to the AC IDs, and update the README status.
+
+## Out of scope
+- Authentication and sessions (ADR-003).
+- Domain tables and RLS policies, including the per-request `app.member_id` transaction wrapper.
+- The metamorphic zero-leakage test, which needs claims.
+- e2e in CI.
+- Deployment target and Cloudflare Tunnel.
+- A CI checker linking AC IDs to tests (ADR-001 follow-up).
