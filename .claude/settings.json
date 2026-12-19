@@ -28,6 +28,13 @@
     "enabled": true,
     "autoAllowBashIfSandboxed": true,
     "filesystem": {
+      "denyRead": [
+        "./.env",
+        "./.env.local",
+        "./.env.development",
+        "./.env.production",
+        "./.env.test"
+      ],
       "denyWrite": [
         "./.claude/settings.json",
         "./.claude/settings.local.json"
