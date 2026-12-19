@@ -1,18 +1,18 @@
 # Spec 01: Walking Skeleton
 
-- **Status:** Draft
+- **Status:** Approved
 - **Capability:** `platform`
 - **Amends:** none
 - **Related ADRs:** [ADR-002](../docs/adr/002-technology-stack.md) (stack), [ADR-004](../docs/adr/004-data-model-occasions-claims.md) (zero-leakage contract guard). [ADR-003](../docs/adr/003-authentication-and-sessions.md) is out of scope here (no authentication in the skeleton).
 
-## Objective
+## 1. Objective
 The thinnest end-to-end slice of the product: a Protobuf contract, a Go ConnectRPC handler, PostgreSQL, a generated TypeScript client and a React SPA embedded in a distroless binary. It is driven by operational `mise` tasks, runs locally with Docker Compose, and is gated by CI.
 
 It contains no domain features and no authentication. Its purpose is to fix the repository layout, the codegen pipeline, the verification loop and the delivery pipeline, so that later specs only add behavior.
 
 Delivery is split into three independently mergeable slices (see [section 6](#6-prerequisite-slices-and-merge-order)) after one prerequisite policy PR.
 
-## Interface Contracts
+## 2. Interface Contracts
 
 ### Protobuf
 - `proto/giftlist/health/v1/health.proto`, package `giftlist.health.v1`:
@@ -68,7 +68,7 @@ These replace the placeholders in `mise.toml`.
 | `test:unit` | `go test ./...` and Vitest | no |
 | `test:integration` | `go test -tags integration ./...` (testcontainers) | yes |
 | `test` | `test:unit` then `test:integration` | yes |
-| `build` | build the SPA, then the Go binary with `-trimpath` into `bin/app` | no |
+| `build` | build the SPA, then the Go binary with `-trimpath` and `-tags spa` into `bin/app` (slice A has no SPA yet: it builds the Go binary with the stub) | no |
 | `build:image` | `docker build` of the production image | yes |
 | `dev` | `docker compose up --build` | yes |
 | `dev:web` | Vite dev server with HMR, proxying Connect calls to `:8080` | no |
@@ -77,7 +77,7 @@ These replace the placeholders in `mise.toml`.
 ### Image
 - Multi-stage `Dockerfile`:
   - a Node/pnpm stage builds `web/dist`;
-  - a Go stage builds with `GOOS=linux GOARCH=amd64 GOAMD64=v1 CGO_ENABLED=0 -trimpath`, embedding `web/dist`.
+  - a Go stage builds with `GOOS=linux GOARCH=amd64 GOAMD64=v1 CGO_ENABLED=0 -trimpath -tags spa`, embedding `web/dist`.
 - Final stage `gcr.io/distroless/static-debian13:nonroot`, running as uid 65532.
 - Base images are pinned by digest in the `Dockerfile`.
 
@@ -108,7 +108,7 @@ Required checks are added to the ruleset on `main` incrementally by the user, ea
 - `.gitignore` gains the stack entries: `bin/`, `web/node_modules/`, `web/dist/`, Playwright and coverage output.
 - `.gitattributes` marks generated directories `linguist-generated`.
 
-## Execution Flow & Edge Cases
+## 3. Execution Flow & Edge Cases
 - **Startup order:** `db` healthy, then `migrate` completes, then `app` starts.
 - **Database unavailable:** `Check` still answers `OK` at the transport level, with `status = NOT_SERVING` and `database = NOT_SERVING`, after a 2 s ping timeout. `app healthcheck` exits `1`.
 - **Missing configuration:** `serve` without `DATABASE_URL`, or `migrate` without `MIGRATE_DATABASE_URL`, exits non-zero with a clear message that echoes no value.
@@ -116,9 +116,9 @@ Required checks are added to the ruleset on `main` incrementally by the user, ea
 - **SPA routing:** unknown non-asset paths get `index.html`; unknown `/assets/*` paths get `404`.
 - **Migrations:** running `migrate up` twice is a no-op. `down` reverts the initial migration cleanly.
 - **`buf breaking` on the first run:** if the base ref has no `proto/` directory, the check is skipped with a notice instead of failing.
-- **Embed before the SPA exists (slice A):** the Go package embedding `web/dist` must compile before the SPA does. A placeholder `web/dist/index.html` (or a build tag) covers this; the choice is made in the slice's plan.
+- **Embed before the SPA exists (slice A):** the Go package embedding `web/dist` must compile before the SPA does. Recommendation: a build tag. `web/embed_spa.go` (`//go:build spa`) embeds `all:dist` and `web/embed_stub.go` (`//go:build !spa`) serves an empty filesystem; `mise run build` and the image build pass `-tags spa`. A tracked placeholder inside `web/dist/` is rejected: Vite empties its output directory on every build, so the placeholder would show up as modified or deleted. The final choice is made in the slice's plan.
 
-## Open questions
+## 4. Open questions
 Each question has a recommendation. They are resolved when the spec moves to Approved.
 
 ### 1. Is generated code committed, or generated in CI/build?
@@ -128,11 +128,15 @@ Each question has a recommendation. They are resolved when the spec moves to App
 - `go build`, `go test` and the sandboxed loop need no codegen step and no extra tools.
 - Cost: noisier diffs, mitigated by `linguist-generated` and by never editing generated files by hand (AGENTS.md).
 
+**Decision (2026-12-19):** accepted as recommended.
+
 ### 2. How are the protoc plugins pinned (Go and TypeScript)?
 **Recommendation: local plugins only, no BSR remote plugins.** This is deterministic, works offline and has no rate limits.
 - **Go:** `protoc-gen-go` and `protoc-gen-connect-go` are `tool` directives in `go.mod`, invoked from `buf.gen.yaml` as `local: ["go", "tool", "protoc-gen-go"]` (and likewise for Connect). `go.mod` and `go.sum` lock the versions.
 - **TypeScript:** `@bufbuild/protoc-gen-es` is an exact-pinned devDependency in `web/package.json`, locked by the pnpm lockfile. protobuf-es v2 emits the service descriptors that connect-web and connect-query v2 consume, so no separate Connect plugin is expected; verify during implementation.
 - **Buf CLI:** pinned in `mise.toml`.
+
+**Decision (2026-12-19):** accepted as recommended.
 
 ### 3. `buf breaking` baseline strategy
 **Recommendation:** compare against the merge base, in category `WIRE_JSON`.
@@ -141,6 +145,8 @@ Each question has a recommendation. They are resolved when the spec moves to App
 - `WIRE_JSON` rather than `FILE`: the server and the SPA are regenerated together, so source-level breaks are harmless. The real risk is a stale SPA bundle in a browser talking JSON to a newer server.
 - An intentional break goes through a new package version (`v2`), never a bypass.
 - No BSR module publishing.
+
+**Decision (2026-12-19):** accepted as recommended.
 
 ### 4. Repository layout
 **Recommendation:**
@@ -155,10 +161,12 @@ proto/giftlist/...        Buf module (buf.yaml and buf.gen.yaml at the repo root
 db/migrations/            goose migrations
 db/queries/               sqlc queries (sqlc.yaml at the repo root)
 db/init/                  01-roles.sql, the single source for DB roles
-web/                      Vite SPA; web/embed.go (package web, //go:embed all:dist)
+web/                      Vite SPA; web/embed_spa.go (build tag `spa`, //go:embed all:dist) and web/embed_stub.go (build tag `!spa`, empty filesystem), package web
 Dockerfile, compose.yaml
 ```
 Go module path: `github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab`. A single module at the repository root; `web/` is its own pnpm project.
+
+**Decision (2026-12-19):** accepted as recommended.
 
 ### 5. How is the zero-leakage contract guard scaffolded?
 **Recommendation: a Go test (`internal/contractguard`), not a Buf check plugin.** Only the hook is built now, not the logic.
@@ -168,11 +176,17 @@ Go module path: `github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-la
 - The metamorphic owner-response test is not scaffolded here; it needs claims to exist.
 - This resolves the follow-up that ADR-004 assigned to this spec.
 
+**Decision (2026-12-19):** accepted as recommended.
+
 ### 6. Are migrations run at app startup or as a one-shot job?
 **Recommendation: a one-shot `app migrate up`** (a separate Compose service using the owner DSN), never on app startup. The runtime role then never needs DDL rights, which keeps the role split from ADR-004 meaningful.
 
+**Decision (2026-12-19):** accepted as recommended.
+
 ### 7. Which frontend linter?
 **Recommendation: Biome plus `tsc --noEmit`.** Biome does not depend on the TypeScript compiler API, which matters with the TypeScript 7 native compiler. Fall back to ESLint with typescript-eslint if it supports TypeScript 7 by implementation time.
+
+**Decision (2026-12-19):** accepted as recommended.
 
 ### 8. How may agents run Docker (Compose, testcontainers, image build)?
 - **Risk:** access to the Docker socket is root-equivalent. A command that reaches `/var/run/docker.sock` could run `docker run -v /:/host …` and read `~/.ssh` or `~/.config/gh`, which the Claude Code sandbox hides. That would bypass both the sandbox and the deny rules.
@@ -228,7 +242,9 @@ Go module path: `github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-la
   - `allowUnixSockets` for `docker.sock`: silent root-equivalence.
   - Rootless Docker or Podman: lower risk but a toolchain change; a possible future ADR.
 
-## Acceptance Criteria
+**Decision (2026-12-19):** accepted as the policy. The settings block stays "proposed, unverified" until it is verified against the Claude Code docs in the P0 PR.
+
+## 5. Acceptance Criteria
 Written as Given/When/Then and grouped by the slice that closes them.
 
 ### Slice A: backend, database, codegen, mise tasks, contract-guard scaffold
@@ -246,11 +262,11 @@ Written as Given/When/Then and grouped by the slice that closes them.
 - **AC-12** Given the contract-guard harness, when it runs, then it has visited at least one `giftlist` proto file, reports zero violations, and every health message carries `audience = PUBLIC`.
 - **AC-13** Given a PR, when CI runs, then the `lint` and `test` jobs run; and a lint error, a failing Go unit or integration test, or generated-code drift makes the PR fail.
 
-Slice A keeps a placeholder `web/dist/index.html` (or a build tag) so that `go:embed` compiles before the SPA exists.
+Slice A keeps `go:embed` compiling before the SPA exists with the `spa` build tag (see the embed note in Execution Flow & Edge Cases), so `go test ./...` works on a clean checkout.
 
 ### Slice B: SPA embed, image, Compose, e2e
 - **AC-14** Given the Protobuf contract, when `mise run gen:check` runs, then the TypeScript stubs are reproducible too; and web lint, `tsc --noEmit` and Vitest pass.
-- **AC-15** Given the built binary, when `/` and a client-side route are requested, then both return `index.html`; and when a missing `/assets/*` file is requested, then it returns 404.
+- **AC-15** Given the SPA handler serving a filesystem that contains `index.html` and an `assets/` directory, when `/` and a client-side route are requested, then both return `index.html`; and when a missing `/assets/*` file is requested, then it returns 404.
 - **AC-16** Given the SPA is loaded and the API is healthy, when the page renders, then it shows the health status obtained through the generated client.
 - **AC-17** Given the production image, when it is inspected, then it is distroless, runs as uid 65532, contains no shell, is smaller than 50 MB, and the binary targets `linux/amd64` with the build settings of AC-04.
 - **AC-18** Given a clean checkout with Docker, when `mise run dev` runs, then `db`, `migrate` and `app` start in that order and the app is healthy on `127.0.0.1:8080` within 60 s.
@@ -284,7 +300,7 @@ Slice A keeps a placeholder `web/dist/index.html` (or a build tag) so that `go:e
 | AC-04, AC-17 | build inspection | `go version -m`, `docker image inspect` in CI `build` |
 | AC-12 | Go unit | `internal/contractguard` |
 | AC-14 (web part), AC-16 | Vitest | `web/` |
-| AC-15 | Go integration | `internal/server` against the embedded assets |
+| AC-15 | Go unit | `internal/server` with `httptest` and an in-memory filesystem (no Docker, no build tag) |
 | AC-18 | smoke | CI `build` smoke test; locally `mise run dev` |
 | AC-19 | e2e | Playwright, `mise run e2e` |
 | AC-13, AC-20, AC-21 | CI | the slice PR itself, plus a deliberately failing change |
@@ -302,7 +318,7 @@ Slice A keeps a placeholder `web/dist/index.html` (or a build tag) so that `go:e
 - Update the `Commands` section of `AGENTS.md`: the tasks are operational (drop "tasks become operative with spec 01"), `test:unit` and `test:integration` are listed, and the Docker approval rule from open question 8 is added (Docker-dependent tasks need approval or are run by the user).
 - Set this spec to Implemented, link the tests to the AC IDs, and update the README status.
 
-## Out of scope
+## 10. Out of scope
 - Authentication and sessions (ADR-003).
 - Domain tables and RLS policies, including the per-request `app.member_id` transaction wrapper.
 - The metamorphic zero-leakage test, which needs claims.
