@@ -1,16 +1,8 @@
 # spec-driven-ai-architecture-lab
 
-A public lab for agentic engineering: native, tool-agnostic Spec-Driven
-Development (SDD) applied to designing and building a production-grade web
-application, a family gift registry with secret claiming, with AI coding agents.
+A public lab for agentic engineering: native, tool-agnostic Spec-Driven Development (SDD) applied to designing and building a production-grade web application, a family gift registry with secret claiming, with AI coding agents.
 
-> **Status:** bootstrap. The workflow and governance are defined
-> ([ADR-001](docs/adr/001-native-sdd-vs-external-frameworks.md)) and the stack is
-> selected: Go + ConnectRPC + sqlc + PostgreSQL + React SPA
-> ([ADR-002](docs/adr/002-technology-stack.md)), with authentication in
-> [ADR-003](docs/adr/003-authentication-and-sessions.md) and the data model in
-> [ADR-004](docs/adr/004-data-model-occasions-claims.md). The first product is a
-> family gift registry with secret claiming.
+> **Status:** foundations in place. Workflow and governance ([ADR-001](docs/adr/001-native-sdd-vs-external-frameworks.md)), technology stack ([ADR-002](docs/adr/002-technology-stack.md)) and data model ([ADR-004](docs/adr/004-data-model-occasions-claims.md)) are accepted; authentication ([ADR-003](docs/adr/003-authentication-and-sessions.md)) is proposed, pending a security spike. CI runs on every pull request and `main` is protected (PR-only, linear history). The first product is a family gift registry with secret claiming; the walking skeleton (spec 01) comes next.
 
 ## What this repository is
 
@@ -41,6 +33,7 @@ any agent or contributor (`CLAUDE.md` imports it and adds Claude Code specifics)
 | `specs/` | Feature specifications (`<NN>-<feature>.md`) |
 | `mise.toml` | Pinned toolchain, environment and tasks |
 | `.claude/` | Permissions, sandbox settings, custom commands and skills |
+| `.github/` | CI workflow (hygiene checks) and Dependabot configuration |
 
 ## Author
 
