@@ -2,7 +2,11 @@
 
 ## Project
 Portfolio lab for agentic engineering: native, tool-agnostic Spec-Driven Development.
-Stack: TBD (see docs/adr/002-*). Runs locally (WSL2, containers); final deployment target is undecided, so keep everything containerized and 12-factor.
+Stack: Go + ConnectRPC/Protobuf (Buf) + sqlc/pgx + PostgreSQL + React SPA (TanStack Router/Query, Vite, TypeScript); decisions in `docs/adr/002-technology-stack.md`, pinned versions in `mise.toml`. Runs locally (WSL2, containers); final deployment target is undecided, so keep everything containerized and 12-factor.
+
+## Domain invariants
+- Zero-leakage: the owner of a wish list must never see claim data or side channels on their own list (ordering, timestamps, payload size, edit locks, counters, notifications, realtime, errors, AI/MCP). See `docs/adr/004-data-model-occasions-claims.md`.
+- Any change to owner-facing RPCs, queries or streams must keep the metamorphic zero-leakage test green; never weaken it to get green.
 
 ## Language
 - Repo artifacts (code, docs, specs, ADRs, commits): English.
@@ -21,7 +25,7 @@ Stack: TBD (see docs/adr/002-*). Runs locally (WSL2, containers); final deployme
   - Never commit implementation code directly to `main`; use a short-lived branch per spec (`feat/<NN>-<slug>`, `fix/<slug>`, `docs/<slug>`), merged within 1-2 days. Rebase on `main` often; split large specs into independently mergeable slices (use feature flags for unfinished behavior).
   - Use `spike/<slug>` for throwaway experiments (never merged).
   - Parallel agent sessions use `git worktree` in `../<repo>-wt/<slug>`.
-  - Governance docs (`AGENTS.md`, `CLAUDE.md`, initial ADRs, including ADR-002) may go straight to `main` during bootstrap only. Bootstrap ends when the first CI workflow is merged; from then on, never push to `main` directly and merge via PR.
+  - Governance docs (`AGENTS.md`, `CLAUDE.md` and the initial ADRs ADR-002 to 004) may go straight to `main` during bootstrap only. Bootstrap ends when the first CI workflow is merged; from then on, never push to `main` directly and merge via PR.
 - Merging: rebase and fast-forward only; keep history linear.
 - Commits: Atomic Conventional Commits (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`) in English. Reference spec/ADR IDs in the body when relevant.
 - Safety:
@@ -45,4 +49,12 @@ Every structural decision (stack, data, messaging, concurrency, significant depe
 - Prefer static typing and explicit error handling where the stack allows; keep dependencies minimal and justified.
 
 ## Commands
-(To be filled after ADR-002: build, test, lint, run.)
+Toolchain pinned in `mise.toml`; tasks become operative with spec 01 (walking skeleton).
+- Setup: `mise install`
+- Never edit generated code (Protobuf/Connect stubs, sqlc output); change the source (`.proto`, SQL) and regenerate with `mise run gen`.
+- Codegen (Buf + sqlc): `mise run gen`
+- Lint: `mise run lint`
+- Test (Go + Vitest): `mise run test`
+- Build: `mise run build`
+- Run locally: `mise run dev`
+- End-to-end (Playwright): `mise run e2e`
