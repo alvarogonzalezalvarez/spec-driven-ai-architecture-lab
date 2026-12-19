@@ -1,0 +1,43 @@
+# Toolchain pinned per ADR-002.
+# Pinned versions verified to exist on 2026-12-19 against upstream releases
+# (go.dev/dl, nodejs.org/dist, npm, GitHub releases); `mise ls-remote` not run
+# (mise not installed). goose uses the github backend (prebuilt binary): the
+# mise registry has no entry for pressly/goose.
+[tools]
+go = "1.27.5"
+node = "26.15.1"
+pnpm = "12.30.1"
+buf = "1.76.0"
+sqlc = "1.31.1"
+golangci-lint = "2.16.0"
+"github:pressly/goose" = "3.30.2"
+
+[env]
+GOTOOLCHAIN = "local"
+GOAMD64 = "v1" # baseline x86-64, no AVX (DS920+ / J4125)
+CGO_ENABLED = "0"
+
+# Tasks are placeholders until spec 01 (walking skeleton) creates the layout.
+[tasks.gen]
+description = "Generate code from Protobuf (Buf) and SQL (sqlc)"
+run = ["buf generate", "sqlc generate"]
+
+[tasks.lint]
+description = "Lint contract, Go and TypeScript"
+run = ["buf lint", "golangci-lint run ./...", "pnpm --dir web lint"]
+
+[tasks.test]
+description = "Run Go and frontend unit/integration tests"
+run = ["go test ./...", "pnpm --dir web test"]
+
+[tasks.build]
+description = "Build the SPA and the Go binary that embeds it"
+run = ["pnpm --dir web build", "go build -o bin/app ./cmd/app"]
+
+[tasks.dev]
+description = "Run the app locally against Docker Compose services"
+run = "docker compose up --build"
+
+[tasks.e2e]
+description = "Run Playwright end-to-end tests"
+run = "pnpm --dir web e2e"
