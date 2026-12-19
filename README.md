@@ -1,12 +1,16 @@
 # spec-driven-ai-architecture-lab
 
 A public lab for agentic engineering: native, tool-agnostic Spec-Driven
-Development (SDD) applied to designing and building a high-scalability web
-system with AI coding agents.
+Development (SDD) applied to designing and building a production-grade web
+application, a family gift registry with secret claiming, with AI coding agents.
 
-> **Status:** bootstrap. The workflow and governance are defined; the project
-> and technology stack are still to be selected (see [ADR-001](docs/adr/001-native-sdd-vs-external-frameworks.md);
-> ADR-002 will cover the stack).
+> **Status:** bootstrap. The workflow and governance are defined
+> ([ADR-001](docs/adr/001-native-sdd-vs-external-frameworks.md)) and the stack is
+> selected: Go + ConnectRPC + sqlc + PostgreSQL + React SPA
+> ([ADR-002](docs/adr/002-technology-stack.md)), with authentication in
+> [ADR-003](docs/adr/003-authentication-and-sessions.md) and the data model in
+> [ADR-004](docs/adr/004-data-model-occasions-claims.md). The first product is a
+> family gift registry with secret claiming.
 
 ## What this repository is
 
@@ -35,6 +39,7 @@ any agent or contributor (`CLAUDE.md` imports it and adds Claude Code specifics)
 | `CLAUDE.md` | Claude Code specifics on top of `AGENTS.md` |
 | `docs/adr/` | Architecture Decision Records and template |
 | `specs/` | Feature specifications (`<NN>-<feature>.md`) |
+| `mise.toml` | Pinned toolchain, environment and tasks |
 | `.claude/` | Permissions, sandbox settings, custom commands and skills |
 
 ## Author
