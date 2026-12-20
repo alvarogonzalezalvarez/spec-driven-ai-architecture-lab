@@ -1,0 +1,31 @@
+syntax = "proto3";
+
+package giftlist.health.v1;
+
+import "giftlist/options/v1/audience.proto";
+
+enum ServingStatus {
+  SERVING_STATUS_UNSPECIFIED = 0;
+  SERVING_STATUS_SERVING = 1;
+  SERVING_STATUS_NOT_SERVING = 2;
+}
+
+message CheckRequest {
+  option (giftlist.options.v1.audience) = AUDIENCE_PUBLIC;
+}
+
+message CheckResponse {
+  option (giftlist.options.v1.audience) = AUDIENCE_PUBLIC;
+
+  // Overall status of the process.
+  ServingStatus status = 1;
+  // Status of the database dependency.
+  ServingStatus database = 2;
+}
+
+// HealthService is a plain POST on purpose: no NO_SIDE_EFFECTS, so it is
+// never served as a cacheable GET (ADR-004). A custom proto is used instead of
+// grpc.health.v1 so the skeleton exercises codegen for our own package.
+service HealthService {
+  rpc Check(CheckRequest) returns (CheckResponse);
+}

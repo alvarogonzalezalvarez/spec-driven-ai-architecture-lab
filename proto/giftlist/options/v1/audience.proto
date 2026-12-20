@@ -1,0 +1,32 @@
+syntax = "proto3";
+
+// Contract-guard annotations (ADR-004, layer 2). They carry no behavior by
+// themselves: internal/contractguard reads them to fail CI when a claim type
+// is reachable from an owner-audience message.
+package giftlist.options.v1;
+
+import "google/protobuf/descriptor.proto";
+
+// Audience says who may receive a message.
+enum Audience {
+  AUDIENCE_UNSPECIFIED = 0;
+  // Safe for anyone, including unauthenticated callers.
+  AUDIENCE_PUBLIC = 1;
+  // The owner of a wish list. Must never reach claim data.
+  AUDIENCE_OWNER = 2;
+  // A viewer of someone else's list. May carry claim data.
+  AUDIENCE_VIEWER = 3;
+}
+
+extend google.protobuf.MessageOptions {
+  // Audience of this message.
+  Audience audience = 50001;
+  // Marks a message as claim data.
+  bool claim_data = 50002;
+}
+
+extend google.protobuf.FieldOptions {
+  // Marks a field as claim data. Named apart from the message option
+  // because extension names are unique per package.
+  bool claim_data_field = 50003;
+}

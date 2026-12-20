@@ -1,0 +1,15 @@
+version: v2
+clean: true
+managed:
+  enabled: true
+  override:
+    - file_option: go_package_prefix
+      value: github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/gen/proto
+# Local plugins only (spec 01, question 2): pinned by `tool` directives in go.mod.
+plugins:
+  - local: ["go", "tool", "protoc-gen-go"]
+    out: internal/gen/proto
+    opt: paths=source_relative
+  - local: ["go", "tool", "protoc-gen-connect-go"]
+    out: internal/gen/proto
+    opt: paths=source_relative
