@@ -64,8 +64,8 @@ These replace the placeholders in `mise.toml`.
 |---|---|---|
 | `gen` | `buf generate` + `sqlc generate` | no |
 | `gen:check` | `gen`, then `git diff --exit-code` on generated paths | no |
-| `lint` | `buf lint`, `buf format --diff --exit-code`, `golangci-lint run ./...`, web lint + `tsc --noEmit` | no |
-| `test:unit` | `go test ./...` and Vitest | no |
+| `lint` | `buf lint`, `buf format --diff --exit-code`, `golangci-lint run ./...`, web lint + `tsc --noEmit` (web steps skipped until `web/package.json` exists, slice B) | no |
+| `test:unit` | `go test ./...` and Vitest (Vitest skipped until `web/package.json` exists, slice B) | no |
 | `test:integration` | `go test -tags integration ./...` (testcontainers) | yes |
 | `test` | `test:unit` then `test:integration` | yes |
 | `build` | build the SPA, then the Go binary with `-trimpath` and `-tags spa` into `bin/app` (slice A has no SPA yet: it builds the Go binary with the stub) | no |
@@ -110,7 +110,8 @@ Required checks are added to the ruleset on `main` incrementally by the user, ea
 
 ## 3. Execution Flow & Edge Cases
 - **Startup order:** `db` healthy, then `migrate` completes, then `app` starts.
-- **Database unavailable:** `Check` still answers `OK` at the transport level, with `status = NOT_SERVING` and `database = NOT_SERVING`, after a 2 s ping timeout. `app healthcheck` exits `1`.
+- **Database unavailable:** `Check` still answers `OK` at the transport level, with `status = NOT_SERVING` and `database = NOT_SERVING`. The database ping times out after 2 s and the response is sent within 3 s. The `app healthcheck` client timeout and the Compose healthcheck `timeout` are both longer than 3 s, so a slow database reads as `NOT_SERVING`, never as a client timeout. `app healthcheck` exits `1`.
+- **Ping failure details:** on a ping failure, no error text, host or DSN is returned or logged. Exposing database status publicly is accepted for the skeleton and must be revisited when authentication arrives (ADR-003).
 - **Missing configuration:** `serve` without `DATABASE_URL`, or `migrate` without `MIGRATE_DATABASE_URL`, exits non-zero with a clear message that echoes no value.
 - **Shutdown:** on `SIGTERM` the server stops accepting connections, drains in-flight requests and exits `0` within 10 s.
 - **SPA routing:** unknown non-asset paths get `index.html`; unknown `/assets/*` paths get `404`.
@@ -244,16 +245,25 @@ Go module path: `github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-la
 
 **Decision (2026-12-19):** accepted as the policy. The settings block stays "proposed, unverified" until it is verified against the Claude Code docs in the P0 PR.
 
+### Review fixes (2026-12-20)
+Changes from the spec review, recorded as decisions.
+
+**Decision (2026-12-20):** the database ping times out after 2 s and `Check` responds within 3 s. The `app healthcheck` client timeout and the Compose healthcheck timeout are longer than 3 s (section 3, AC-06).
+
+**Decision (2026-12-20):** the web steps of `lint` and `test:unit` are skipped until `web/package.json` exists (slice B); AC-02 is consistent with this.
+
+**Decision (2026-12-20):** on a ping failure no error text, host or DSN is returned or logged. Exposing database status publicly is accepted for the skeleton and must be revisited when authentication arrives (section 3, AC-06).
+
 ## 5. Acceptance Criteria
 Written as Given/When/Then and grouped by the slice that closes them.
 
 ### Slice A: backend, database, codegen, mise tasks, contract-guard scaffold
 - **AC-01** Given a clean checkout, when `mise run gen:check` runs, then it exits 0 and leaves the Go Protobuf, Connect and sqlc output unchanged.
-- **AC-02** Given the Go code and the proto module, when `mise run lint` runs, then `buf lint`, `buf format` and `golangci-lint` all pass.
+- **AC-02** Given the Go code and the proto module, when `mise run lint` runs, then `buf lint`, `buf format` and `golangci-lint` all pass; the web lint and `tsc --noEmit` steps are skipped because `web/package.json` does not exist until slice B.
 - **AC-03** Given the Go code, when `mise run test:unit` runs inside the sandbox without Docker, then it passes; and when `mise run test:integration` runs with Docker, then the testcontainers tests pass.
 - **AC-04** Given `mise run build`, when `go version -m bin/app` runs, then it reports `CGO_ENABLED=0` and `GOAMD64=v1`.
 - **AC-05** Given the app is running against a migrated database, when a client calls `HealthService.Check` over Connect JSON, then the response is `status = SERVING` and `database = SERVING`.
-- **AC-06** Given the database is unreachable, when `Check` is called, then it answers within 2 s with `database = NOT_SERVING` and `status = NOT_SERVING`, and `app healthcheck` exits 1.
+- **AC-06** Given the database is unreachable, when `Check` is called, then it answers within 3 s (2 s ping timeout) with `database = NOT_SERVING` and `status = NOT_SERVING`, and `app healthcheck` exits 1; and neither the response nor the logs contain the ping error text, the host or the DSN.
 - **AC-07** Given a fresh PostgreSQL 18.7, when `migrate up`, `migrate down` and `migrate up` run in turn, then each succeeds; and when `migrate up` runs once more, then it changes nothing.
 - **AC-08** Given a database initialised from `db/init/01-roles.sql` (the same file in Compose and in the testcontainers setup) and migrated, when connected as `giftlist_app`, then that role is not the schema owner and `CREATE TABLE` fails.
 - **AC-09** Given a Connect response, when its headers are inspected, then it carries `Cache-Control: private, no-store` and `Vary: Cookie`.
