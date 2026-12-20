@@ -212,10 +212,10 @@ Go module path: `github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-la
         "Edit(/.mise/**)", "Edit(/mise-tasks/**)", "Edit(/.config/mise/**)"
       ],
       "deny": [
-        "Bash(docker run *--privileged*)", "Bash(docker run *-v /:*)",
-        "Bash(docker run *--volume /:*)", "Bash(docker run *--pid=host*)",
-        "Bash(docker container run *--privileged*)", "Bash(docker container run *-v /:*)",
-        "Bash(docker container run *--volume /:*)", "Bash(docker container run *--pid=host*)"
+        "Bash(docker run *--privileged*)", "Bash(docker run *-v /:/*)",
+        "Bash(docker run *--volume /:/*)", "Bash(docker run *--pid=host*)",
+        "Bash(docker container run *--privileged*)", "Bash(docker container run *-v /:/*)",
+        "Bash(docker container run *--volume /:/*)", "Bash(docker container run *--pid=host*)"
       ]
     },
     "sandbox": {
@@ -250,6 +250,8 @@ Go module path: `github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-la
     - Keep the list minimal, with no wildcard registries. Any host added later needs a one-line justification in the commit body.
 - **Known limits** (the deny and ask patterns are best effort, not a boundary; the docs say a deny or ask rule "isn't a security boundary around the program"):
   - Running Docker by absolute path (`/usr/bin/docker …`) or through a shell (`sh -c "docker …"`, `bash -c`) is not matched by the `ask` and `deny` rules, and neither are argument variants the deny patterns do not spell out. The docs list a full path as a shape that stays sandboxed under an `excludedCommands` entry, where the blocked socket makes Docker fail; they do not say the same of `sh -c`, which is unverified. The real controls are the blocked socket and human approval of each Docker command, not the patterns.
+  - The deny rules for a root bind mount match only the short forms `-v /:/…` and `--volume /:/…` (a space before the path). They do not match `--volume=/:/…` (with an equals sign) or `--mount type=bind,source=/,…`, so those forms reach the approval prompt only. The patterns end in `/:/*` and not in `-v /*` on purpose: the latter would deny every absolute-path bind mount.
+  - `claude doctor` reported (2026-12-20; output relayed by the user, not reproduced here, and not checked against the docs) that a deny pattern ending in `:*` is matched as a literal prefix, which is why the root-mount patterns above end in `/:/*`. It also warned that the glob patterns of the pre-existing `Read(**/.env)` and `Read(**/.env.*)` deny rules may be ignored by the sandbox on Linux and WSL, so a sandboxed Bash read of a `.env` file may not be blocked by them. This is not exploitable today, because no `.env` file exists. Follow-up when a real `.env` exists: add its exact path to `sandbox.filesystem.denyRead` (the file already lists `./.env` and the common variants; check that they cover the real path).
   - An `excludedCommands` entry takes a call out of the sandbox only when it covers every command in it. Chained (`npm ci && docker build .`), `cd … &&`, piped, redirected, subshell, `sudo`, `eval`, `xargs` and variable-named forms stay sandboxed and fail closed. Run Docker commands bare. On Linux and WSL2 the list is ignored while `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` is `1` (per sandbox-setup; not tested here).
   - An approved `mise run test *` or `mise run test:integration *` runs the branch's Go test code with no sandbox. The `Edit` and `denyWrite` layers protect only the configuration files. Review the diff before approving.
   - `allowUnsandboxedCommands` defaults to `true`, so Claude can retry any command outside the sandbox. The `Bash(dangerouslyDisableSandbox:true)` ask rule is intended to make that retry prompt, including in auto mode (unverified, see below). The docs recommend an ask rule on that parameter for auto and bypass modes; the exact `Bash(dangerouslyDisableSandbox:true)` form is the spec's reading of that recommendation, and the colon could also be read as the legacy `Bash(prefix:*)` syntax, so it may not match. The strict alternative (`allowUnsandboxedCommands: false`) was not chosen, because commands such as `git worktree add` need the retry.
@@ -260,6 +262,7 @@ Go module path: `github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-la
   - **Deny rules on excluded commands.** The docs say excluded commands "still go through the regular permission flow", but not explicitly that `deny` rules apply to them.
   - **Missing `denyWrite` paths.** Whether a denied path that does not exist yet (for example `mise.local.toml`) stays blocked when created later on Linux. The docs say an `allowWrite` entry for a missing path has no effect; `denyWrite` is not stated.
   - **`denyWrite` and the edit tools.** Whether `denyWrite` blocks the Edit and Write tools is not documented; the design assumes it does not, and relies on the `Edit(...)` ask rules for them.
+  - **`claude doctor` findings.** The `:*` literal-prefix behavior and the ignored `Read(**/.env)` globs in the known limits above come from the user's report of the doctor output; they are not in the docs read for this check.
   - **Project-scope limits.** The limits on project settings for `excludedCommands` and `allowedDomains` are in `sandbox-admin-config`, which was not read.
   - **Prompt behavior.** The `Bash(dangerouslyDisableSandbox:true)` prompt in auto mode, and the other behaviors listed in the P0 test list (section 6), are verified by the user after applying the file.
 - **Trade-off for the agent loop:**
@@ -337,6 +340,7 @@ Slice A keeps `go:embed` compiling before the SPA exists with the `!spa` stub (`
     - Creating `compose.yaml` with the Edit tool prompts (the `ask` rule) and, once approved, succeeds; delete the test file afterwards.
     - `echo x >> mise.local.toml` from Bash fails (covers a denied path that does not exist yet; question 8 lists it as unverified).
     - `docker ps` prompts and runs outside the sandbox; `mise run test:unit` runs sandboxed with no prompt (this confirms that `mise run test *` does not cover it); `cd x && docker ps` fails closed.
+    - `docker run --rm -v /:/host alpine true` is denied by the deny rules, and `docker run --rm -v /tmp:/tmp alpine true` only asks for approval (confirms that the `-v /:/*` pattern denies a root bind mount and no other absolute-path mount; answer no to the prompt, or run it only if you accept the container).
     - A command retried with `dangerouslyDisableSandbox` prompts, including in auto mode (this confirms that the ask rule form matches; question 8, "Unverified").
 - **Slices:** one spec, one short-lived branch and PR per slice, in the order A, B, C: `feat/01a-backend`, `feat/01b-spa-image`, `feat/01c-contract-governance`. Each is rebased on `main` and merged fast-forward only.
 - **No slice merges code that CI does not run:**
