@@ -59,6 +59,16 @@ CREATE SCHEMA giftlist AUTHORIZATION giftlist_owner;
 ALTER ROLE giftlist_owner SET search_path = giftlist;
 ALTER ROLE giftlist_app SET search_path = giftlist;
 
+-- Functions and procedures: PostgreSQL grants EXECUTE on every new one to
+-- PUBLIC, and giftlist_app has USAGE on the schema, so without this it could
+-- call any routine the owner creates, with no GRANT (default-deny would not
+-- hold for function-only designs, ADR-004). This is a REVOKE, not a grant.
+-- It is global for the owner role, with no IN SCHEMA: per-schema defaults are
+-- added to the global ones and cannot remove PUBLIC's built-in EXECUTE
+-- (PostgreSQL 18, ALTER DEFAULT PRIVILEGES). In this command FUNCTIONS also
+-- covers procedures and aggregates. Each migration then grants EXECUTE by name.
+ALTER DEFAULT PRIVILEGES FOR ROLE giftlist_owner REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+
 -- In this database, nobody but the two roles (and superusers) may connect or
 -- create temporary tables, and nobody may create objects in the public schema.
 -- Other databases of the cluster (postgres, template1) keep PostgreSQL's
