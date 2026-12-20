@@ -15,7 +15,7 @@ Stack: Go + ConnectRPC/Protobuf (Buf) + sqlc/pgx + PostgreSQL + React SPA (TanSt
 ## Environment
 Stable facts about where this project is built and run that are not recorded elsewhere in the repo. They are the ground truth for reviews: a doc that contradicts them is a finding. Deployment targets and ingress are in ADR-002. Update this section when the environment changes.
 - Development: Windows 11 + WSL2 (Ubuntu), repository in the WSL filesystem, Docker Engine inside WSL (not Docker Desktop), x86-64, 32 GB RAM. Author's time zone: Europe/Madrid.
-- Toolchain install: the author runs `mise install` in a normal terminal, outside any agent sandbox. Agent network allowlists therefore do not need the toolchain download hosts (`go.dev`, `dl.google.com`, `nodejs.org`).
+- Toolchain install: the author runs `mise install` in a normal terminal; agents are not expected to install the toolchain.
 - Shared NAS: if deployed on the Synology DS920+, the app shares it with a live site and a MongoDB instance that must keep running, so containers there need explicit resource limits.
 - Domains: the author owns `alvarogonzalezalvarez.com` (planned host of this app, on a subdomain) and `mansionderceto.com`.
 - Source and CI: GitHub, `gh` over HTTPS, GitHub Actions. `main` is protected by a ruleset (PR-only, linear history, required status checks).
