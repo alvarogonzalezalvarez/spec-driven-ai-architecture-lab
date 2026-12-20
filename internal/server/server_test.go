@@ -177,6 +177,14 @@ func TestServer_AC10_ShutdownDrainsInFlightRequests(t *testing.T) {
 	if got.res.Msg.GetStatus() != healthv1.ServingStatus_SERVING_STATUS_SERVING {
 		t.Fatalf("in-flight response = %v, want SERVING", got.res.Msg)
 	}
+	// AC-09 on the shutdown path: the response that completes after shutdown
+	// began is as uncacheable as any other.
+	if cc := got.res.Header().Get("Cache-Control"); cc != "private, no-store" {
+		t.Errorf("in-flight response Cache-Control = %q, want %q", cc, "private, no-store")
+	}
+	if vary := got.res.Header().Values("Vary"); !strings.Contains(strings.Join(vary, ","), "Cookie") {
+		t.Errorf("in-flight response Vary = %q, want it to include Cookie", vary)
+	}
 	if err := <-served; err != nil {
 		t.Fatalf("Serve() = %v, want nil after a clean shutdown", err)
 	}
