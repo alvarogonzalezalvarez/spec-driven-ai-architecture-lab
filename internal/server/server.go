@@ -1,0 +1,128 @@
+// Package server wires the HTTP surface: the Connect routes and the SPA mount.
+package server
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"log/slog"
+	"net"
+	"net/http"
+	"path"
+	"strings"
+	"time"
+
+	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/gen/proto/giftlist/health/v1/healthv1connect"
+)
+
+const (
+	// ShutdownTimeout is how long in-flight requests get to finish after the
+	// stop signal (spec 01, AC-10).
+	ShutdownTimeout = 10 * time.Second
+
+	readHeaderTimeout = 5 * time.Second
+	maxHeaderBytes    = 64 << 10 // 64 KiB; the default is 1 MiB
+
+	// connectPrefix starts every Connect route: the Protobuf packages are
+	// giftlist.* (spec 01, HTTP surface).
+	connectPrefix = "/giftlist."
+)
+
+// Deps are the collaborators of the HTTP handler.
+type Deps struct {
+	Health healthv1connect.HealthServiceHandler
+	// Static is the SPA filesystem mounted at "/". Slice A passes the empty
+	// stub, so everything under "/" is a 404; the SPA fallback comes in slice B.
+	Static fs.FS
+}
+
+// NewHandler returns the root handler: Connect routes under /giftlist.* and
+// the SPA at "/".
+func NewHandler(d Deps) http.Handler {
+	mux := http.NewServeMux()
+	route, h := healthv1connect.NewHealthServiceHandler(d.Health)
+	mux.Handle(route, h)
+	mux.Handle(spaPattern, http.FileServerFS(d.Static))
+	return noStoreConnect(mux)
+}
+
+// spaPattern is the catch-all route that serves the SPA.
+const spaPattern = "/"
+
+// noStoreConnect marks every response under /giftlist.* as uncacheable and
+// varying by cookie (ADR-004, HTTP caching). The headers are set before the
+// handler runs, so Connect's own error responses carry them too.
+//
+// The prefix is matched against the cleaned path, because ServeMux cleans
+// "//giftlist.x", "/./giftlist.x" and "/a/../giftlist.x" and answers with a
+// redirect: that redirect must carry the headers too.
+//
+// A /giftlist.* path with no Connect route is a 404 written here: it must not
+// fall through to the SPA file server, and http.Error (used by the file
+// server) strips Cache-Control from its responses.
+func noStoreConnect(mux *http.ServeMux) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasPrefix(path.Clean(r.URL.Path), connectPrefix) {
+			mux.ServeHTTP(w, r)
+			return
+		}
+		w.Header().Set("Cache-Control", "private, no-store")
+		w.Header().Add("Vary", "Cookie")
+
+		h, pattern := mux.Handler(r)
+		if pattern == spaPattern {
+			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = io.WriteString(w, "404 page not found\n")
+			return
+		}
+		h.ServeHTTP(w, r)
+	})
+}
+
+// Serve serves h on ln until ctx is cancelled, then stops accepting
+// connections and drains in-flight requests for up to ShutdownTimeout. It
+// returns nil after a clean shutdown.
+func Serve(ctx context.Context, ln net.Listener, h http.Handler, logger *slog.Logger) error {
+	return ServeWithShutdownTimeout(ctx, ln, h, logger, ShutdownTimeout)
+}
+
+// ServeWithShutdownTimeout is Serve with an explicit drain time; tests use it
+// to reach the timeout path without waiting for ShutdownTimeout.
+func ServeWithShutdownTimeout(ctx context.Context, ln net.Listener, h http.Handler, logger *slog.Logger, timeout time.Duration) error {
+	// No server-wide ReadTimeout or WriteTimeout on purpose: they would cut the
+	// streams that realtime needs (ADR-004). Set deadlines per request with
+	// http.NewResponseController instead. For the same reason Shutdown waits for
+	// open streams until its deadline, so a streaming spec will need BaseContext
+	// or RegisterOnShutdown to cancel them.
+	srv := &http.Server{
+		Handler:           h,
+		ReadHeaderTimeout: readHeaderTimeout,
+		MaxHeaderBytes:    maxHeaderBytes,
+	}
+
+	serveErr := make(chan error, 1)
+	go func() { serveErr <- srv.Serve(ln) }()
+
+	select {
+	case err := <-serveErr:
+		return fmt.Errorf("serve: %w", err) // Serve only returns early on failure
+	case <-ctx.Done():
+	}
+
+	logger.Info("shutting down")
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		// The drain gave up: drop what is left now instead of leaving the
+		// connections to the process exit.
+		_ = srv.Close()
+		return fmt.Errorf("shutdown: %w", err)
+	}
+	if err := <-serveErr; !errors.Is(err, http.ErrServerClosed) {
+		return fmt.Errorf("serve: %w", err)
+	}
+	return nil
+}

@@ -2,8 +2,17 @@ package main
 
 import (
 	"bytes"
+	"context"
+	"errors"
+	"io"
+	"log/slog"
+	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/health"
+	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/server"
+	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/web"
 )
 
 func env(m map[string]string) func(string) string {
@@ -27,6 +36,71 @@ func TestApp_AC11_MigrateWithoutDSNFailsWithAClearMessage(t *testing.T) {
 	}
 }
 
+func TestApp_AC11_ServeWithoutDSNFailsWithAClearMessage(t *testing.T) {
+	// "serve" is the default command, so no arguments must behave the same.
+	for _, args := range [][]string{nil, {"serve"}} {
+		code, _, stderr := runApp(t, nil, args...)
+		if code == 0 {
+			t.Errorf("args %v: exit code 0, want non-zero", args)
+		}
+		if !strings.Contains(stderr, "DATABASE_URL is required") {
+			t.Errorf("args %v: stderr = %q, want a message naming DATABASE_URL", args, stderr)
+		}
+	}
+}
+
+func TestApp_AC11_ServeWithAnInvalidDSNNeverPrintsIt(t *testing.T) {
+	const marker = "SECRETPW"
+	code, stdout, stderr := runApp(t, map[string]string{
+		"DATABASE_URL": "postgres://giftlist_app:" + marker + "@127.0.0.1:not-a-port/db",
+		"LOG_LEVEL":    "debug",
+	}, "serve")
+	if code == 0 {
+		t.Fatal("exit code 0, want non-zero")
+	}
+	for _, s := range []string{marker, "127.0.0.1", "giftlist_app"} {
+		if strings.Contains(stdout+stderr, s) {
+			t.Errorf("output leaks %q:\nstdout=%s\nstderr=%s", s, stdout, stderr)
+		}
+	}
+}
+
+// healthcheck against a real server: exit 0 when serving, 1 when the database
+// is not (spec 01, AC-06).
+func TestApp_AC06_HealthcheckExitCodes(t *testing.T) {
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	for name, tc := range map[string]struct {
+		pingErr error
+		want    int
+	}{
+		"serving":     {nil, 0},
+		"not serving": {errors.New("down"), 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ts := httptest.NewServer(server.NewHandler(server.Deps{
+				Health: health.NewService(health.PingerFunc(func(context.Context) error { return tc.pingErr }), logger),
+				Static: web.Dist(),
+			}))
+			defer ts.Close()
+
+			code, stdout, stderr := runApp(t, map[string]string{"HTTP_ADDR": strings.TrimPrefix(ts.URL, "http://")}, "healthcheck")
+			if code != tc.want {
+				t.Fatalf("exit code = %d, want %d (stdout=%q stderr=%q)", code, tc.want, stdout, stderr)
+			}
+			if tc.want == 1 && !strings.Contains(stderr, "not serving") {
+				t.Errorf("stderr = %q, want the NOT_SERVING reason, not a transport error", stderr)
+			}
+		})
+	}
+}
+
+func TestApp_HealthcheckWithNoServerFails(t *testing.T) {
+	code, _, stderr := runApp(t, map[string]string{"HTTP_ADDR": "127.0.0.1:1"}, "healthcheck")
+	if code != 1 || !strings.Contains(stderr, "unhealthy") {
+		t.Fatalf("exit code = %d, stderr = %q; want 1 and an 'unhealthy' message", code, stderr)
+	}
+}
+
 func TestApp_AC11_MigrateFailureNeverPrintsTheDSN(t *testing.T) {
 	// Debug level on purpose: it is the most verbose logging the app has.
 	const marker = "SECRETPW"
@@ -46,7 +120,6 @@ func TestApp_AC11_MigrateFailureNeverPrintsTheDSN(t *testing.T) {
 
 func TestApp_UsageErrors(t *testing.T) {
 	for name, args := range map[string][]string{
-		"no command":      nil,
 		"unknown command": {"frobnicate"},
 		"migrate no verb": {"migrate"},
 	} {

@@ -1,5 +1,8 @@
-// Command app is the single binary of the product: `app migrate` today;
-// `serve` and `healthcheck` arrive in the next commit of slice A.
+// Command app is the single binary of the product:
+//
+//	app serve        run the HTTP server (default)
+//	app migrate ...  run the embedded goose migrations
+//	app healthcheck  call HealthService.Check on the local server
 package main
 
 import (
@@ -7,15 +10,22 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"os"
 	"os/signal"
 	"syscall"
 
 	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/config"
+	sqlcgen "github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/gen/sqlc"
+	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/health"
+	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/healthcheck"
 	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/migrate"
+	platformdb "github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/platform/db"
+	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/server"
+	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/web"
 )
 
-const usage = "usage: app migrate up|down|status"
+const usage = "usage: app [serve | migrate up|down|status | healthcheck]"
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Getenv, os.Stdout, os.Stderr))
@@ -32,18 +42,62 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	defer stop()
+	// After the first signal, restore the default handling: a second SIGINT or
+	// SIGTERM terminates the process instead of waiting for the drain.
+	context.AfterFunc(ctx, stop)
 
-	if len(args) == 0 {
-		_, _ = fmt.Fprintln(stderr, usage)
-		return 2
+	cmd := "serve"
+	if len(args) > 0 {
+		cmd, args = args[0], args[1:]
 	}
-	switch args[0] {
+	switch cmd {
+	case "serve":
+		return runServe(ctx, cfg, logger, stderr)
 	case "migrate":
-		return runMigrate(ctx, cfg, args[1:], logger, stdout, stderr)
+		return runMigrate(ctx, cfg, args, logger, stdout, stderr)
+	case "healthcheck":
+		return runHealthcheck(ctx, cfg, stdout, stderr)
 	default:
-		_, _ = fmt.Fprintf(stderr, "error: unknown command %q\n%s\n", args[0], usage)
+		_, _ = fmt.Fprintf(stderr, "error: unknown command %q\n%s\n", cmd, usage)
 		return 2
 	}
+}
+
+func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger, stderr io.Writer) int {
+	if err := cfg.RequireServe(); err != nil {
+		_, _ = fmt.Fprintln(stderr, "error:", err)
+		return 1
+	}
+
+	pool, err := platformdb.NewPool(ctx, cfg.DatabaseURL)
+	if err != nil {
+		_, _ = fmt.Fprintln(stderr, "error:", err)
+		return 1
+	}
+	defer pool.Close()
+
+	queries := sqlcgen.New(pool)
+	pinger := health.PingerFunc(func(ctx context.Context) error {
+		_, err := queries.Ping(ctx)
+		return err
+	})
+	handler := server.NewHandler(server.Deps{
+		Health: health.NewService(pinger, logger),
+		Static: web.Dist(),
+	})
+
+	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", cfg.HTTPAddr)
+	if err != nil {
+		_, _ = fmt.Fprintln(stderr, "error: cannot listen on HTTP_ADDR")
+		return 1
+	}
+	logger.Info("listening", "addr", ln.Addr().String())
+
+	if err := server.Serve(ctx, ln, handler, logger); err != nil {
+		logger.Error("server stopped", "error", err)
+		return 1
+	}
+	return 0
 }
 
 func runMigrate(ctx context.Context, cfg config.Config, args []string, logger *slog.Logger, stdout, stderr io.Writer) int {
@@ -60,5 +114,19 @@ func runMigrate(ctx context.Context, cfg config.Config, args []string, logger *s
 		_, _ = fmt.Fprintln(stderr, "error:", err)
 		return 1
 	}
+	return 0
+}
+
+func runHealthcheck(ctx context.Context, cfg config.Config, stdout, stderr io.Writer) int {
+	url, err := healthcheck.LocalURL(cfg.HTTPAddr)
+	if err != nil {
+		_, _ = fmt.Fprintln(stderr, "error:", err)
+		return 1
+	}
+	if err := healthcheck.Check(ctx, url, nil); err != nil {
+		_, _ = fmt.Fprintln(stderr, "unhealthy:", err)
+		return 1
+	}
+	_, _ = fmt.Fprintln(stdout, "healthy")
 	return 0
 }
