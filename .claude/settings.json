@@ -96,12 +96,11 @@
       ]
     },
     "network": {
+      "allowAllUnixSockets": false,
       "allowedDomains": [
         "proxy.golang.org",
         "sum.golang.org",
         "registry.npmjs.org",
-        "github.com",
-        "api.github.com",
         "objects.githubusercontent.com",
         "release-assets.githubusercontent.com"
       ]
