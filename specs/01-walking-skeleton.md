@@ -120,7 +120,7 @@ Required checks are added to the ruleset on `main` incrementally by the user, ea
 - **Embed before the SPA exists (slice A):** the Go package embedding `web/dist` must compile before the SPA does. The decision (Q4) is a build tag. `web/embed_spa.go` (`//go:build spa`) embeds `all:dist` and `web/embed_stub.go` (`//go:build !spa`) serves an empty filesystem; `mise run build` passes `-tags spa` from slice B, and the image build always does; slice A builds with the stub, without the tag. A tracked placeholder inside `web/dist/` is rejected: Vite empties its output directory on every build, so the placeholder would show up as modified or deleted.
 
 ## 4. Decisions
-Each numbered question records its recommendation and the decision taken; the closing block records review-driven decisions. Question 8's settings block is intentionally still pending: it stays "proposed, unverified" until the P0 PR (section 6).
+Each numbered question records its recommendation and the decision taken; the closing block records review-driven decisions. Question 8 is final after the P0 docs check of 2026-12-20, with the post-apply tests pending; what it could not confirm is listed there as unverified.
 
 ### 1. Is generated code committed, or generated in CI/build?
 **Recommendation: commit it** (`internal/gen/` for Go Protobuf/Connect and sqlc output, `web/src/gen/` for TypeScript), with a `gen:check` drift gate in CI.
@@ -192,31 +192,44 @@ Go module path: `github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-la
 ### 8. How may agents run Docker (Compose, testcontainers, image build)?
 - **Risk:** access to the Docker socket is root-equivalent. A command that reaches `/var/run/docker.sock` could run `docker run -v /:/host …` and read `~/.ssh` or `~/.config/gh`, which the Claude Code sandbox hides. That would bypass both the sandbox and the deny rules.
 - **Recommendation:**
-  - Never expose the socket to the sandbox (no `allowUnixSockets` for `docker.sock`).
+  - Never expose the socket to the sandbox. On Linux and WSL2 the sandbox's seccomp filter blocks every `AF_UNIX` socket unless `sandbox.network.allowAllUnixSockets` is `true`; never set it (it also reopens the WSL interop socket). `allowUnixSockets` is a macOS-only list that Linux and WSL2 ignore.
   - Docker-dependent commands run **outside the sandbox with per-command approval**: listed under `excludedCommands` and in the `ask` rules.
   - Docker-free checks stay sandboxed and auto-allowed: `gen`, `lint`, `test:unit`, `build`.
   - The user runs `mise run test`, `test:integration` and `e2e` themselves (`! mise run test`), or approves them once per session.
-- **Proposed `.claude/settings.json` changes** (status: **proposed, unverified**; not applied by this spec):
+  - Pattern syntax is wildcard, not regex. In `ask`, `deny` and `excludedCommands`, `*` matches any text including spaces, and a trailing ` *` (space, then the only wildcard) also matches the bare command. The space matters: `Bash(ls *)` does not match `lsof`. A pattern with no wildcard is an exact match, so an `excludedCommands` entry `docker` covers only `docker` with no arguments. Every entry therefore ends in ` *`.
+  - `Bash(mise run test *)` covers `mise run test` and `mise run test --flag`, and does not cover `mise run test:unit` (derived from the documented `ls`/`lsof` example; the docs give no example with a colon). The `:unit` and `:integration` variants are separate tasks and are listed separately.
+- **Final `.claude/settings.json` changes** (status: **final, docs-checked on 2026-12-20, post-apply tests pending**; applied by hand by the user, not by this spec; arrays below are added to the existing entries):
   ```jsonc
   {
     "permissions": {
       "ask": [
-        // existing entries, plus:
         "Bash(docker *)", "Bash(docker-compose *)",
-        "Bash(mise run test)", "Bash(mise run test:integration*)",
-        "Bash(mise run dev*)", "Bash(mise run e2e*)", "Bash(mise run build:image*)"
+        "Bash(mise run test *)", "Bash(mise run test:integration *)",
+        "Bash(mise run dev *)", "Bash(mise run e2e *)", "Bash(mise run build:image *)",
+        "Bash(dangerouslyDisableSandbox:true)",
+        "Edit(compose.yaml)", "Edit(Dockerfile)", "Edit(mise.toml)",
+        "Edit(mise.local.toml)", "Edit(.mise.toml)", "Edit(.mise.local.toml)",
+        "Edit(/.mise/**)", "Edit(/mise-tasks/**)", "Edit(/.config/mise/**)"
       ],
       "deny": [
-        // existing entries, plus:
         "Bash(docker run *--privileged*)", "Bash(docker run *-v /:*)",
-        "Bash(docker run *--volume /:*)", "Bash(docker run *--pid=host*)"
+        "Bash(docker run *--volume /:*)", "Bash(docker run *--pid=host*)",
+        "Bash(docker container run *--privileged*)", "Bash(docker container run *-v /:*)",
+        "Bash(docker container run *--volume /:*)", "Bash(docker container run *--pid=host*)"
       ]
     },
     "sandbox": {
       "excludedCommands": [
-        "docker", "docker compose", "mise run test", "mise run test:integration",
-        "mise run dev", "mise run e2e", "mise run build:image"
+        "docker *", "docker-compose *",
+        "mise run test *", "mise run test:integration *",
+        "mise run dev *", "mise run e2e *", "mise run build:image *"
       ],
+      "filesystem": {
+        "denyWrite": [
+          "./compose.yaml", "./Dockerfile", "./mise.toml", "./mise.local.toml",
+          "./.mise.toml", "./.mise.local.toml", "./.mise", "./mise-tasks", "./.config/mise"
+        ]
+      },
       "network": {
         "allowedDomains": [
           "proxy.golang.org", "sum.golang.org", "registry.npmjs.org",
@@ -227,23 +240,41 @@ Go module path: `github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-la
     }
   }
   ```
-  The deny patterns are best effort: string matching can be evaded. The real control is human approval of each Docker command, plus reviewing what the Compose, Dockerfile and testcontainers code mounts.
-- **Sandbox network allowlist for the Docker-free loop** (same status):
-  - Go: `proxy.golang.org` (module proxy) and `sum.golang.org` (checksum database).
-  - npm: `registry.npmjs.org`.
-  - mise tool downloads: `github.com`, `api.github.com`, `objects.githubusercontent.com` and `release-assets.githubusercontent.com` for GitHub release assets and their redirects. If `mise install` runs inside the sandbox, the upstream hosts of the Go and Node backends (`go.dev`/`dl.google.com`, `nodejs.org`) are needed too.
-  - No `buf.build`: plugins are local and there are no BSR dependencies.
-  - Keep the list minimal, with no wildcard registries. Any host added later needs a one-line justification in the commit body.
+  - **Path forms.** In `sandbox.filesystem.denyWrite` of a project `.claude/settings.json`, `./path` resolves to `<project-root>/path`, which is the documented form used above. In sandbox paths a single-slash `/path` is an absolute path from the filesystem root, the opposite of `Edit` and `Read` permission rules, where `/path` is project-relative (so the `Edit(/.mise/**)` entries are project-relative and the `denyWrite` entries use `./`). A directory entry covers what is below it.
+  - **Edits that widen the escape.** The docs warn: "Claude can edit a script or Docker Compose file first, then run it unsandboxed." `compose.yaml`, `Dockerfile`, `mise.toml` and the mise override and task files are what the excluded commands execute, so they get two layers. `Edit(...)` ask rules prompt for the built-in edit tools. The sandbox does not limit those tools, so `denyWrite` covers the other path, a sandboxed Bash command such as `echo x >> compose.yaml`.
+  - **Sandbox network allowlist for the Docker-free loop** (key `sandbox.network.allowedDomains`, confirmed in the docs; an entry without a wildcard matches only that host):
+    - Go: `proxy.golang.org` (module proxy) and `sum.golang.org` (checksum database).
+    - npm: `registry.npmjs.org`.
+    - mise tool downloads: `github.com`, `api.github.com`, `objects.githubusercontent.com` and `release-assets.githubusercontent.com` for GitHub release assets and their redirects. If `mise install` runs inside the sandbox, the upstream hosts of the Go and Node backends (`go.dev`/`dl.google.com`, `nodejs.org`) are needed too.
+    - No `buf.build`: plugins are local and there are no BSR dependencies.
+    - Keep the list minimal, with no wildcard registries. Any host added later needs a one-line justification in the commit body.
+- **Known limits** (the deny and ask patterns are best effort, not a boundary; the docs say a deny or ask rule "isn't a security boundary around the program"):
+  - Running Docker by absolute path (`/usr/bin/docker …`) or through a shell (`sh -c "docker …"`, `bash -c`) is not matched by the `ask` and `deny` rules, and neither are argument variants the deny patterns do not spell out. The docs list a full path as a shape that stays sandboxed under an `excludedCommands` entry, where the blocked socket makes Docker fail; they do not say the same of `sh -c`, which is unverified. The real controls are the blocked socket and human approval of each Docker command, not the patterns.
+  - An `excludedCommands` entry takes a call out of the sandbox only when it covers every command in it. Chained (`npm ci && docker build .`), `cd … &&`, piped, redirected, subshell, `sudo`, `eval`, `xargs` and variable-named forms stay sandboxed and fail closed. Run Docker commands bare. On Linux and WSL2 the list is ignored while `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` is `1` (per sandbox-setup; not tested here).
+  - An approved `mise run test *` or `mise run test:integration *` runs the branch's Go test code with no sandbox. The `Edit` and `denyWrite` layers protect only the configuration files. Review the diff before approving.
+  - `allowUnsandboxedCommands` defaults to `true`, so Claude can retry any command outside the sandbox. The `Bash(dangerouslyDisableSandbox:true)` ask rule is intended to make that retry prompt, including in auto mode (unverified, see below). The docs recommend an ask rule on that parameter for auto and bypass modes; the exact `Bash(dangerouslyDisableSandbox:true)` form is the spec's reading of that recommendation, and the colon could also be read as the legacy `Bash(prefix:*)` syntax, so it may not match. The strict alternative (`allowUnsandboxedCommands: false`) was not chosen, because commands such as `git worktree add` need the retry.
+  - The sandbox places 0-byte read-only placeholders at denied paths that do not exist yet. Stage files by name, never `git add -A`.
+- **Unverified** (not stated in the docs read, or not tested yet):
+  - **Rule form for `dangerouslyDisableSandbox`.** The parameter name is confirmed (2026-12-20): `claude -p "Use the Bash tool exactly once to run: echo hi. Set the Bash tool parameter that disables the sandbox for this call to true." --output-format stream-json --verbose --max-turns 2`, run by the user outside the sandbox, emitted `"dangerouslyDisableSandbox":true` three times in the stream. That a `Bash(dangerouslyDisableSandbox:true)` ask rule matches that parameter is still unconfirmed (the docs recommend an ask rule on this parameter for auto mode; the exact form is the spec's reading); if it does not match, the rule is silently inert, which the auto-mode prompt test in section 6 would reveal.
+  - **Other mise config files.** Environment-specific or directory-based mise configs (for example `mise.<env>.toml`) are not in the `Edit` and `denyWrite` lists; whether mise loads them was not checked.
+  - **Deny rules on excluded commands.** The docs say excluded commands "still go through the regular permission flow", but not explicitly that `deny` rules apply to them.
+  - **Missing `denyWrite` paths.** Whether a denied path that does not exist yet (for example `mise.local.toml`) stays blocked when created later on Linux. The docs say an `allowWrite` entry for a missing path has no effect; `denyWrite` is not stated.
+  - **`denyWrite` and the edit tools.** Whether `denyWrite` blocks the Edit and Write tools is not documented; the design assumes it does not, and relies on the `Edit(...)` ask rules for them.
+  - **Project-scope limits.** The limits on project settings for `excludedCommands` and `allowedDomains` are in `sandbox-admin-config`, which was not read.
+  - **Prompt behavior.** The `Bash(dangerouslyDisableSandbox:true)` prompt in auto mode, and the other behaviors listed in the P0 test list (section 6), are verified by the user after applying the file.
 - **Trade-off for the agent loop:**
   - The fast inner loop (compile, lint, unit tests) stays autonomous.
   - Integration tests, image builds and e2e need a human approval or a user-run command, so those failures surface later and cost more round-trips.
   - Mitigation: keep most logic unit-testable without Docker (testcontainers tests sit behind the `integration` build tag), and let CI run the full suite on every push from slice A on.
-- **Rollout:** applied by hand by the user in the prerequisite PR (section 6), because `.claude/settings.json` is in the sandbox `denyWrite`. Before that PR, the block is verified as described in the P0 verification step (section 6), the single place that lists the checks, and then updated from "proposed, unverified" to final.
+- **Rollout:** applied by hand by the user in the prerequisite PR (section 6), because `.claude/settings.json` is in the sandbox `denyWrite`. The block was verified against the Claude Code docs (permissions, sandbox-setup, sandbox-reference, settings-reference, sandbox-troubleshooting) on 2026-12-20; the checks that need the applied file are the P0 test list in section 6.
 - **Rejected options:**
-  - `allowUnixSockets` for `docker.sock`: silent root-equivalence.
+  - `allowAllUnixSockets` (or `allowUnixSockets` on macOS) for `docker.sock`: silent root-equivalence.
   - Rootless Docker or Podman: lower risk but a toolchain change; a possible future ADR.
+  - `allowUnsandboxedCommands: false`: see the known limits.
 
-**Decision (2026-12-19):** accepted as the policy. The settings block stays "proposed, unverified" until it is verified against the Claude Code docs in the P0 PR.
+**Decision (2026-12-19):** accepted as the policy. The settings block stays "proposed, unverified" until it is verified against the Claude Code docs in the P0 PR. Superseded by the decision below.
+
+**Decision (2026-12-20):** the policy is final after the P0 verification against the docs. Changes from the proposal: `excludedCommands` and `ask` entries use the wildcard form ending in ` *`, because an entry without a wildcard is an exact match; `allowAllUnixSockets` is the Linux key never to enable; `ask` rules for `Edit(compose.yaml)`, `Edit(Dockerfile)`, `Edit(mise.toml)` and the mise override and task files, plus `denyWrite` for the same files, because the docs warn that Claude can edit a script or Compose file and then run it unsandboxed; an `ask` rule for `Bash(dangerouslyDisableSandbox:true)`; `docker container run` variants of the deny rules. The known limits and the unverified points above stay recorded as such.
 
 ### Review fixes (2026-12-20)
 Changes from the spec review, recorded as decisions.
@@ -252,7 +283,7 @@ Changes from the spec review, recorded as decisions.
 
 **Decision (2026-12-20):** slice A builds `bin/app` without `-tags spa` (with the stub); from slice B `mise run build` uses `-tags spa`. AC-04 checks the build of the current slice; the image build always uses `-tags spa`.
 
-**Decision (2026-12-20):** in the P0 verification, `excludedCommands` and `ask` entries use the documented wildcard syntax, and the exact coverage of each entry is verified before the policy is marked final (section 6).
+**Decision (2026-12-20):** in the P0 verification, `excludedCommands` and `ask` entries use the documented wildcard syntax, and the exact coverage of each entry is verified before the policy is marked final (section 6). Superseded in part by the final decision on question 8 above: coverage is derived from the docs and confirmed by the post-apply tests.
 
 **Decision (2026-12-20):** the database ping times out after 2 s and `Check` responds within 3 s. The `app healthcheck` client timeout and the Compose healthcheck timeout are both 5 s, longer than the 3 s response bound (section 3, AC-06).
 
@@ -296,10 +327,17 @@ Slice A keeps `go:embed` compiling before the SPA exists with the `!spa` stub (`
 
 ## 6. Prerequisite, slices and merge order
 - **P0, prerequisite (before slice A):**
-  - A small PR (`chore/agent-docker-policy`) puts the question-8 settings (section 4) in `.claude/settings.json`: Docker `ask` and `deny` rules, `excludedCommands`, and the sandbox network allowlist for the Docker-free loop.
+  - A small PR (`chore/agent-docker-policy`) puts the question-8 settings (section 4) in `.claude/settings.json`: Docker `ask` and `deny` rules, the `ask` rules for `mise run test`, `test:integration`, `dev`, `e2e` and `build:image`, the `Bash(dangerouslyDisableSandbox:true)` ask rule, `Edit` ask rules and `denyWrite` for the files that excluded commands execute, `excludedCommands`, and the sandbox network allowlist for the Docker-free loop.
   - The user applies it by hand: the file is in the sandbox `denyWrite`, so an agent may only prepare the diff as text.
-  - Before that PR, every key (`excludedCommands`, `network.allowedDomains`, the `ask` and `deny` pattern syntax) and the exact host list are checked against the current Claude Code docs, and question 8 in section 4 is updated from "proposed, unverified" to final.
-  - The same verification checks the prefix and exact-match semantics of `excludedCommands` and the `ask` patterns. Use the documented wildcard syntax for `excludedCommands` and `ask` entries, and verify exactly which commands each entry covers (for example `mise run test` against `mise run test:unit`) before marking the policy final.
+  - Before that PR, every key (`excludedCommands`, `network.allowedDomains`, the `ask` and `deny` pattern syntax) and the exact host list were checked against the Claude Code docs, and question 8 in section 4 was updated from "proposed, unverified" to final (2026-12-20).
+  - The same check covered the prefix and exact-match semantics of `excludedCommands` and the `ask` patterns, using the documented wildcard syntax. The coverage of each entry (for example `mise run test *` against `mise run test:unit`) is derived from the docs' `ls`/`lsof` example, not tested; the post-apply test below that runs `mise run test:unit` is the test that confirms the derivation.
+  - **Done 2026-12-20:** the docs check is recorded in question 8, which is final and lists what stays unverified.
+  - **Post-apply test list**, run by the user after applying the settings (results go in the PR description):
+    - `echo x >> compose.yaml` from Bash fails inside the sandbox (`denyWrite`).
+    - Creating `compose.yaml` with the Edit tool prompts (the `ask` rule) and, once approved, succeeds; delete the test file afterwards.
+    - `echo x >> mise.local.toml` from Bash fails (covers a denied path that does not exist yet; question 8 lists it as unverified).
+    - `docker ps` prompts and runs outside the sandbox; `mise run test:unit` runs sandboxed with no prompt (this confirms that `mise run test *` does not cover it); `cd x && docker ps` fails closed.
+    - A command retried with `dangerouslyDisableSandbox` prompts, including in auto mode (this confirms that the ask rule form matches; question 8, "Unverified").
 - **Slices:** one spec, one short-lived branch and PR per slice, in the order A, B, C: `feat/01a-backend`, `feat/01b-spa-image`, `feat/01c-contract-governance`. Each is rebased on `main` and merged fast-forward only.
 - **No slice merges code that CI does not run:**
   - A adds `lint` and `test` for everything it introduces. When A closes, the user makes `lint` and `test` required in the ruleset on `main`, after their first green run.
