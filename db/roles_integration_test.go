@@ -109,12 +109,29 @@ func TestRoles_AC08_RuntimeRoleIsDefaultDenyAndNeverDDL(t *testing.T) {
 	if _, err := owner.Exec(ctx, "CREATE TABLE giftlist.items (id serial PRIMARY KEY, name text NOT NULL)"); err != nil {
 		t.Fatal(err)
 	}
-	var defaultACLs int
-	if err := owner.QueryRow(ctx, "SELECT count(*) FROM pg_default_acl").Scan(&defaultACLs); err != nil {
+	// No default privilege grants access to anyone: no default ACL entry has
+	// PUBLIC or giftlist_app as grantee.
+	var grantingDefaults int
+	err = owner.QueryRow(ctx, `SELECT count(*) FROM pg_default_acl d, aclexplode(d.defaclacl) a
+		WHERE a.grantee = 0 OR a.grantee = 'giftlist_app'::regrole::oid`).Scan(&grantingDefaults)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if defaultACLs != 0 {
-		t.Errorf("pg_default_acl has %d entries, want none: grants must be explicit per object", defaultACLs)
+	if grantingDefaults != 0 {
+		t.Errorf("%d default ACL entries grant to PUBLIC or giftlist_app, want none: grants must be explicit per object", grantingDefaults)
+	}
+	// The one default privilege is the global REVOKE of PUBLIC's EXECUTE on
+	// routines created by the owner (db/init/01-roles.sql): a single entry, for
+	// giftlist_owner, in no schema, for functions.
+	var defaults, revokeEntries int
+	err = owner.QueryRow(ctx, `SELECT count(*),
+		count(*) FILTER (WHERE defaclrole = 'giftlist_owner'::regrole AND defaclnamespace = 0 AND defaclobjtype = 'f')
+		FROM pg_default_acl`).Scan(&defaults, &revokeEntries)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if defaults != 1 || revokeEntries != 1 {
+		t.Errorf("pg_default_acl has %d entries (%d of them the global function revoke), want exactly that one", defaults, revokeEntries)
 	}
 	_, err = app.Exec(ctx, "SELECT * FROM giftlist.items")
 	wantDenied(t, err, "SELECT before any GRANT")
@@ -151,4 +168,51 @@ func TestRoles_AC08_RuntimeRoleIsDefaultDenyAndNeverDDL(t *testing.T) {
 		_, err := app.Exec(ctx, stmt)
 		wantDenied(t, err, what+" after the GRANT")
 	}
+}
+
+// AC-08, functions and procedures. PostgreSQL grants EXECUTE on every new
+// function to PUBLIC unless a default privilege revokes it, and giftlist_app
+// holds USAGE on the schema, so without that revoke default-deny would not hold
+// for function-only designs (ADR-004). Each routine must stay unreachable
+// until a migration grants it by name.
+func TestRoles_AC08_FunctionsAndProceduresAreDefaultDeny(t *testing.T) {
+	d := testdb.Start(t)
+	ctx := t.Context()
+	if err := migrate.Run(ctx, d.OwnerDSN(), "up", io.Discard); err != nil {
+		t.Fatalf("migrate up: %v", err)
+	}
+	owner, app := d.Owner(t), d.App(t)
+
+	for _, stmt := range []string{
+		"CREATE FUNCTION giftlist.f_probe() RETURNS int LANGUAGE sql AS 'SELECT 1'",
+		"CREATE FUNCTION giftlist.f_other() RETURNS int LANGUAGE sql AS 'SELECT 2'",
+		"CREATE PROCEDURE giftlist.p_probe() LANGUAGE sql AS 'SELECT 1'",
+	} {
+		if _, err := owner.Exec(ctx, stmt); err != nil {
+			t.Fatalf("%s: %v", stmt, err)
+		}
+	}
+
+	// Default-deny: nothing is callable before an explicit GRANT.
+	_, err := app.Exec(ctx, "SELECT giftlist.f_probe()")
+	wantDenied(t, err, "call a function before any GRANT")
+	_, err = app.Exec(ctx, "CALL giftlist.p_probe()")
+	wantDenied(t, err, "call a procedure before any GRANT")
+
+	// A grant by name opens exactly that routine.
+	for _, stmt := range []string{
+		"GRANT EXECUTE ON FUNCTION giftlist.f_probe() TO giftlist_app",
+		"GRANT EXECUTE ON PROCEDURE giftlist.p_probe() TO giftlist_app",
+	} {
+		if _, err := owner.Exec(ctx, stmt); err != nil {
+			t.Fatalf("%s: %v", stmt, err)
+		}
+	}
+	for _, stmt := range []string{"SELECT giftlist.f_probe()", "CALL giftlist.p_probe()"} {
+		if _, err := app.Exec(ctx, stmt); err != nil {
+			t.Errorf("after the GRANT: %q failed: %v", stmt, err)
+		}
+	}
+	_, err = app.Exec(ctx, "SELECT giftlist.f_other()")
+	wantDenied(t, err, "call a function that was not granted")
 }
