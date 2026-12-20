@@ -82,7 +82,7 @@ These replace the placeholders in `mise.toml`.
 - Base images are pinned by digest in the `Dockerfile`. The image names and tags in this spec are unverified until implementation.
 
 ### Docker Compose (`compose.yaml`)
-- `db`: `postgres:18.7` pinned by digest (`compose.yaml` alone holds the exact tag, unverified until implementation; the version comes from ADR-002), a `pg_isready` healthcheck, a named volume, published on `127.0.0.1:5432` only, `db/init/01-roles.sql` mounted into the init directory.
+- `db`: PostgreSQL at the version pinned in ADR-002, pinned by digest (the exact image tag is defined in `compose.yaml` during implementation and is unverified until then), a `pg_isready` healthcheck, a named volume, published on `127.0.0.1:5432` only, `db/init/01-roles.sql` mounted into the init directory.
 - `migrate`: the app image running `app migrate up` with the owner DSN; starts when `db` is healthy and must complete successfully.
 - `app`: starts when `migrate` has completed successfully; published on `127.0.0.1:8080` only; healthcheck `app healthcheck` with `timeout: 5s`.
 - Default passwords are local-only values supplied with `${VAR:-default}` and are documented as non-secret. No `.env` file is needed or read.
