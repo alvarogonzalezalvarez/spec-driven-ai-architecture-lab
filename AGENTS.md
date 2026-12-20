@@ -12,6 +12,13 @@ Stack: Go + ConnectRPC/Protobuf (Buf) + sqlc/pgx + PostgreSQL + React SPA (TanSt
 - Repo artifacts (code, docs, specs, ADRs, commits): English.
 - Replies to the user in chat: Spanish.
 
+## Environment
+Stable facts about where this project is built and run that are not recorded elsewhere in the repo. They are the ground truth for reviews: a doc that contradicts them is a finding. Deployment targets and ingress are in ADR-002. Update this section when the environment changes.
+- Development: Windows 11 + WSL2 (Ubuntu), repository in the WSL filesystem, Docker Engine inside WSL (not Docker Desktop), x86-64, 32 GB RAM. Author's time zone: Europe/Madrid.
+- Shared NAS: if deployed on the Synology DS920+, the app shares it with a live site and a MongoDB instance that must keep running, so containers there need explicit resource limits.
+- Domains: the author owns `alvarogonzalezalvarez.com` (planned host of this app, on a subdomain) and `mansionderceto.com`.
+- Source and CI: GitHub, `gh` over HTTPS, GitHub Actions. `main` is protected by a ruleset (PR-only, linear history, required status checks).
+
 ## Workflow
 1. Spec: create/update `specs/<NN>-<feature>.md` (Status: Draft) and get explicit approval before writing production code. Only the user sets a spec to Approved. No spec needed for: bug fixes restoring documented behavior, behavior-preserving refactors, tooling/config, and throwaway spikes on `spike/*` branches.
 2. Plan: plan before implementing; use the tool's planning mode if available for non-trivial work.
