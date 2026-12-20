@@ -1,0 +1,154 @@
+//go:build integration
+
+package db_test
+
+import (
+	"errors"
+	"io"
+	"testing"
+
+	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/migrate"
+	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/testdb"
+)
+
+// insufficientPrivilege is SQLSTATE 42501, what PostgreSQL answers when a role
+// lacks a privilege or is not the owner.
+const insufficientPrivilege = "42501"
+
+func wantDenied(t *testing.T, err error, what string) {
+	t.Helper()
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) {
+		t.Errorf("%s: got %v, want a PostgreSQL permission error", what, err)
+		return
+	}
+	if pgErr.Code != insufficientPrivilege {
+		t.Errorf("%s: SQLSTATE %s (%s), want %s", what, pgErr.Code, pgErr.Message, insufficientPrivilege)
+	}
+}
+
+// AC-08 with the default-deny convention (db/migrations/00001_init.sql): the
+// runtime role has no access to what the owner creates until a migration
+// grants it explicitly, and it never holds DDL rights.
+func TestRoles_AC08_RuntimeRoleIsDefaultDenyAndNeverDDL(t *testing.T) {
+	d := testdb.Start(t)
+	ctx := t.Context()
+	if err := migrate.Run(ctx, d.OwnerDSN(), "up", io.Discard); err != nil {
+		t.Fatalf("migrate up: %v", err)
+	}
+	owner, app := d.Owner(t), d.App(t)
+
+	// Identity: giftlist_app is not the owner of the schema.
+	var user, schemaOwner string
+	err := app.QueryRow(ctx, `SELECT current_user,
+		(SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname = 'giftlist')`).Scan(&user, &schemaOwner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if user != "giftlist_app" || schemaOwner != "giftlist_owner" {
+		t.Fatalf("connected as %q, schema owned by %q; want giftlist_app and giftlist_owner", user, schemaOwner)
+	}
+
+	// Neither role carries a dangerous attribute (spec 01, section 2).
+	for _, role := range []string{"giftlist_owner", "giftlist_app"} {
+		var super, bypassRLS, createDB, createRole, replication bool
+		err := owner.QueryRow(ctx, `SELECT rolsuper, rolbypassrls, rolcreatedb, rolcreaterole, rolreplication
+			FROM pg_roles WHERE rolname = $1`, role).Scan(&super, &bypassRLS, &createDB, &createRole, &replication)
+		if err != nil {
+			t.Fatalf("read pg_roles for %s: %v", role, err)
+		}
+		for attr, set := range map[string]bool{
+			"rolsuper": super, "rolbypassrls": bypassRLS, "rolcreatedb": createDB,
+			"rolcreaterole": createRole, "rolreplication": replication,
+		} {
+			if set {
+				t.Errorf("%s has %s = true, want false", role, attr)
+			}
+		}
+	}
+
+	// The migration bookkeeping belongs to the owner: the runtime role can
+	// neither read nor rewrite it. The table must exist, so that a denial is
+	// not just a missing relation.
+	var versionTable *string
+	if err := owner.QueryRow(ctx, "SELECT to_regclass('giftlist.goose_db_version')::text").Scan(&versionTable); err != nil {
+		t.Fatal(err)
+	}
+	if versionTable == nil {
+		t.Fatal("giftlist.goose_db_version does not exist after migrate up")
+	}
+	for what, stmt := range map[string]string{
+		"SELECT goose_db_version": "SELECT * FROM giftlist.goose_db_version",
+		"INSERT goose_db_version": "INSERT INTO giftlist.goose_db_version (version_id, is_applied) VALUES (99, true)",
+		"UPDATE goose_db_version": "UPDATE giftlist.goose_db_version SET is_applied = false",
+		"DELETE goose_db_version": "DELETE FROM giftlist.goose_db_version",
+	} {
+		_, err := app.Exec(ctx, stmt)
+		wantDenied(t, err, what)
+	}
+
+	// The runtime role cannot become the owner.
+	_, err = app.Exec(ctx, "SET ROLE giftlist_owner")
+	wantDenied(t, err, "SET ROLE giftlist_owner")
+
+	// No DDL anywhere, before and after any grant.
+	ddl := map[string]string{
+		"CREATE TABLE in giftlist": "CREATE TABLE giftlist.t_app (x int)",
+		"CREATE TABLE in public":   "CREATE TABLE public.t_app (x int)",
+		"CREATE TEMP TABLE":        "CREATE TEMP TABLE t_tmp (x int)",
+		"CREATE SCHEMA":            "CREATE SCHEMA evil",
+	}
+	for what, stmt := range ddl {
+		_, err := app.Exec(ctx, stmt)
+		wantDenied(t, err, what)
+	}
+
+	// Default-deny: a table created by the owner is invisible to giftlist_app.
+	if _, err := owner.Exec(ctx, "CREATE TABLE giftlist.items (id serial PRIMARY KEY, name text NOT NULL)"); err != nil {
+		t.Fatal(err)
+	}
+	var defaultACLs int
+	if err := owner.QueryRow(ctx, "SELECT count(*) FROM pg_default_acl").Scan(&defaultACLs); err != nil {
+		t.Fatal(err)
+	}
+	if defaultACLs != 0 {
+		t.Errorf("pg_default_acl has %d entries, want none: grants must be explicit per object", defaultACLs)
+	}
+	_, err = app.Exec(ctx, "SELECT * FROM giftlist.items")
+	wantDenied(t, err, "SELECT before any GRANT")
+	_, err = app.Exec(ctx, "INSERT INTO giftlist.items (name) VALUES ('x')")
+	wantDenied(t, err, "INSERT before any GRANT")
+
+	// An explicit GRANT, as a migration would do, gives exactly DML.
+	for _, stmt := range []string{
+		"GRANT SELECT, INSERT, UPDATE, DELETE ON giftlist.items TO giftlist_app",
+		"GRANT USAGE ON SEQUENCE giftlist.items_id_seq TO giftlist_app",
+	} {
+		if _, err := owner.Exec(ctx, stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, stmt := range []string{
+		"INSERT INTO giftlist.items (name) VALUES ('a')",
+		"UPDATE giftlist.items SET name = 'b'",
+		"SELECT * FROM giftlist.items",
+		"DELETE FROM giftlist.items",
+	} {
+		if _, err := app.Exec(ctx, stmt); err != nil {
+			t.Errorf("after the GRANT: %q failed: %v", stmt, err)
+		}
+	}
+
+	// ...and DDL still fails, TRUNCATE included (it was not granted).
+	for what, stmt := range map[string]string{
+		"TRUNCATE":                 "TRUNCATE giftlist.items",
+		"ALTER TABLE":              "ALTER TABLE giftlist.items ADD COLUMN y int",
+		"DROP TABLE":               "DROP TABLE giftlist.items",
+		"CREATE TABLE after GRANT": "CREATE TABLE giftlist.t_app2 (x int)",
+	} {
+		_, err := app.Exec(ctx, stmt)
+		wantDenied(t, err, what+" after the GRANT")
+	}
+}

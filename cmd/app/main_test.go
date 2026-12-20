@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/health"
 	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/server"
@@ -98,6 +99,25 @@ func TestApp_HealthcheckWithNoServerFails(t *testing.T) {
 	code, _, stderr := runApp(t, map[string]string{"HTTP_ADDR": "127.0.0.1:1"}, "healthcheck")
 	if code != 1 || !strings.Contains(stderr, "unhealthy") {
 		t.Fatalf("exit code = %d, stderr = %q; want 1 and an 'unhealthy' message", code, stderr)
+	}
+}
+
+// The SIGTERM wiring of run, end to end and without Docker: the pool is lazy,
+// so serve starts with the database unreachable. The signal is sent only after
+// serve logged that it listens, so its handler is installed and the test cannot
+// race it (and cannot kill the test process).
+func TestApp_AC10_SigtermStopsServeWithExitZero(t *testing.T) {
+	_, terminate := startServe(t, map[string]string{
+		"DATABASE_URL": "postgres://giftlist_app@127.0.0.1:1/db?sslmode=disable",
+		"HTTP_ADDR":    "127.0.0.1:0",
+	})
+
+	start := time.Now()
+	if code := terminate(); code != 0 {
+		t.Fatalf("exit code = %d, want 0 after SIGTERM", code)
+	}
+	if elapsed := time.Since(start); elapsed >= server.ShutdownTimeout {
+		t.Fatalf("shutdown took %v, want less than %v", elapsed, server.ShutdownTimeout)
 	}
 }
 
