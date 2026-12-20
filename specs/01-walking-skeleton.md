@@ -79,10 +79,10 @@ These replace the placeholders in `mise.toml`.
   - a Node/pnpm stage builds `web/dist`;
   - a Go stage builds with `GOOS=linux GOARCH=amd64 GOAMD64=v1 CGO_ENABLED=0 -trimpath -tags spa`, embedding `web/dist`.
 - Final stage `gcr.io/distroless/static-debian13:nonroot`, running as uid 65532.
-- Base images are pinned by digest in the `Dockerfile`.
+- Base images are pinned by digest in the `Dockerfile`. The image names and tags in this spec are unverified until implementation.
 
 ### Docker Compose (`compose.yaml`)
-- `db`: `postgres:18.7` pinned by digest, a `pg_isready` healthcheck, a named volume, published on `127.0.0.1:5432` only, `db/init/01-roles.sql` mounted into the init directory.
+- `db`: `postgres:18.7` pinned by digest (`compose.yaml` alone holds the exact tag, unverified until implementation; the version comes from ADR-002), a `pg_isready` healthcheck, a named volume, published on `127.0.0.1:5432` only, `db/init/01-roles.sql` mounted into the init directory.
 - `migrate`: the app image running `app migrate up` with the owner DSN; starts when `db` is healthy and must complete successfully.
 - `app`: starts when `migrate` has completed successfully; published on `127.0.0.1:8080` only; healthcheck `app healthcheck`.
 - Default passwords are local-only values supplied with `${VAR:-default}` and are documented as non-secret. No `.env` file is needed or read.
@@ -119,8 +119,8 @@ Required checks are added to the ruleset on `main` incrementally by the user, ea
 - **`buf breaking` on the first run:** if the base ref has no `proto/` directory, the check is skipped with a notice instead of failing.
 - **Embed before the SPA exists (slice A):** the Go package embedding `web/dist` must compile before the SPA does. Recommendation: a build tag. `web/embed_spa.go` (`//go:build spa`) embeds `all:dist` and `web/embed_stub.go` (`//go:build !spa`) serves an empty filesystem; `mise run build` and the image build pass `-tags spa`. A tracked placeholder inside `web/dist/` is rejected: Vite empties its output directory on every build, so the placeholder would show up as modified or deleted. The final choice is made in the slice's plan.
 
-## 4. Open questions
-Each question has a recommendation. They are resolved when the spec moves to Approved.
+## 4. Decisions
+Each numbered question records its recommendation and the decision taken; the closing block records review-driven decisions. Question 8's settings block is intentionally still pending: it stays "proposed, unverified" until the P0 PR (section 6).
 
 ### 1. Is generated code committed, or generated in CI/build?
 **Recommendation: commit it** (`internal/gen/` for Go Protobuf/Connect and sqlc output, `web/src/gen/` for TypeScript), with a `gen:check` drift gate in CI.
@@ -238,7 +238,7 @@ Go module path: `github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-la
   - The fast inner loop (compile, lint, unit tests) stays autonomous.
   - Integration tests, image builds and e2e need a human approval or a user-run command, so those failures surface later and cost more round-trips.
   - Mitigation: keep most logic unit-testable without Docker (testcontainers tests sit behind the `integration` build tag), and let CI run the full suite on every push from slice A on.
-- **Rollout:** applied by hand by the user in the prerequisite PR (section 6), because `.claude/settings.json` is in the sandbox `denyWrite`. Before that PR, the key names (`excludedCommands`, `network.allowedDomains`, the `ask` and `deny` pattern syntax) and the exact host list are checked against the current Claude Code docs, and this block is updated from "proposed, unverified" to final.
+- **Rollout:** applied by hand by the user in the prerequisite PR (section 6), because `.claude/settings.json` is in the sandbox `denyWrite`. Before that PR, the block is verified as described in the P0 verification step (section 6), the single place that lists the checks, and then updated from "proposed, unverified" to final.
 - **Rejected options:**
   - `allowUnixSockets` for `docker.sock`: silent root-equivalence.
   - Rootless Docker or Podman: lower risk but a toolchain change; a possible future ADR.
@@ -264,7 +264,7 @@ Written as Given/When/Then and grouped by the slice that closes them.
 - **AC-04** Given `mise run build`, when `go version -m bin/app` runs, then it reports `CGO_ENABLED=0` and `GOAMD64=v1`.
 - **AC-05** Given the app is running against a migrated database, when a client calls `HealthService.Check` over Connect JSON, then the response is `status = SERVING` and `database = SERVING`.
 - **AC-06** Given the database is unreachable, when `Check` is called, then it answers within 3 s (2 s ping timeout) with `database = NOT_SERVING` and `status = NOT_SERVING`, and `app healthcheck` exits 1; and neither the response nor the logs contain the ping error text, the host or the DSN.
-- **AC-07** Given a fresh PostgreSQL 18.7, when `migrate up`, `migrate down` and `migrate up` run in turn, then each succeeds; and when `migrate up` runs once more, then it changes nothing.
+- **AC-07** Given a fresh PostgreSQL of the version pinned in ADR-002, when `migrate up`, `migrate down` and `migrate up` run in turn, then each succeeds; and when `migrate up` runs once more, then it changes nothing.
 - **AC-08** Given a database initialised from `db/init/01-roles.sql` (the same file in Compose and in the testcontainers setup) and migrated, when connected as `giftlist_app`, then that role is not the schema owner and `CREATE TABLE` fails.
 - **AC-09** Given a Connect response, when its headers are inspected, then it carries `Cache-Control: private, no-store` and `Vary: Cookie`.
 - **AC-10** Given the server is serving requests, when it receives `SIGTERM`, then it drains in-flight requests and exits 0 within 10 s.
@@ -290,9 +290,10 @@ Slice A keeps `go:embed` compiling before the SPA exists with the `spa` build ta
 
 ## 6. Prerequisite, slices and merge order
 - **P0, prerequisite (before slice A):**
-  - A small PR (`chore/agent-docker-policy`) puts the open-question-8 settings in `.claude/settings.json`: Docker `ask` and `deny` rules, `excludedCommands`, and the sandbox network allowlist for the Docker-free loop.
+  - A small PR (`chore/agent-docker-policy`) puts the question-8 settings (section 4) in `.claude/settings.json`: Docker `ask` and `deny` rules, `excludedCommands`, and the sandbox network allowlist for the Docker-free loop.
   - The user applies it by hand: the file is in the sandbox `denyWrite`, so an agent may only prepare the diff as text.
-  - Before it, every key and the host list are checked against the current Claude Code docs, and open question 8 is updated from "proposed, unverified" to final.
+  - Before that PR, every key (`excludedCommands`, `network.allowedDomains`, the `ask` and `deny` pattern syntax) and the exact host list are checked against the current Claude Code docs, and question 8 in section 4 is updated from "proposed, unverified" to final.
+  - The same verification checks the prefix and exact-match semantics of `excludedCommands` and the `ask` patterns. Use anchored patterns, or rename tasks, to avoid shared prefixes (for example `mise run test` against `mise run test:unit` and `test:integration`).
 - **Slices:** one spec, one short-lived branch and PR per slice, in the order A, B, C: `feat/01a-backend`, `feat/01b-spa-image`, `feat/01c-contract-governance`. Each is rebased on `main` and merged fast-forward only.
 - **No slice merges code that CI does not run:**
   - A adds `lint` and `test` for everything it introduces. When A closes, the user makes `lint` and `test` required in the ruleset on `main`, after their first green run.
@@ -321,11 +322,11 @@ Slice A keeps `go:embed` compiling before the SPA exists with the `spa` build ta
 - CI ACs (AC-13, AC-20, AC-21) are verified on the slice PR and with a throwaway draft PR from a `spike/*` branch that breaks the check on purpose and is closed without merging, so the slice's history stays clean. Opening it needs the user's OK.
 
 ## 8. Manual verification (not an AC; does not gate CI)
-- **MV-01:** on the Synology DS920+, confirm that `grep -c avx /proc/cpuinfo` prints `0`. Run the built image against a temporary PostgreSQL 18.7 container, then check that `app healthcheck` exits 0 and that `Check` returns `SERVING`.
+- **MV-01:** on the Synology DS920+, confirm that `grep -c avx /proc/cpuinfo` prints `0`. Run the built image against a temporary container of the PostgreSQL version pinned in ADR-002, then check that `app healthcheck` exits 0 and that `Check` returns `SERVING`.
 - Record the date and result in this spec. This closes the ADR-002 follow-up ("Check: `grep -c avx /proc/cpuinfo` on the DS920+, and run the distroless image there"). A follow-up is not the decision, so the Accepted ADR is not edited.
 
 ## 9. On reaching Implemented
-- Update the `Commands` section of `AGENTS.md`: the tasks are operational (drop "tasks become operative with spec 01"), `test:unit` and `test:integration` are listed, and the Docker approval rule from open question 8 is added (Docker-dependent tasks need approval or are run by the user).
+- Update the `Commands` section of `AGENTS.md`: the tasks are operational (drop "tasks become operative with spec 01"), `test:unit` and `test:integration` are listed, and the Docker approval rule from question 8 (section 4) is added (Docker-dependent tasks need approval or are run by the user).
 - Set this spec to Implemented, link the tests to the AC IDs, and update the README status.
 
 ## 10. Out of scope
