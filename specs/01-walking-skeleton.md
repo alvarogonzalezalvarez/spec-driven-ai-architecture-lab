@@ -252,6 +252,8 @@ Changes from the spec review, recorded as decisions.
 
 **Decision (2026-12-20):** slice A builds `bin/app` without `-tags spa` (with the stub); from slice B `mise run build` uses `-tags spa`. AC-04 checks the build of the current slice; the image build always uses `-tags spa`.
 
+**Decision (2026-12-20):** in the P0 verification, `excludedCommands` and `ask` entries use the documented wildcard syntax, and the exact coverage of each entry (for example `mise run test` against `mise run test:unit`) is verified before the policy is marked final.
+
 **Decision (2026-12-20):** the database ping times out after 2 s and `Check` responds within 3 s. The `app healthcheck` client timeout and the Compose healthcheck timeout are both 5 s, longer than the 3 s response bound (section 3, AC-06).
 
 **Decision (2026-12-20):** the web steps of `lint` and `test:unit` are skipped until `web/package.json` exists (slice B); AC-02 is consistent with this.
@@ -297,7 +299,7 @@ Slice A keeps `go:embed` compiling before the SPA exists with the `spa` build ta
   - A small PR (`chore/agent-docker-policy`) puts the question-8 settings (section 4) in `.claude/settings.json`: Docker `ask` and `deny` rules, `excludedCommands`, and the sandbox network allowlist for the Docker-free loop.
   - The user applies it by hand: the file is in the sandbox `denyWrite`, so an agent may only prepare the diff as text.
   - Before that PR, every key (`excludedCommands`, `network.allowedDomains`, the `ask` and `deny` pattern syntax) and the exact host list are checked against the current Claude Code docs, and question 8 in section 4 is updated from "proposed, unverified" to final.
-  - The same verification checks the prefix and exact-match semantics of `excludedCommands` and the `ask` patterns. Use anchored patterns, or rename tasks, to avoid shared prefixes (for example `mise run test` against `mise run test:unit` and `test:integration`).
+  - The same verification checks the prefix and exact-match semantics of `excludedCommands` and the `ask` patterns. Use the documented wildcard syntax for `excludedCommands` and `ask` entries, and verify exactly which commands each entry covers (for example `mise run test` against `mise run test:unit`) before marking the policy final.
 - **Slices:** one spec, one short-lived branch and PR per slice, in the order A, B, C: `feat/01a-backend`, `feat/01b-spa-image`, `feat/01c-contract-governance`. Each is rebased on `main` and merged fast-forward only.
 - **No slice merges code that CI does not run:**
   - A adds `lint` and `test` for everything it introduces. When A closes, the user makes `lint` and `test` required in the ruleset on `main`, after their first green run.
