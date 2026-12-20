@@ -68,7 +68,7 @@ These replace the placeholders in `mise.toml`.
 | `test:unit` | `go test ./...` and Vitest (Vitest skipped until `web/package.json` exists, slice B) | no |
 | `test:integration` | `go test -tags integration ./...` (testcontainers) | yes |
 | `test` | `test:unit` then `test:integration` | yes |
-| `build` | slice A: the Go binary with `-trimpath` and without `-tags spa` (the stub, no SPA yet) into `bin/app`; from slice B: build the SPA, then the Go binary with `-trimpath -tags spa` into `bin/app` | no |
+| `build` | slice A: the Go binary with `-trimpath` and without `-tags spa` (the stub, no SPA yet) into `bin/app`, with `CGO_ENABLED=0` and `GOAMD64=v1` from the `[env]` block of `mise.toml`; from slice B: build the SPA, then the Go binary with `-trimpath -tags spa` into `bin/app` | no |
 | `build:image` | `docker build` of the production image | yes |
 | `dev` | `docker compose up --build` | yes |
 | `dev:web` | Vite dev server with HMR, proxying Connect calls to `:8080` | no |
@@ -117,7 +117,7 @@ Required checks are added to the ruleset on `main` incrementally by the user, ea
 - **SPA routing:** unknown non-asset paths get `index.html`; unknown `/assets/*` paths get `404`.
 - **Migrations:** running `migrate up` twice is a no-op. `down` reverts the initial migration cleanly.
 - **`buf breaking` on the first run:** if the base ref has no `proto/` directory, the check is skipped with a notice instead of failing.
-- **Embed before the SPA exists (slice A):** the Go package embedding `web/dist` must compile before the SPA does. Recommendation: a build tag. `web/embed_spa.go` (`//go:build spa`) embeds `all:dist` and `web/embed_stub.go` (`//go:build !spa`) serves an empty filesystem; `mise run build` passes `-tags spa` from slice B, and the image build always does; slice A builds with the stub, without the tag. A tracked placeholder inside `web/dist/` is rejected: Vite empties its output directory on every build, so the placeholder would show up as modified or deleted. The final choice is made in the slice's plan.
+- **Embed before the SPA exists (slice A):** the Go package embedding `web/dist` must compile before the SPA does. The decision (Q4) is a build tag. `web/embed_spa.go` (`//go:build spa`) embeds `all:dist` and `web/embed_stub.go` (`//go:build !spa`) serves an empty filesystem; `mise run build` passes `-tags spa` from slice B, and the image build always does; slice A builds with the stub, without the tag. A tracked placeholder inside `web/dist/` is rejected: Vite empties its output directory on every build, so the placeholder would show up as modified or deleted.
 
 ## 4. Decisions
 Each numbered question records its recommendation and the decision taken; the closing block records review-driven decisions. Question 8's settings block is intentionally still pending: it stays "proposed, unverified" until the P0 PR (section 6).
@@ -252,7 +252,7 @@ Changes from the spec review, recorded as decisions.
 
 **Decision (2026-12-20):** slice A builds `bin/app` without `-tags spa` (with the stub); from slice B `mise run build` uses `-tags spa`. AC-04 checks the build of the current slice; the image build always uses `-tags spa`.
 
-**Decision (2026-12-20):** in the P0 verification, `excludedCommands` and `ask` entries use the documented wildcard syntax, and the exact coverage of each entry (for example `mise run test` against `mise run test:unit`) is verified before the policy is marked final.
+**Decision (2026-12-20):** in the P0 verification, `excludedCommands` and `ask` entries use the documented wildcard syntax, and the exact coverage of each entry is verified before the policy is marked final (section 6).
 
 **Decision (2026-12-20):** the database ping times out after 2 s and `Check` responds within 3 s. The `app healthcheck` client timeout and the Compose healthcheck timeout are both 5 s, longer than the 3 s response bound (section 3, AC-06).
 
@@ -267,7 +267,7 @@ Written as Given/When/Then and grouped by the slice that closes them.
 - **AC-01** Given a clean checkout, when `mise run gen:check` runs, then it exits 0 and leaves the Go Protobuf, Connect and sqlc output unchanged.
 - **AC-02** Given the Go code and the proto module, when `mise run lint` runs, then `buf lint`, `buf format` and `golangci-lint` all pass; the web lint and `tsc --noEmit` steps are skipped because `web/package.json` does not exist until slice B.
 - **AC-03** Given the Go code, when `mise run test:unit` runs inside the sandbox without Docker, then it passes; and when `mise run test:integration` runs with Docker, then the testcontainers tests pass.
-- **AC-04** Given `mise run build` (slice A: the stub build without `-tags spa`; from slice B: with `-tags spa`), when `go version -m bin/app` runs, then it reports `CGO_ENABLED=0` and `GOAMD64=v1`. It is verified as a step of the `test` job.
+- **AC-04** Given `mise run build` (slice A: the stub build without `-tags spa`; from slice B: with `-tags spa`), when `go version -m bin/app` runs, then it reports `CGO_ENABLED=0` and `GOAMD64=v1`, which come from the `[env]` block of `mise.toml`. It is verified as a step of the `test` job.
 - **AC-05** Given the app is running against a migrated database, when a client calls `HealthService.Check` over Connect JSON, then the response is `status = SERVING` and `database = SERVING`.
 - **AC-06** Given the database is unreachable, when `Check` is called, then it answers within 3 s (2 s ping timeout) with `database = NOT_SERVING` and `status = NOT_SERVING`, and `app healthcheck` (5 s client timeout) exits 1 because of the `NOT_SERVING` response, not because of a client timeout; and neither the response nor the logs contain the ping error text, the host or the DSN.
 - **AC-07** Given a fresh PostgreSQL of the version pinned in ADR-002, when `migrate up`, `migrate down` and `migrate up` run in turn, then each succeeds; and when `migrate up` runs once more, then it changes nothing.
@@ -276,7 +276,7 @@ Written as Given/When/Then and grouped by the slice that closes them.
 - **AC-10** Given the server is serving requests, when it receives `SIGTERM`, then it drains in-flight requests and exits 0 within 10 s.
 - **AC-11** Given `DATABASE_URL` is missing, when `app serve` starts, then it exits non-zero with a clear message; and given any configuration, when the app logs at any level, then no DSN password appears in the output.
 - **AC-12** Given the contract-guard harness, when it runs, then it has visited at least one `giftlist` proto file, reports zero violations, and every health message carries `audience = PUBLIC`.
-- **AC-13** Given a PR, when CI runs, then the `lint` and `test` jobs run; and a lint error, a failing Go unit or integration test, or generated-code drift makes the PR fail.
+- **AC-13** Given a PR, when CI runs, then the `lint` and `test` jobs run; and a lint error, a failing Go unit or integration test, generated-code drift, or a failed build or `go version -m` check (AC-04) makes the PR fail.
 
 Slice A keeps `go:embed` compiling before the SPA exists with the `spa` build tag (see the embed note in Execution Flow & Edge Cases), so `go test ./...` works on a clean checkout.
 
@@ -284,10 +284,10 @@ Slice A keeps `go:embed` compiling before the SPA exists with the `spa` build ta
 - **AC-14** Given the Protobuf contract, when `mise run gen:check` runs, then the TypeScript stubs are reproducible too; and web lint, `tsc --noEmit` and Vitest pass.
 - **AC-15** Given the SPA handler serving a filesystem that contains `index.html` and an `assets/` directory, when `/` and a client-side route are requested, then both return `index.html`; and when a missing `/assets/*` file is requested, then it returns 404.
 - **AC-16** Given the SPA is loaded and the API is healthy, when the page renders, then it shows the health status obtained through the generated client.
-- **AC-17** Given the production image, when it is inspected, then it is distroless, runs as uid 65532, contains no shell, is smaller than 50 MB, and the binary targets `linux/amd64` with the build settings of AC-04.
+- **AC-17** Given the production image, when it is inspected, then it is distroless, runs as uid 65532, contains no shell, is smaller than 50 MB, and the binary targets `linux/amd64` with `CGO_ENABLED=0` and `GOAMD64=v1` (as in AC-04).
 - **AC-18** Given a clean checkout with Docker, when `mise run dev` runs, then `db`, `migrate` and `app` start in that order and the app is healthy on `127.0.0.1:8080` within 60 s.
 - **AC-19** Given the Compose stack is up, when `mise run e2e` runs, then Playwright observes `SERVING` on the page. This runs locally only; e2e in CI is out of scope.
-- **AC-20** Given a PR, when CI runs, then the `build` job (image build, `go version -m` check, container smoke test) runs, and `lint` and `test` also cover web lint, typecheck, TypeScript gen drift and Vitest; any failure fails the PR.
+- **AC-20** Given a PR, when CI runs, then the `build` job (image build, `go version -m` check, container smoke test) runs, and `lint` and `test` also cover web lint, typecheck, TypeScript gen drift and Vitest; from slice B the `test` job builds with `-tags spa`, so the AC-04 check covers the SPA build; any failure fails the PR.
 
 ### Slice C: contract governance and enforcement
 - **AC-21** Given a PR that removes a proto field present on the base ref, when CI runs, then `buf breaking` in the `lint` job fails.
