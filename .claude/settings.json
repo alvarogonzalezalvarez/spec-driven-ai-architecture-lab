@@ -90,7 +90,8 @@
         "./docker-compose.yml",
         "./docker-compose.override.yaml",
         "./docker-compose.override.yml",
-        "./.dockerignore"
+        "./.dockerignore",
+        "./.env"
       ]
     },
     "network": {
