@@ -38,15 +38,19 @@
       "Bash(mise run e2e *)",
       "Bash(mise run build:image *)",
       "Bash(dangerouslyDisableSandbox:true)",
-      "Edit(compose.yaml)",
-      "Edit(Dockerfile)",
       "Edit(mise.toml)",
       "Edit(mise.local.toml)",
       "Edit(.mise.toml)",
       "Edit(.mise.local.toml)",
       "Edit(/.mise/**)",
       "Edit(/mise-tasks/**)",
-      "Edit(/.config/mise/**)"
+      "Edit(/.config/mise/**)",
+      "Edit(compose*.y*ml)",
+      "Edit(docker-compose*.y*ml)",
+      "Edit(Dockerfile*)",
+      "Edit(**/Dockerfile*)",
+      "Edit(.dockerignore)",
+      "Edit(.claude/settings.local.json)"
     ]
   },
   "sandbox": {
@@ -80,7 +84,15 @@
         "./.mise.local.toml",
         "./.mise",
         "./mise-tasks",
-        "./.config/mise"
+        "./.config/mise",
+        "./compose.yml",
+        "./compose.override.yaml",
+        "./compose.override.yml",
+        "./docker-compose.yaml",
+        "./docker-compose.yml",
+        "./docker-compose.override.yaml",
+        "./docker-compose.override.yml",
+        "./.dockerignore"
       ]
     },
     "network": {
