@@ -278,7 +278,7 @@ Written as Given/When/Then and grouped by the slice that closes them.
 - **AC-12** Given the contract-guard harness, when it runs, then it has visited at least one `giftlist` proto file, reports zero violations, and every health message carries `audience = PUBLIC`.
 - **AC-13** Given a PR, when CI runs, then the `lint` and `test` jobs run; and a lint error, a failing Go unit or integration test, generated-code drift, or a failed build or `go version -m` check (AC-04) makes the PR fail.
 
-Slice A keeps `go:embed` compiling before the SPA exists with the `spa` build tag (see the embed note in Execution Flow & Edge Cases), so `go test ./...` works on a clean checkout.
+Slice A keeps `go:embed` compiling before the SPA exists with the `!spa` stub (`web/embed_stub.go`): slice A builds and tests without `-tags spa` (see the embed note in Execution Flow & Edge Cases), so `go test ./...` works on a clean checkout.
 
 ### Slice B: SPA embed, image, Compose, e2e
 - **AC-14** Given the Protobuf contract, when `mise run gen:check` runs, then the TypeScript stubs are reproducible too; and web lint, `tsc --noEmit` and Vitest pass.
