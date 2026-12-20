@@ -8,7 +8,15 @@
       "Read(~/.gnupg/**)",
       "Read(~/.config/gh/**)",
       "Bash(git * --no-verify*)",
-      "Bash(sudo *)"
+      "Bash(sudo *)",
+      "Bash(docker run *--privileged*)",
+      "Bash(docker run *-v /:/*)",
+      "Bash(docker run *--volume /:/*)",
+      "Bash(docker run *--pid=host*)",
+      "Bash(docker container run *--privileged*)",
+      "Bash(docker container run *-v /:/*)",
+      "Bash(docker container run *--volume /:/*)",
+      "Bash(docker container run *--pid=host*)"
     ],
     "ask": [
       "Bash(git push --force*)",
@@ -21,12 +29,38 @@
       "Bash(gh pr create*)",
       "Bash(gh pr merge*)",
       "Edit(.github/**)",
-      "Edit(.claude/settings.json)"
+      "Edit(.claude/settings.json)",
+      "Bash(docker *)",
+      "Bash(docker-compose *)",
+      "Bash(mise run test *)",
+      "Bash(mise run test:integration *)",
+      "Bash(mise run dev *)",
+      "Bash(mise run e2e *)",
+      "Bash(mise run build:image *)",
+      "Bash(dangerouslyDisableSandbox:true)",
+      "Edit(compose.yaml)",
+      "Edit(Dockerfile)",
+      "Edit(mise.toml)",
+      "Edit(mise.local.toml)",
+      "Edit(.mise.toml)",
+      "Edit(.mise.local.toml)",
+      "Edit(/.mise/**)",
+      "Edit(/mise-tasks/**)",
+      "Edit(/.config/mise/**)"
     ]
   },
   "sandbox": {
     "enabled": true,
     "autoAllowBashIfSandboxed": true,
+    "excludedCommands": [
+      "docker *",
+      "docker-compose *",
+      "mise run test *",
+      "mise run test:integration *",
+      "mise run dev *",
+      "mise run e2e *",
+      "mise run build:image *"
+    ],
     "filesystem": {
       "denyRead": [
         "./.env",
@@ -37,7 +71,27 @@
       ],
       "denyWrite": [
         "./.claude/settings.json",
-        "./.claude/settings.local.json"
+        "./.claude/settings.local.json",
+        "./compose.yaml",
+        "./Dockerfile",
+        "./mise.toml",
+        "./mise.local.toml",
+        "./.mise.toml",
+        "./.mise.local.toml",
+        "./.mise",
+        "./mise-tasks",
+        "./.config/mise"
+      ]
+    },
+    "network": {
+      "allowedDomains": [
+        "proxy.golang.org",
+        "sum.golang.org",
+        "registry.npmjs.org",
+        "github.com",
+        "api.github.com",
+        "objects.githubusercontent.com",
+        "release-assets.githubusercontent.com"
       ]
     }
   }
