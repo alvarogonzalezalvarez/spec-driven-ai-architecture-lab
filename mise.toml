@@ -71,7 +71,26 @@ fi
 
 [tasks."test:integration"]
 description = "Go integration tests against real services (testcontainers, needs Docker)"
-run = "go test -tags integration ./..."
+# The tests take every password from the environment and fail when one is
+# missing. This task generates a fresh throwaway set per run (never stored,
+# never logged) unless the caller already exported them.
+#
+# Ryuk, the testcontainers reaper, is disabled on purpose: it would run a
+# third-party image with the host Docker socket bind-mounted for the whole run
+# (spec 01, question 8). The tests terminate their containers themselves in
+# t.Cleanup (internal/testdb). The cost is that a hard timeout or a kill -9
+# can leave one behind: look for it with
+#   docker ps -a --filter label=org.testcontainers=true
+run = '''
+set -eu
+rand() { od -An -N16 -tx1 /dev/urandom | tr -d ' \n'; }
+GIFTLIST_OWNER_PASSWORD="${GIFTLIST_OWNER_PASSWORD:-$(rand)}"
+GIFTLIST_APP_PASSWORD="${GIFTLIST_APP_PASSWORD:-$(rand)}"
+GIFTLIST_TEST_SUPERUSER_PASSWORD="${GIFTLIST_TEST_SUPERUSER_PASSWORD:-$(rand)}"
+export GIFTLIST_OWNER_PASSWORD GIFTLIST_APP_PASSWORD GIFTLIST_TEST_SUPERUSER_PASSWORD
+export TESTCONTAINERS_RYUK_DISABLED=true
+go test -tags integration ./...
+'''
 
 [tasks.test]
 description = "Unit tests, then integration tests (needs Docker)"
