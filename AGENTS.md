@@ -29,7 +29,8 @@ Stable facts about where this project is built and run that are not recorded els
 ## Git Strategy
 - Model: Trunk-Based Development. `main` must always remain green and deployable.
 - Branching:
-  - Never commit implementation code directly to `main`; use a short-lived branch per spec (`feat/<NN>-<slug>`, `fix/<slug>`, `docs/<slug>`), merged within 1-2 days. Rebase on `main` often; split large specs into independently mergeable slices (use feature flags for unfinished behavior).
+  - Never commit implementation code directly to `main`; use a short-lived branch per spec or change (`feat/<NN>-<slug>`, `fix/<slug>`, `docs/<slug>`, `chore/<slug>`), merged within 1-2 days. Rebase on `main` often; split large specs into independently mergeable slices (use feature flags for unfinished behavior).
+  - The branch prefix matches the Conventional Commit type. `docs/` is for specs, ADRs and prose documentation; `chore/` is for tooling, CI, configuration and agent setup with no product behaviour change. A branch that mixes both uses the prefix of its main purpose; split it only when the parts are independent.
   - Use `spike/<slug>` for throwaway experiments (never merged).
   - Parallel agent sessions use `git worktree` in `../<repo>-wt/<slug>`.
   - Governance docs (`AGENTS.md`, `CLAUDE.md` and the initial ADRs ADR-002 to 004) may go straight to `main` during bootstrap only. Bootstrap ends when the first CI workflow is merged; from then on, never push to `main` directly and merge via PR.
