@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 jobs:
-  # Required status check. Hygiene only: build/lint/test jobs arrive with spec 01.
+  # Required status check: repository hygiene. Lint and test are separate jobs.
   hygiene:
     name: hygiene
     runs-on: ubuntu-24.04
@@ -46,3 +46,84 @@ jobs:
 
       - name: Validate mise.toml parses
         run: python3 -c 'import tomllib; tomllib.load(open("mise.toml", "rb"))'
+
+  # Contract, generated code and static analysis. Same tasks as local: `mise run`.
+  lint:
+    name: lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install toolchain (mise)
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+
+      # The same repo-local paths as mise.toml [env] (GOMODCACHE, GOCACHE).
+      - name: Cache Go modules and build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .cache/go-mod
+            .cache/go-build
+          key: go-lint-${{ runner.os }}-${{ hashFiles('go.sum') }}
+          restore-keys: |
+            go-lint-${{ runner.os }}-
+
+      # buf lint, buf format, golangci-lint (integration tag included) and go mod tidy -diff.
+      - name: Lint
+        run: mise run lint
+
+      # Fails when the committed generated code differs from a fresh `mise run gen`.
+      - name: Generated code is up to date
+        run: mise run gen:check
+
+  # Unit and integration tests, then the production build. Docker is preinstalled
+  # on the runner; the integration tests start PostgreSQL with testcontainers.
+  test:
+    name: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install toolchain (mise)
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+
+      - name: Cache Go modules and build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .cache/go-mod
+            .cache/go-build
+          key: go-test-${{ runner.os }}-${{ hashFiles('go.sum') }}
+          restore-keys: |
+            go-test-${{ runner.os }}-
+
+      - name: Unit tests
+        run: mise run test:unit
+
+      # Generates throwaway passwords per run and disables Ryuk (see mise.toml).
+      - name: Integration tests
+        run: mise run test:integration
+
+      - name: Build
+        run: mise run build
+
+      # AC-04: a static, baseline x86-64 binary (no cgo, no AVX), and no test-only
+      # dependency (testcontainers) linked into the production binary.
+      - name: Check the binary build settings
+        run: |
+          info="$(mise exec -- go version -m bin/app)"
+          echo "$info"
+          grep -q 'CGO_ENABLED=0' <<<"$info"
+          grep -q 'GOAMD64=v1' <<<"$info"
+          if grep -qi 'testcontainers' <<<"$info"; then
+            echo "testcontainers is linked into bin/app" >&2
+            exit 1
+          fi

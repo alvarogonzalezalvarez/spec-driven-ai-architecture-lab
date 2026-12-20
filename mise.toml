@@ -43,12 +43,14 @@ fi
 '''
 
 [tasks.lint]
-description = "Lint contract, Go and TypeScript (web steps skipped until web/package.json exists, slice B)"
+description = "Lint contract, Go (incl. go mod tidy -diff) and TypeScript (web steps skipped until web/package.json exists, slice B)"
 run = '''
 set -eu
 buf lint
 buf format --diff --exit-code
 golangci-lint run ./...
+# go build and go mod verify accept an incomplete go.sum; tidy -diff does not.
+go mod tidy -diff
 if [ -f web/package.json ]; then
   pnpm --dir web lint
   pnpm --dir web exec tsc --noEmit
