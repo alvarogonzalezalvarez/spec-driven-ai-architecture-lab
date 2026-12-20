@@ -36,7 +36,7 @@ One binary listening on `HTTP_ADDR` (default `:8080`):
 ### CLI
 - `app serve` (default): runs the HTTP server.
 - `app migrate up|down|status`: runs the goose migrations embedded in the binary, using `MIGRATE_DATABASE_URL`.
-- `app healthcheck`: calls `HealthService.Check` on the local server and exits `0` when both statuses are `SERVING`, otherwise `1`. It exists because the distroless image has no shell and no curl; Compose uses it as the container healthcheck.
+- `app healthcheck`: calls `HealthService.Check` on the local server and exits `0` when both statuses are `SERVING`, otherwise `1`. Its client timeout is 5 s, above the 3 s response bound of `Check`. It exists because the distroless image has no shell and no curl; Compose uses it as the container healthcheck.
 
 ### Configuration (12-factor, environment only)
 | Variable | Used by | Meaning |
@@ -84,7 +84,7 @@ These replace the placeholders in `mise.toml`.
 ### Docker Compose (`compose.yaml`)
 - `db`: `postgres:18.7` pinned by digest (`compose.yaml` alone holds the exact tag, unverified until implementation; the version comes from ADR-002), a `pg_isready` healthcheck, a named volume, published on `127.0.0.1:5432` only, `db/init/01-roles.sql` mounted into the init directory.
 - `migrate`: the app image running `app migrate up` with the owner DSN; starts when `db` is healthy and must complete successfully.
-- `app`: starts when `migrate` has completed successfully; published on `127.0.0.1:8080` only; healthcheck `app healthcheck`.
+- `app`: starts when `migrate` has completed successfully; published on `127.0.0.1:8080` only; healthcheck `app healthcheck` with `timeout: 5s`.
 - Default passwords are local-only values supplied with `${VAR:-default}` and are documented as non-secret. No `.env` file is needed or read.
 
 ### Continuous integration
@@ -110,8 +110,8 @@ Required checks are added to the ruleset on `main` incrementally by the user, ea
 
 ## 3. Execution Flow & Edge Cases
 - **Startup order:** `db` healthy, then `migrate` completes, then `app` starts.
-- **Database unavailable:** `Check` still answers `OK` at the transport level, with `status = NOT_SERVING` and `database = NOT_SERVING`. The database ping times out after 2 s and the response is sent within 3 s. The `app healthcheck` client timeout and the Compose healthcheck `timeout` are both longer than 3 s, so a slow database reads as `NOT_SERVING`, never as a client timeout. `app healthcheck` exits `1`.
-- **Ping failure details:** on a ping failure, no error text, host or DSN is returned or logged. Exposing database status publicly is accepted for the skeleton and must be revisited when authentication arrives (ADR-003).
+- **Database unavailable:** `Check` still answers `OK` at the transport level, with `status = NOT_SERVING` and `database = NOT_SERVING`. The database ping times out after 2 s and the response is sent within 3 s. The `app healthcheck` client timeout is 5 s and the Compose healthcheck uses `timeout: 5s`, both above the 3 s response bound, so a slow database reads as `NOT_SERVING`, never as a client timeout. `app healthcheck` exits `1` because of the `NOT_SERVING` response.
+- **Ping failure details:** on a ping failure, no error text, host or DSN is returned or logged. Exposing database status publicly is accepted for the skeleton; revisit in the auth spec.
 - **Missing configuration:** `serve` without `DATABASE_URL`, or `migrate` without `MIGRATE_DATABASE_URL`, exits non-zero with a clear message that echoes no value.
 - **Shutdown:** on `SIGTERM` the server stops accepting connections, drains in-flight requests and exits `0` within 10 s.
 - **SPA routing:** unknown non-asset paths get `index.html`; unknown `/assets/*` paths get `404`.
@@ -248,7 +248,7 @@ Go module path: `github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-la
 ### Review fixes (2026-12-20)
 Changes from the spec review, recorded as decisions.
 
-**Decision (2026-12-20):** the database ping times out after 2 s and `Check` responds within 3 s. The `app healthcheck` client timeout and the Compose healthcheck timeout are longer than 3 s (section 3, AC-06).
+**Decision (2026-12-20):** the database ping times out after 2 s and `Check` responds within 3 s. The `app healthcheck` client timeout and the Compose healthcheck timeout are both 5 s, longer than the 3 s response bound (section 3, AC-06).
 
 **Decision (2026-12-20):** the web steps of `lint` and `test:unit` are skipped until `web/package.json` exists (slice B); AC-02 is consistent with this.
 
@@ -263,7 +263,7 @@ Written as Given/When/Then and grouped by the slice that closes them.
 - **AC-03** Given the Go code, when `mise run test:unit` runs inside the sandbox without Docker, then it passes; and when `mise run test:integration` runs with Docker, then the testcontainers tests pass.
 - **AC-04** Given `mise run build`, when `go version -m bin/app` runs, then it reports `CGO_ENABLED=0` and `GOAMD64=v1`.
 - **AC-05** Given the app is running against a migrated database, when a client calls `HealthService.Check` over Connect JSON, then the response is `status = SERVING` and `database = SERVING`.
-- **AC-06** Given the database is unreachable, when `Check` is called, then it answers within 3 s (2 s ping timeout) with `database = NOT_SERVING` and `status = NOT_SERVING`, and `app healthcheck` exits 1; and neither the response nor the logs contain the ping error text, the host or the DSN.
+- **AC-06** Given the database is unreachable, when `Check` is called, then it answers within 3 s (2 s ping timeout) with `database = NOT_SERVING` and `status = NOT_SERVING`, and `app healthcheck` (5 s client timeout) exits 1 because of the `NOT_SERVING` response, not because of a client timeout; and neither the response nor the logs contain the ping error text, the host or the DSN.
 - **AC-07** Given a fresh PostgreSQL of the version pinned in ADR-002, when `migrate up`, `migrate down` and `migrate up` run in turn, then each succeeds; and when `migrate up` runs once more, then it changes nothing.
 - **AC-08** Given a database initialised from `db/init/01-roles.sql` (the same file in Compose and in the testcontainers setup) and migrated, when connected as `giftlist_app`, then that role is not the schema owner and `CREATE TABLE` fails.
 - **AC-09** Given a Connect response, when its headers are inspected, then it carries `Cache-Control: private, no-store` and `Vary: Cookie`.
@@ -318,6 +318,7 @@ Slice A keeps `go:embed` compiling before the SPA exists with the `spa` build ta
 | AC-22 | config validation | Dependabot's config check on the PR |
 | AC-23 | manual | repository ruleset settings |
 
+- AC-06 uses an injected pinger that blocks beyond the 2 s ping timeout, so the test is deterministic (no real unreachable host).
 - Test names carry the AC ID (for example `TestHealth_AC05_ServingWithDatabase`; Playwright `test('AC-19 …')`).
 - CI ACs (AC-13, AC-20, AC-21) are verified on the slice PR and with a throwaway draft PR from a `spike/*` branch that breaks the check on purpose and is closed without merging, so the slice's history stays clean. Opening it needs the user's OK.
 
