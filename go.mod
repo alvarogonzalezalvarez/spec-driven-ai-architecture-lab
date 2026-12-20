@@ -1,6 +1,6 @@
 module github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab
 
-// Kept at 1.27.0 on purpose, not at the pinned toolchain (1.27.5 in mise.toml).
+// Kept at 1.27.0 on purpose, not at the pinned toolchain (see mise.toml).
 // Observed by the author on 2026-12-20, `mise exec -- golangci-lint version`:
 // "golangci-lint has version 2.16.0 built with go1.27.4 from 4142a21e on
 // 2026-12-09T12:11:09Z". That such a build refuses a module whose go line is
