@@ -16,24 +16,72 @@ golangci-lint = "2.16.0"
 GOTOOLCHAIN = "local"
 GOAMD64 = "v1" # baseline x86-64, no AVX (DS920+ / J4125)
 CGO_ENABLED = "0"
+# Repo-local caches: inside the agent sandbox ~/.cache and ~/go are read-only,
+# so the Docker-free loop (gen, lint, test:unit, build) keeps its caches here.
+# `.cache/` is gitignored; CI caches the same paths (spec 01, slice A).
+GOPATH = "{{config_root}}/.cache/go" # also holds the checksum-db cache (pkg/sumdb)
+GOCACHE = "{{config_root}}/.cache/go-build"
+GOMODCACHE = "{{config_root}}/.cache/go-mod"
+GOLANGCI_LINT_CACHE = "{{config_root}}/.cache/golangci-lint"
+BUF_CACHE_DIR = "{{config_root}}/.cache/buf"
 
-# Tasks are placeholders until spec 01 (walking skeleton) creates the layout.
 [tasks.gen]
 description = "Generate code from Protobuf (Buf) and SQL (sqlc)"
 run = ["buf generate", "sqlc generate"]
 
+[tasks."gen:check"]
+description = "Regenerate and fail if the generated code differs from what is committed"
+run = '''
+set -eu
+mise run gen
+git diff --exit-code -- internal/gen
+if [ -n "$(git status --porcelain -- internal/gen)" ]; then
+  git status --short -- internal/gen
+  echo "generated code is not committed: run 'mise run gen' and commit the result" >&2
+  exit 1
+fi
+'''
+
 [tasks.lint]
-description = "Lint contract, Go and TypeScript"
-run = ["buf lint", "golangci-lint run ./...", "pnpm --dir web lint"]
+description = "Lint contract, Go and TypeScript (web steps skipped until web/package.json exists, slice B)"
+run = '''
+set -eu
+buf lint
+buf format --diff --exit-code
+golangci-lint run ./...
+if [ -f web/package.json ]; then
+  pnpm --dir web lint
+  pnpm --dir web exec tsc --noEmit
+else
+  echo "web lint and tsc skipped: web/package.json does not exist yet (slice B)"
+fi
+'''
+
+[tasks."test:unit"]
+description = "Go and Vitest unit tests (no Docker; Vitest skipped until web/package.json exists, slice B)"
+run = '''
+set -eu
+go test ./...
+if [ -f web/package.json ]; then
+  pnpm --dir web test
+else
+  echo "vitest skipped: web/package.json does not exist yet (slice B)"
+fi
+'''
+
+[tasks."test:integration"]
+description = "Go integration tests against real services (testcontainers, needs Docker)"
+run = "go test -tags integration ./..."
 
 [tasks.test]
-description = "Run Go and frontend unit/integration tests"
-run = ["go test ./...", "pnpm --dir web test"]
+description = "Unit tests, then integration tests (needs Docker)"
+run = [{ task = "test:unit" }, { task = "test:integration" }]
 
 [tasks.build]
-description = "Build the SPA and the Go binary that embeds it"
-run = ["pnpm --dir web build", "go build -o bin/app ./cmd/app"]
+description = "Build bin/app. Slice A: stub build, no SPA (no -tags spa). From slice B: build the SPA first and pass -tags spa"
+run = "go build -trimpath -o bin/app ./cmd/app"
 
+# Placeholders until slice B (compose.yaml, web/).
 [tasks.dev]
 description = "Run the app locally against Docker Compose services"
 run = "docker compose up --build"
