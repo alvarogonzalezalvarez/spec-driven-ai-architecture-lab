@@ -26,5 +26,14 @@ desktop.ini
 tmp/
 .tmp/
 
-# Stack-specific entries (dependencies, build output, caches)
-# will be added after ADR-002.
+# Stack: build output, dependencies, caches, test output (ADR-002)
+bin/
+.cache/
+web/node_modules/
+web/dist/
+coverage/
+web/coverage/
+playwright-report/
+test-results/
+web/playwright-report/
+web/test-results/
