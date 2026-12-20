@@ -11,13 +11,16 @@ package testdb
 
 import (
 	"context"
+	"io"
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/testcontainers/testcontainers-go"
+	tcexec "github.com/testcontainers/testcontainers-go/exec"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 )
 
@@ -83,6 +86,93 @@ func Start(t *testing.T) *DB {
 		t.Fatalf("resolve the PostgreSQL endpoint: %v", err)
 	}
 	return d
+}
+
+// Bare is a PostgreSQL started without the roles script, so that a test can run
+// db/init/01-roles.sql by hand with chosen environment variables and see what
+// it leaves behind. Start is the normal path and is not used here.
+type Bare struct {
+	ctr *postgres.PostgresContainer
+}
+
+const bareScript = "/tmp/01-roles.sql"
+
+// StartBare runs PostgreSQL with no init script and copies db/init/01-roles.sql
+// into the container. The container is terminated in t.Cleanup, as in Start,
+// with the same limit: Ryuk is disabled, so a hard timeout or a kill -9 can leave
+// the container behind (label org.testcontainers=true). A missing superuser
+// password is a test failure, never a skip.
+func StartBare(t *testing.T) *Bare {
+	t.Helper()
+	ctr, err := postgres.Run(t.Context(), Image,
+		postgres.WithDatabase(database),
+		postgres.WithUsername(superuser),
+		postgres.WithPassword(requireEnv(t, envSuper)),
+		postgres.BasicWaitStrategies(),
+	)
+	testcontainers.CleanupContainer(t, ctr)
+	if err != nil {
+		t.Fatalf("start PostgreSQL %s: %v", Image, err)
+	}
+	if err := ctr.CopyFileToContainer(t.Context(), initScript(t), bareScript, 0o644); err != nil {
+		t.Fatalf("copy the roles script into the container: %v", err)
+	}
+	return &Bare{ctr: ctr}
+}
+
+// RunInitScript runs the roles script the way the image entrypoint does (psql
+// with ON_ERROR_STOP, as the superuser, in the product database). Only the
+// variables in env (NAME=value) are set, so an omitted one is unset. It returns
+// the combined output and the exit code.
+func (b *Bare) RunInitScript(t *testing.T, env []string) (string, int) {
+	t.Helper()
+	return b.psql(t, env, "-f", bareScript)
+}
+
+// Query runs one SQL statement as the superuser and returns its single value
+// (psql -tA).
+func (b *Bare) Query(t *testing.T, sql string) string {
+	t.Helper()
+	out, code := b.psql(t, nil, "-tA", "-c", sql)
+	if code != 0 {
+		t.Fatalf("query %q failed (exit %d): %s", sql, code, out)
+	}
+	return strings.TrimSpace(out)
+}
+
+// Reset drops the giftlist roles and the objects they own (the schema and the
+// default privileges). It does not undo the REVOKEs that the script runs on the
+// database and on the public schema. It only runs after a case has already
+// failed, so that the next case is judged on its own and not by what the failed
+// one left behind; a green run never calls it.
+func (b *Bare) Reset(t *testing.T) {
+	t.Helper()
+	const drop = `DO $$ DECLARE r text; BEGIN
+  FOREACH r IN ARRAY ARRAY['giftlist_owner', 'giftlist_app'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+      EXECUTE format('DROP OWNED BY %I', r);
+      EXECUTE format('DROP ROLE %I', r);
+    END IF;
+  END LOOP;
+END $$`
+	if out, code := b.psql(t, nil, "-c", drop); code != 0 {
+		t.Fatalf("reset the roles (exit %d): %s", code, out)
+	}
+}
+
+func (b *Bare) psql(t *testing.T, env []string, args ...string) (string, int) {
+	t.Helper()
+	cmd := append([]string{"psql", "-v", "ON_ERROR_STOP=1", "--username", superuser,
+		"--dbname", database, "--no-password", "--no-psqlrc"}, args...)
+	code, out, err := b.ctr.Exec(t.Context(), cmd, tcexec.WithEnv(env), tcexec.Multiplexed())
+	if err != nil {
+		t.Fatalf("exec psql in the container: %v", err)
+	}
+	text, err := io.ReadAll(out)
+	if err != nil {
+		t.Fatalf("read psql output: %v", err)
+	}
+	return string(text), code
 }
 
 // OwnerDSN is the DSN of giftlist_owner (MIGRATE_DATABASE_URL).

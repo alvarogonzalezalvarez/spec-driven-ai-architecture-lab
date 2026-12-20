@@ -5,6 +5,7 @@ package db_test
 import (
 	"errors"
 	"io"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -215,4 +216,57 @@ func TestRoles_AC08_FunctionsAndProceduresAreDefaultDeny(t *testing.T) {
 	}
 	_, err = app.Exec(ctx, "SELECT giftlist.f_other()")
 	wantDenied(t, err, "call a function that was not granted")
+}
+
+// AC-08, the init script's guard. The script must fail closed when a password
+// variable is unset or empty: it creates no role at all (so no role can end up
+// with an empty password) and says which variable is missing. The cases run in
+// one container with no init script; each is judged on its own (a run that
+// wrongly created roles is undone before the next one), and a last run with
+// both variables set proves that the harness runs the script (a broken harness
+// would make the four failures meaningless).
+func TestRoles_AC08_InitScriptFailsClosedWithoutPasswords(t *testing.T) {
+	b := testdb.StartBare(t)
+	const filler = "throwaway-value" // not a credential: only has to be non-empty
+
+	for _, tc := range []struct {
+		name string
+		env  []string
+		want string
+	}{
+		{"owner unset", []string{"GIFTLIST_APP_PASSWORD=" + filler}, "GIFTLIST_OWNER_PASSWORD is not set"},
+		{"owner empty", []string{"GIFTLIST_OWNER_PASSWORD=", "GIFTLIST_APP_PASSWORD=" + filler}, "GIFTLIST_OWNER_PASSWORD is not set"},
+		{"app unset", []string{"GIFTLIST_OWNER_PASSWORD=" + filler}, "GIFTLIST_APP_PASSWORD is not set"},
+		{"app empty", []string{"GIFTLIST_OWNER_PASSWORD=" + filler, "GIFTLIST_APP_PASSWORD="}, "GIFTLIST_APP_PASSWORD is not set"},
+	} {
+		out, code := b.RunInitScript(t, tc.env)
+		if code == 0 {
+			t.Errorf("%s: the script exited 0, want a failure", tc.name)
+		}
+		if !strings.Contains(out, tc.want) {
+			t.Errorf("%s: output %q does not contain %q", tc.name, out, tc.want)
+		}
+		// Narrow on purpose: this only looks at psql's own output and only for the
+		// other variable's value. It does not look at the server log.
+		if strings.Contains(out, filler) {
+			t.Errorf("%s: the output repeats a password value", tc.name)
+		}
+		if roles := b.Query(t, `SELECT count(*) FROM pg_roles WHERE rolname LIKE 'giftlist\_%'`); roles != "0" {
+			t.Errorf("%s: %s giftlist role(s) exist after the run, want none", tc.name, roles)
+			b.Reset(t) // judge the next case on its own, not on what this one left
+		}
+	}
+
+	// Control: with both variables set the same script succeeds and creates the
+	// two roles, each with a password.
+	out, code := b.RunInitScript(t, []string{"GIFTLIST_OWNER_PASSWORD=" + filler, "GIFTLIST_APP_PASSWORD=" + filler})
+	if code != 0 {
+		t.Fatalf("control run with both passwords set failed (exit %d): %s", code, out)
+	}
+	if roles := b.Query(t, `SELECT count(*) FROM pg_roles WHERE rolname LIKE 'giftlist\_%'`); roles != "2" {
+		t.Fatalf("control run: %s giftlist roles, want 2", roles)
+	}
+	if bare := b.Query(t, `SELECT count(*) FROM pg_authid WHERE rolname LIKE 'giftlist\_%' AND rolpassword IS NULL`); bare != "0" {
+		t.Fatalf("control run: %s giftlist role(s) without a password, want none", bare)
+	}
 }
