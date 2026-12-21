@@ -1,0 +1,22 @@
+# Secrets and local state never go into the build context. The Dockerfile copies
+# an explicit list of paths; this file is a second guard (spec 01, Image).
+**/.env
+**/.env.*
+.git
+.cache
+.claude
+**/.claude
+**/node_modules
+# The image builds its own SPA: the host build output stays out.
+web/dist
+
+# Host build output and reports.
+bin
+**/coverage
+web/playwright-report
+web/test-results
+**/*.log
+
+# Editors.
+.idea
+.vscode

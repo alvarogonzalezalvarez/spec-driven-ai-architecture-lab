@@ -4,9 +4,9 @@
 //
 // With the `spa` build tag, web/dist (the Vite output) is embedded in the
 // binary. `mise run build` runs the Vite build first and passes this tag; the
-// image build will too (spec 01, Image). web/dist is gitignored and must exist
-// for any build, test or lint run that sets the tag (`mise run build:web`
-// creates it); without the tag, embed_stub.go compiles instead.
+// image build does too. web/dist is gitignored and must exist for any build,
+// test or lint run that sets the tag (`mise run build:web` creates it); without
+// the tag, embed_stub.go compiles instead.
 package web
 
 import (
