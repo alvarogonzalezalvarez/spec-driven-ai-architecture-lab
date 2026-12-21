@@ -137,6 +137,87 @@ run = [
   "go build -trimpath -tags spa -o bin/app ./cmd/app",
 ]
 
+[tasks."build:image"]
+description = "Build the production image and check it against AC-17 (needs Docker)"
+# Runs outside the agent sandbox (sandbox.excludedCommands) after a prompt
+# (permissions.ask). Invoke it as the bare command `mise run build:image`: a
+# compound form stays sandboxed and fails on the Docker socket. It needs no web
+# dependencies on the host: the SPA is built inside the image.
+#
+# mise renders task scripts as Tera templates, so the raw block keeps the Go
+# templates of `docker --format` ({{ ... }}) from being parsed as Tera.
+run = '''
+{% raw %}
+set -eu
+image=giftlist-app:dev
+fail() { echo "build:image: $*" >&2; exit 1; }
+
+# Spec 01 (Image), pinned bases: every FROM carries @sha256:<64 hex>. Checked
+# before the build, so a wrong Dockerfile fails fast.
+froms="$(grep '^FROM ' Dockerfile)" || fail "no FROM line found in Dockerfile"
+unpinned="$(printf '%s\n' "$froms" | grep -Ev '^FROM [^ ]+@sha256:[0-9a-f]{64}( AS [A-Za-z0-9_-]+)?$' || true)"
+[ -z "$unpinned" ] || fail "every FROM must be pinned by @sha256:<64 hex>, got: $unpinned"
+
+# AC-17, distroless (1/2): the last FROM is the pinned distroless base.
+final_from="$(printf '%s\n' "$froms" | tail -n 1)"
+base="${final_from#FROM }"
+printf '%s\n' "$base" | grep -Eq '^gcr\.io/distroless/static-debian13:nonroot@sha256:[0-9a-f]{64}$' ||
+  fail "the last FROM must be gcr.io/distroless/static-debian13:nonroot@sha256:<digest>, got: $final_from"
+
+docker build --platform linux/amd64 --provenance=false --sbom=false --tag "$image" .
+
+# AC-17, distroless (2/2): the layers of the base are a prefix of the image's.
+docker pull --quiet --platform linux/amd64 "$base" >/dev/null
+layers() { docker image inspect --format '{{range .RootFS.Layers}}{{.}} {{end}}' "$1"; }
+base_layers="$(layers "$base")"
+image_layers="$(layers "$image")"
+[ -n "$base_layers" ] || fail "no layers found for $base"
+case "$image_layers" in
+  "$base_layers"*) ;;
+  *) fail "the layers of $image do not start with the layers of $base" ;;
+esac
+
+# AC-17, uid 65532.
+user="$(docker image inspect --format '{{.Config.User}}' "$image")"
+[ "$user" = "65532:65532" ] || fail "Config.User is '$user', want 65532:65532"
+
+# AC-17, size under 50 MB.
+size="$(docker image inspect --format '{{.Size}}' "$image")"
+[ "$size" -lt 50000000 ] || fail "image size is $size bytes, want under 50000000"
+
+# AC-17, no shell: not in the filesystem, and /bin/sh does not run (exec error).
+tmp="$(mktemp -d)"
+cid=""
+cleanup() { if [ -n "$cid" ]; then docker rm "$cid" >/dev/null 2>&1 || true; fi; rm -rf "$tmp"; }
+trap cleanup EXIT
+cid="$(docker create "$image")"
+docker export --output "$tmp/fs.tar" "$cid"
+# The listing goes to a file first: in a pipe, a tar failure would look like
+# "no shell found".
+tar -tf "$tmp/fs.tar" > "$tmp/list"
+if grep -Eq '(^|/)(sh|bash|dash|ash|zsh|busybox)$' "$tmp/list"; then
+  fail "the image contains a shell"
+fi
+rc=0
+docker run --rm --entrypoint /bin/sh "$image" -c true >/dev/null 2>&1 || rc=$?
+case "$rc" in
+  126|127) ;;
+  *) fail "running /bin/sh exited with $rc, want 126 or 127" ;;
+esac
+
+# AC-17, the binary: same settings as AC-04, plus the spa tag.
+docker cp "$cid:/app" "$tmp/app"
+info="$(go version -m "$tmp/app")"
+for want in GOOS=linux GOARCH=amd64 CGO_ENABLED=0 GOAMD64=v1 -tags=spa -trimpath=true; do
+  printf '%s\n' "$info" | grep -q -- "$want" || fail "go version -m /app does not show $want"
+done
+if printf '%s\n' "$info" | grep -qi testcontainers; then
+  fail "testcontainers is linked into /app"
+fi
+echo "build:image: $image passes the AC-17 checks (user $user, size $size bytes)"
+{% endraw %}
+'''
+
 [tasks."dev:web"]
 description = "Vite dev server with HMR, proxying the Connect routes (/giftlist.*) to 127.0.0.1:8080"
 # Needs the web dependencies (mise run web:install). API calls need the app on
