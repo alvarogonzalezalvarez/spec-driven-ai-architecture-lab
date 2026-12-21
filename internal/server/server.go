@@ -33,8 +33,9 @@ const (
 // Deps are the collaborators of the HTTP handler.
 type Deps struct {
 	Health healthv1connect.HealthServiceHandler
-	// Static is the SPA filesystem mounted at "/". Slice A passes the empty
-	// stub, so everything under "/" is a 404; the SPA fallback comes in slice B.
+	// Static is the SPA filesystem mounted at "/", served by spaHandler (files,
+	// the index.html fallback for client-side routes, 404 for missing assets).
+	// A build without the spa tag passes an empty filesystem: everything is a 404.
 	Static fs.FS
 }
 
@@ -44,7 +45,7 @@ func NewHandler(d Deps) http.Handler {
 	mux := http.NewServeMux()
 	route, h := healthv1connect.NewHealthServiceHandler(d.Health)
 	mux.Handle(route, h)
-	mux.Handle(spaPattern, http.FileServerFS(d.Static))
+	mux.Handle(spaPattern, spaHandler(d.Static))
 	return noStoreConnect(mux)
 }
 

@@ -3,6 +3,7 @@ package server_test
 import (
 	"context"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"connectrpc.com/connect"
@@ -113,13 +115,108 @@ func TestServer_AC09_ConnectResponsesAreNotCacheable(t *testing.T) {
 	}
 }
 
-func TestServer_SPAIsEmptyInSliceA(t *testing.T) {
-	ts := httptest.NewServer(newHandler(okService()))
+const (
+	indexHTML = "<!doctype html><title>spa-index</title>"
+	appJS     = "console.log('app')"
+
+	faviconICO = "ico"
+)
+
+// spaFS is a minimal built SPA: an index.html and one file under assets/.
+func spaFS() fstest.MapFS {
+	return fstest.MapFS{
+		"index.html":      {Data: []byte(indexHTML)},
+		"favicon.ico":     {Data: []byte(faviconICO)},
+		"assets/app.js":   {Data: []byte(appJS)},
+		"docs/readme.txt": {Data: []byte("docs")},
+	}
+}
+
+func newSPAHandler(static fs.FS) http.Handler {
+	return server.NewHandler(server.Deps{Health: okService(), Static: static})
+}
+
+// get returns the status and the body of a GET request.
+func get(t *testing.T, url string) (int, string) {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, url, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := noRedirect.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	body, err := io.ReadAll(res.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res.StatusCode, string(body)
+}
+
+func TestServer_AC15_RootAndClientRoutesServeIndex(t *testing.T) {
+	ts := httptest.NewServer(newSPAHandler(spaFS()))
+	defer ts.Close()
+
+	for _, path := range []string{"/", "/wishlists/42", "/some/deep/client/route"} {
+		t.Run(path, func(t *testing.T) {
+			status, body := get(t, ts.URL+path)
+			if status != http.StatusOK || body != indexHTML {
+				t.Errorf("GET %s = %d %q, want 200 with index.html", path, status, body)
+			}
+		})
+	}
+}
+
+func TestServer_AC15_AssetsAreServedAndMissingAssetsAre404(t *testing.T) {
+	ts := httptest.NewServer(newSPAHandler(spaFS()))
+	defer ts.Close()
+
+	if status, body := get(t, ts.URL+"/assets/app.js"); status != http.StatusOK || body != appJS {
+		t.Errorf("GET /assets/app.js = %d %q, want 200 with the file", status, body)
+	}
+	// A missing asset must never fall back to index.html (a stale bundle would
+	// otherwise get HTML where it expects JavaScript). The bare directory is
+	// not a file either: no listing and no index.html.
+	for _, path := range []string{"/assets/missing.js", "/assets/nested/missing.js", "/assets/", "/assets"} {
+		t.Run(path, func(t *testing.T) {
+			status, body := get(t, ts.URL+path)
+			if status != http.StatusNotFound || strings.Contains(body, "spa-index") || strings.Contains(body, "app.js") {
+				t.Errorf("GET %s = %d %q, want 404 with no index.html and no listing", path, status, body)
+			}
+		})
+	}
+}
+
+func TestServer_AC15_UnknownConnectPathIsNotTheSPA(t *testing.T) {
+	ts := httptest.NewServer(newSPAHandler(spaFS()))
+	defer ts.Close()
+
+	res := do(t, http.MethodGet, ts.URL+"/giftlist.unknown.v1.Thing/Do", "", "")
+	if res.StatusCode != http.StatusNotFound {
+		t.Errorf("status = %d, want 404, not the SPA fallback", res.StatusCode)
+	}
+	if got := res.Header.Get("Cache-Control"); got != "private, no-store" {
+		t.Errorf("Cache-Control = %q, want %q (AC-09 still holds)", got, "private, no-store")
+	}
+	if got := res.Header.Values("Vary"); !contains(got, "Cookie") {
+		t.Errorf("Vary = %v, want it to include Cookie (AC-09 still holds)", got)
+	}
+	if _, body := get(t, ts.URL+"/giftlist.unknown.v1.Thing/Do"); strings.Contains(body, "spa-index") {
+		t.Errorf("body = %q, want no index.html", body)
+	}
+}
+
+func TestServer_AC15_EmptyFilesystemServesNothing(t *testing.T) {
+	// No index.html: the same state as the !spa stub, but independent of build
+	// tags, so the test also passes with -tags spa (spec 01, test plan).
+	ts := httptest.NewServer(newSPAHandler(fstest.MapFS{}))
 	defer ts.Close()
 
 	for _, path := range []string{"/", "/some/route", "/assets/app.js"} {
-		if res := do(t, http.MethodGet, ts.URL+path, "", ""); res.StatusCode != http.StatusNotFound {
-			t.Errorf("GET %s = %d, want 404 until the SPA exists (slice B)", path, res.StatusCode)
+		if status, _ := get(t, ts.URL+path); status != http.StatusNotFound {
+			t.Errorf("GET %s = %d, want 404 when there is no index.html", path, status)
 		}
 	}
 }
@@ -245,4 +342,32 @@ func contains(values []string, want string) bool {
 		}
 	}
 	return false
+}
+
+func TestServer_AC15_OtherFilesAndDirectories(t *testing.T) {
+	ts := httptest.NewServer(newSPAHandler(spaFS()))
+	defer ts.Close()
+
+	// A file outside /assets that exists is served as is, not replaced by index.html.
+	if status, body := get(t, ts.URL+"/favicon.ico"); status != http.StatusOK || body != faviconICO {
+		t.Errorf("GET /favicon.ico = %d %q, want 200 with the file", status, body)
+	}
+	// A directory outside /assets is a client-side route, not a listing.
+	for _, path := range []string{"/docs", "/docs/", "/docs/missing.txt"} {
+		if status, body := get(t, ts.URL+path); status != http.StatusOK || body != indexHTML {
+			t.Errorf("GET %s = %d %q, want 200 with index.html", path, status, body)
+		}
+	}
+}
+
+func TestServer_AC15_IndexHTMLRedirectsToTheRoot(t *testing.T) {
+	// Observed behaviour of net/http, pinned here: a request for /index.html
+	// is redirected to the directory, never served twice under two URLs.
+	ts := httptest.NewServer(newSPAHandler(spaFS()))
+	defer ts.Close()
+
+	res := do(t, http.MethodGet, ts.URL+"/index.html", "", "")
+	if res.StatusCode != http.StatusMovedPermanently || res.Header.Get("Location") != "./" {
+		t.Errorf("GET /index.html = %d Location %q, want 301 to ./", res.StatusCode, res.Header.Get("Location"))
+	}
 }
