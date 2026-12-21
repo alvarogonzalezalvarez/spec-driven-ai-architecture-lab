@@ -5,7 +5,13 @@ managed:
   override:
     - file_option: go_package_prefix
       value: github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/gen/proto
-# Local plugins only (spec 01, question 2): pinned by `tool` directives in go.mod.
+# Local plugins only (spec 01, question 2). The Go plugins are pinned by `tool`
+# directives in go.mod; protoc-gen-es is pinned by web/pnpm-lock.yaml and comes
+# from web/node_modules, so run `mise run web:install` before `mise run gen`.
+# protobuf-es v2 emits GenService descriptors, so there is no separate Connect
+# plugin for TypeScript. Verified up to createClient from connect-web
+# (web/src/client.test.ts); connect-query consumption is verified in the AC-16
+# commit.
 plugins:
   - local: ["go", "tool", "protoc-gen-go"]
     out: internal/gen/proto
@@ -13,3 +19,6 @@ plugins:
   - local: ["go", "tool", "protoc-gen-connect-go"]
     out: internal/gen/proto
     opt: paths=source_relative
+  - local: ["web/node_modules/.bin/protoc-gen-es"]
+    out: web/src/gen
+    opt: target=ts
