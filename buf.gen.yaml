@@ -9,9 +9,9 @@ managed:
 # directives in go.mod; protoc-gen-es is pinned by web/pnpm-lock.yaml and comes
 # from web/node_modules, so run `mise run web:install` before `mise run gen`.
 # protobuf-es v2 emits GenService descriptors, so there is no separate Connect
-# plugin for TypeScript. Verified up to createClient from connect-web
-# (web/src/client.test.ts); connect-query consumption is verified in the AC-16
-# commit.
+# plugin for TypeScript. Verified with createClient from connect-web
+# (web/src/client.test.ts) and with useQuery from connect-query
+# (web/src/App.test.tsx).
 plugins:
   - local: ["go", "tool", "protoc-gen-go"]
     out: internal/gen/proto
