@@ -72,16 +72,33 @@ jobs:
           restore-keys: |
             go-lint-${{ runner.os }}-
 
-      # buf lint, buf format, golangci-lint (integration tag included) and go mod tidy -diff.
+      # The pnpm store path of mise.toml [env] (pnpm_config_store_dir).
+      - name: Cache the pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/pnpm/store
+          key: pnpm-lint-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-lint-${{ runner.os }}-
+
+      # From the lockfile, no lifecycle scripts. lint and gen:check need it
+      # (Biome, tsc, Vite, and protoc-gen-es from web/node_modules).
+      - name: Install web dependencies
+        run: mise run web:install
+
+      # buf lint and format, golangci-lint (integration, then integration+spa after
+      # build:web), go mod tidy -diff, Biome and tsc --noEmit.
       - name: Lint
         run: mise run lint
 
-      # Fails when the committed generated code differs from a fresh `mise run gen`.
+      # Fails when the committed generated code (Go and TypeScript) differs from a
+      # fresh `mise run gen`.
       - name: Generated code is up to date
         run: mise run gen:check
 
-  # Unit and integration tests, then the production build. Docker is preinstalled
-  # on the runner; the integration tests start PostgreSQL with testcontainers.
+  # Unit (Go, Vitest) and integration tests, then the production build with the
+  # SPA. Docker is preinstalled on the runner; the integration tests start
+  # PostgreSQL with testcontainers.
   test:
     name: test
     runs-on: ubuntu-24.04
@@ -105,6 +122,17 @@ jobs:
           restore-keys: |
             go-test-${{ runner.os }}-
 
+      - name: Cache the pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/pnpm/store
+          key: pnpm-test-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-test-${{ runner.os }}-
+
+      - name: Install web dependencies
+        run: mise run web:install
+
       - name: Unit tests
         run: mise run test:unit
 
@@ -115,15 +143,76 @@ jobs:
       - name: Build
         run: mise run build
 
-      # AC-04: a static, baseline x86-64 binary (no cgo, no AVX), and no test-only
-      # dependency (testcontainers) linked into the production binary.
+      # AC-04: a static, baseline x86-64 binary (no cgo, no AVX) built with the SPA
+      # embedded (-tags spa, AC-20), and no test-only dependency (testcontainers)
+      # linked into the production binary.
       - name: Check the binary build settings
         run: |
           info="$(mise exec -- go version -m bin/app)"
           echo "$info"
           grep -q 'CGO_ENABLED=0' <<<"$info"
           grep -q 'GOAMD64=v1' <<<"$info"
+          grep -q -- '-tags=spa' <<<"$info"
           if grep -qi 'testcontainers' <<<"$info"; then
             echo "testcontainers is linked into bin/app" >&2
             exit 1
           fi
+
+  # The production image (AC-17) and a Compose smoke test of db, migrate and app
+  # (AC-18 bound). Runs in parallel with lint and test. e2e is not run in CI.
+  build:
+    name: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # For mise run build:image, which runs go version -m on the image binary.
+      - name: Install toolchain (mise)
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+
+      # Recorded because results depend on them (image .Size, exit codes, --wait).
+      - name: Docker environment
+        run: |
+          docker version --format 'engine {{.Server.Version}}'
+          docker info --format 'storage driver {{.Driver}}'
+          docker compose version
+
+      # A fresh runner has no layer cache (none is restored here). Builds the image,
+      # then the AC-17 checks: pinned FROMs, distroless base layers, uid 65532, size
+      # under 50 MB, no shell, binary settings.
+      - name: Build the image and check it (AC-17)
+        run: mise run build:image
+
+      # Pulled first so that the 60 s below bound startup, not the download.
+      - name: Pull the database image
+        run: docker compose pull db
+
+      # No --build: app and migrate use the image built above (migrate has
+      # pull_policy: never). Fresh volume, so db/init/01-roles.sql runs.
+      - name: Start the stack (AC-18 bound)
+        run: docker compose up --detach --wait --wait-timeout 60
+
+      - name: Smoke test
+        run: |
+          migrate_exit="$(docker inspect --format '{{.State.ExitCode}}' "$(docker compose ps --all --quiet migrate)")"
+          echo "migrate exit code: $migrate_exit"
+          [ "$migrate_exit" = 0 ]
+          body="$(curl -fsS --max-time 5 -X POST -H 'Content-Type: application/json' --data '{}' \
+            http://127.0.0.1:8080/giftlist.health.v1.HealthService/Check)"
+          echo "Check: $body"
+          jq -e '.status == "SERVING_STATUS_SERVING" and .database == "SERVING_STATUS_SERVING"' <<<"$body"
+          curl -fsS --max-time 5 -D "$RUNNER_TEMP/headers" -o "$RUNNER_TEMP/index.html" http://127.0.0.1:8080/
+          grep -qi '^content-type: text/html' "$RUNNER_TEMP/headers"
+          grep -q '<title>Giftlist</title>' "$RUNNER_TEMP/index.html"
+
+      - name: Logs and cleanup
+        if: always()
+        run: |
+          docker compose logs --no-color || true
+          docker compose down -v
