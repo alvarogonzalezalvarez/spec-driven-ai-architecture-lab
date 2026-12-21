@@ -27,6 +27,9 @@ BUF_CACHE_DIR = "{{config_root}}/.cache/buf"
 # pnpm: the content-addressable store and the metadata cache, also in the repo.
 pnpm_config_store_dir = "{{config_root}}/.cache/pnpm/store"
 pnpm_config_cache_dir = "{{config_root}}/.cache/pnpm/cache"
+# Playwright: the browser that `mise run e2e` runs, downloaded by `mise run
+# e2e:install`. Without this variable Playwright uses ~/.cache/ms-playwright.
+PLAYWRIGHT_BROWSERS_PATH = "{{config_root}}/.cache/ms-playwright"
 
 [tasks.gen]
 description = "Generate code from Protobuf (Buf: Go and TypeScript) and SQL (sqlc)"
@@ -232,7 +235,63 @@ description = "Run db, migrate and app with Docker Compose (compose.yaml), build
 # needed for db/init/01-roles.sql to run again.
 run = "docker compose up --build"
 
-# Placeholder until the Playwright e2e exists (slice B).
+[tasks."e2e:install"]
+description = "Download the Chromium that the e2e uses into .cache/ms-playwright (run by the author, needs network)"
+# Run by the author in a normal terminal, not by the agent: it downloads from
+# cdn.playwright.dev (fallback: playwright.download.prss.microsoft.com), hosts
+# that are not in the sandbox network list. Chromium also needs system
+# libraries; on Ubuntu 26.04 under WSL these were missing: libasound2t64,
+# libnspr4 and libnss3 (sudo apt-get install --no-install-recommends ...).
+run = "pnpm --dir web exec playwright install chromium"
+
 [tasks.e2e]
-description = "Run Playwright end-to-end tests"
-run = "pnpm --dir web e2e"
+description = "Run the Playwright e2e (AC-19) against the Compose stack, starting it only if it is down"
+# Runs outside the agent sandbox (sandbox.excludedCommands) after a prompt
+# (permissions.ask). Invoke it as the bare command `mise run e2e`. Needs the
+# browser from `mise run e2e:install`. It calls Playwright directly with the
+# protected web/playwright.config.ts, not the "e2e" script of web/package.json.
+# Stack handling: if app is already running, the stack is tested as it is (not
+# built, recreated or stopped); if nothing runs, the task brings the stack up and
+# takes it down when it ends (data volume kept); a partly running stack is
+# refused, so the task never stops a running container it did not start. Stopped
+# containers left by earlier runs do not count as running: `up` starts them and
+# the final `down` removes them (the data volume is kept).
+run = '''
+{% raw %}
+set -eu
+started=0
+cleanup() {
+  if [ "$started" = 1 ]; then
+    echo "e2e: stopping the stack this task started (docker compose down, volume kept)"
+    docker compose down || true
+  fi
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+app="$(docker compose ps --status running --quiet app)"
+any="$(docker compose ps --status running --quiet)"
+if [ -n "$app" ]; then
+  # The AC starts from "the Compose stack is up": test it as it is.
+  echo "e2e: the stack is already up; testing it as is (its image may be older than the code)"
+  i=0
+  while [ "$(docker inspect --format '{{.State.Health.Status}}' "$app")" != healthy ]; do
+    i=$((i + 1))
+    [ "$i" -le 60 ] || { echo "e2e: app is running but not healthy after 60 s; the stack was left untouched" >&2; exit 1; }
+    sleep 1
+  done
+elif [ -n "$any" ]; then
+  echo "e2e: part of the stack is running but app is not; run 'docker compose down' or bring the whole stack up, then retry. Nothing was touched." >&2
+  exit 1
+else
+  # Set before up: if up fails halfway, the trap removes what this run created.
+  started=1
+  docker compose up --build --detach --wait --wait-timeout 60
+fi
+
+rc=0
+pnpm --dir web exec playwright test --config playwright.config.ts || rc=$?
+exit "$rc"
+{% endraw %}
+'''
