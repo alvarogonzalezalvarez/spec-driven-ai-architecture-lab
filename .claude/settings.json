@@ -50,6 +50,7 @@
       "Edit(Dockerfile*)",
       "Edit(**/Dockerfile*)",
       "Edit(.dockerignore)",
+      "Edit(web/playwright.config.ts)",
       "Edit(.claude/settings.local.json)"
     ]
   },
@@ -102,7 +103,8 @@
         "./docker-compose.override.yml",
         "./.dockerignore",
         "./.env",
-        "./web/.env"
+        "./web/.env",
+        "./web/playwright.config.ts"
       ]
     },
     "network": {
