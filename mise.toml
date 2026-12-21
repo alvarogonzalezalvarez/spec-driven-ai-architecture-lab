@@ -24,6 +24,9 @@ GOCACHE = "{{config_root}}/.cache/go-build"
 GOMODCACHE = "{{config_root}}/.cache/go-mod"
 GOLANGCI_LINT_CACHE = "{{config_root}}/.cache/golangci-lint"
 BUF_CACHE_DIR = "{{config_root}}/.cache/buf"
+# pnpm: the content-addressable store and the metadata cache, also in the repo.
+pnpm_config_store_dir = "{{config_root}}/.cache/pnpm/store"
+pnpm_config_cache_dir = "{{config_root}}/.cache/pnpm/cache"
 
 [tasks.gen]
 description = "Generate code from Protobuf (Buf) and SQL (sqlc)"
@@ -42,8 +45,22 @@ if [ -n "$(git status --porcelain -- internal/gen)" ]; then
 fi
 '''
 
+[tasks."web:install"]
+description = "Install the web dependencies from the lockfile, without running their lifecycle scripts (store in .cache/pnpm)"
+# --ignore-scripts: a dependency's preinstall/install/postinstall never runs
+# here or in CI. Grep of web/pnpm-lock.yaml found no requiresBuild; whether pnpm
+# records it under --ignore-scripts is unverified. Run by the author, not in the
+# agent sandbox: pnpm install fails there (ERR_PNPM_STORE_DIR_OPEN_OPERATION_LOCK,
+# read-only file system), observed by the author, not reproduced here (spec 01,
+# slice B).
+run = "pnpm --dir web install --frozen-lockfile --ignore-scripts"
+
 [tasks.lint]
-description = "Lint contract, Go (incl. go mod tidy -diff) and TypeScript (web steps skipped until web/package.json exists, slice B)"
+description = "Lint contract, Go (incl. go mod tidy -diff) and TypeScript (Biome, tsc --noEmit)"
+# Needs the web dependencies: run `mise run web:install` first, and again after
+# web/pnpm-lock.yaml changes. It is not a dependency of this task because pnpm
+# install fails in the agent sandbox (see web:install); this task and test:unit
+# do run sandboxed once node_modules exists.
 run = '''
 set -eu
 buf lint
@@ -51,24 +68,18 @@ buf format --diff --exit-code
 golangci-lint run ./...
 # go build and go mod verify accept an incomplete go.sum; tidy -diff does not.
 go mod tidy -diff
-if [ -f web/package.json ]; then
-  pnpm --dir web lint
-  pnpm --dir web exec tsc --noEmit
-else
-  echo "web lint and tsc skipped: web/package.json does not exist yet (slice B)"
-fi
+pnpm --dir web lint
+pnpm --dir web exec tsc --noEmit
 '''
 
 [tasks."test:unit"]
-description = "Go and Vitest unit tests (no Docker; Vitest skipped until web/package.json exists, slice B)"
+description = "Go and Vitest unit tests (no Docker)"
+# Needs the web dependencies: run `mise run web:install` first, and again after
+# web/pnpm-lock.yaml changes (see the lint task).
 run = '''
 set -eu
 go test ./...
-if [ -f web/package.json ]; then
-  pnpm --dir web test
-else
-  echo "vitest skipped: web/package.json does not exist yet (slice B)"
-fi
+pnpm --dir web test
 '''
 
 [tasks."test:integration"]
