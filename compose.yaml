@@ -1,0 +1,85 @@
+# Local development stack (spec 01, Docker Compose; AC-18). Not a deployment
+# file: a deployment (for example the NAS) needs its own configuration, with its
+# own passwords and explicit resource limits (AGENTS.md, Environment).
+#
+# The passwords below are development-only defaults, not secrets. Override them
+# with environment variables; no .env file is needed. A value used in a DSN
+# must be URL-safe. Do not put real passwords here: every value, default or
+# overridden, is visible in `docker inspect` and `docker compose config`.
+name: giftlist
+
+services:
+  db:
+    # postgres:18.7, index digest, the same as internal/testdb/testdb.go
+    # (ADR-002). Update both together.
+    image: postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
+    environment:
+      POSTGRES_DB: giftlist
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dev-only-postgres}
+      GIFTLIST_OWNER_PASSWORD: ${GIFTLIST_OWNER_PASSWORD:-dev-only-owner}
+      GIFTLIST_APP_PASSWORD: ${GIFTLIST_APP_PASSWORD:-dev-only-app}
+    volumes:
+      # The image declares /var/lib/postgresql as its volume; PGDATA is the
+      # version subdirectory /var/lib/postgresql/18/docker.
+      - pgdata:/var/lib/postgresql
+      - ./db/init/01-roles.sql:/docker-entrypoint-initdb.d/01-roles.sql:ro
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      # Over TCP: during the first initialisation the entrypoint runs a temporary
+      # server that listens on the Unix socket only (seen in the db log), so a
+      # socket check could pass before 01-roles.sql has finished. A socket check
+      # did not fail in the one run tried (the 2 s interval is longer than the
+      # init); TCP removes the dependence on that timing.
+      test: ["CMD", "pg_isready", "--host", "127.0.0.1", "--username", "postgres", "--dbname", "giftlist"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  migrate:
+    # The same image as app, built once by the app service below; Compose builds
+    # every service that has a build section, so this one has none. With
+    # pull_policy: never it needs the image that app builds, so bring up the
+    # whole stack (`mise run dev`), not this service alone.
+    image: giftlist-app:dev
+    pull_policy: never
+    command: ["migrate", "up"]
+    environment:
+      MIGRATE_DATABASE_URL: postgres://giftlist_owner:${GIFTLIST_OWNER_PASSWORD:-dev-only-owner}@db:5432/giftlist?sslmode=disable
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  app:
+    image: giftlist-app:dev
+    build: .
+    command: ["serve"]
+    environment:
+      DATABASE_URL: postgres://giftlist_app:${GIFTLIST_APP_PASSWORD:-dev-only-app}@db:5432/giftlist?sslmode=disable
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD", "/app", "healthcheck"]
+      interval: 5s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 1s
+    # Above the 10 s shutdown deadline of AC-10, so that Compose does not send
+    # SIGKILL while the server drains (Docker's default of 10 s equals it).
+    stop_grace_period: 15s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  pgdata:

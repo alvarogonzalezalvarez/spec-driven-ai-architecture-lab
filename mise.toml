@@ -224,11 +224,15 @@ description = "Vite dev server with HMR, proxying the Connect routes (/giftlist.
 # :8080 (mise run dev, or bin/app).
 run = "pnpm --dir web dev"
 
-# Placeholders until compose.yaml and the Playwright e2e exist (slice B).
 [tasks.dev]
-description = "Run the app locally against Docker Compose services"
+description = "Run db, migrate and app with Docker Compose (compose.yaml), building the image"
+# Runs outside the agent sandbox (sandbox.excludedCommands) after a prompt
+# (permissions.ask). Invoke it as the bare command `mise run dev`. Stop it with
+# Ctrl-C; the data volume stays: `docker compose down -v` removes it, which is
+# needed for db/init/01-roles.sql to run again.
 run = "docker compose up --build"
 
+# Placeholder until the Playwright e2e exists (slice B).
 [tasks.e2e]
 description = "Run Playwright end-to-end tests"
 run = "pnpm --dir web e2e"
