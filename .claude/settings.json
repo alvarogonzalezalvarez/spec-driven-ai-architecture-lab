@@ -69,7 +69,15 @@
         "./.env.local",
         "./.env.development",
         "./.env.production",
-        "./.env.test"
+        "./.env.test",
+        "./web/.env",
+        "./web/.env.local",
+        "./web/.env.development",
+        "./web/.env.development.local",
+        "./web/.env.production",
+        "./web/.env.production.local",
+        "./web/.env.test",
+        "./web/.env.test.local"
       ],
       "denyWrite": [
         "./.claude/settings.json",
@@ -91,7 +99,8 @@
         "./docker-compose.override.yaml",
         "./docker-compose.override.yml",
         "./.dockerignore",
-        "./.env"
+        "./.env",
+        "./web/.env"
       ]
     },
     "network": {
