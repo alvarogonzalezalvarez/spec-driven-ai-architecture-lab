@@ -29,17 +29,21 @@ pnpm_config_store_dir = "{{config_root}}/.cache/pnpm/store"
 pnpm_config_cache_dir = "{{config_root}}/.cache/pnpm/cache"
 
 [tasks.gen]
-description = "Generate code from Protobuf (Buf) and SQL (sqlc)"
+description = "Generate code from Protobuf (Buf: Go and TypeScript) and SQL (sqlc)"
+# The TypeScript plugin (protoc-gen-es) comes from web/node_modules: run
+# `mise run web:install` first, and again after web/pnpm-lock.yaml changes. It
+# is not a dependency of this task because pnpm install fails in the agent
+# sandbox (see web:install).
 run = ["buf generate", "sqlc generate"]
 
 [tasks."gen:check"]
-description = "Regenerate and fail if the generated code differs from what is committed"
+description = "Regenerate and fail if the generated Go and TypeScript code differs from what is committed"
 run = '''
 set -eu
 mise run gen
-git diff --exit-code -- internal/gen
-if [ -n "$(git status --porcelain -- internal/gen)" ]; then
-  git status --short -- internal/gen
+git diff --exit-code -- internal/gen web/src/gen
+if [ -n "$(git status --porcelain -- internal/gen web/src/gen)" ]; then
+  git status --short -- internal/gen web/src/gen
   echo "generated code is not committed: run 'mise run gen' and commit the result" >&2
   exit 1
 fi
