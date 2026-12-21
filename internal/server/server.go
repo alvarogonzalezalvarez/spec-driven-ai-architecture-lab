@@ -35,7 +35,9 @@ type Deps struct {
 	Health healthv1connect.HealthServiceHandler
 	// Static is the SPA filesystem mounted at "/", served by spaHandler (files,
 	// the index.html fallback for client-side routes, 404 for missing assets).
-	// A build without the spa tag passes an empty filesystem: everything is a 404.
+	// `mise run build` builds the SPA and passes the spa tag, so the binary
+	// carries web/dist; a build without the tag passes an empty filesystem and
+	// everything is a 404.
 	Static fs.FS
 }
 
