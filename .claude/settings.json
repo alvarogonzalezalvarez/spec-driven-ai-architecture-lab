@@ -36,6 +36,7 @@
       "Bash(mise run test:integration *)",
       "Bash(mise run dev *)",
       "Bash(mise run e2e *)",
+      "Bash(mise run build:image *)",
       "Bash(dangerouslyDisableSandbox:true)",
       "Edit(mise.toml)",
       "Edit(mise.local.toml)",
@@ -61,7 +62,8 @@
       "mise run test *",
       "mise run test:integration *",
       "mise run dev *",
-      "mise run e2e *"
+      "mise run e2e *",
+      "mise run build:image *"
     ],
     "filesystem": {
       "denyRead": [
