@@ -60,12 +60,17 @@ description = "Install the web dependencies from the lockfile, without running t
 run = "pnpm --dir web install --frozen-lockfile --ignore-scripts"
 
 [tasks.lint]
-description = "Lint contract, Go (incl. go mod tidy -diff) and TypeScript (Biome, tsc --noEmit)"
+description = "Lint contract, Go (incl. go mod tidy -diff; the spa tag after build:web) and TypeScript (Biome, tsc --noEmit)"
 # Needs the web dependencies: run `mise run web:install` first, and again after
 # web/pnpm-lock.yaml changes. It is not a dependency of this task because pnpm
 # install fails in the agent sandbox (see web:install); this task and test:unit
 # do run sandboxed once node_modules exists.
-run = '''
+#
+# Two golangci-lint passes: the first uses the build tags of .golangci.yml
+# (integration); the second adds the spa tag, whose go:embed needs web/dist, so
+# it runs after build:web (web/dist is gitignored and rebuilt every time).
+run = [
+  '''
 set -eu
 buf lint
 buf format --diff --exit-code
@@ -74,7 +79,11 @@ golangci-lint run ./...
 go mod tidy -diff
 pnpm --dir web lint
 pnpm --dir web exec tsc --noEmit
-'''
+''',
+  { task = "build:web" },
+  # The tag list must stay in sync with run.build-tags in .golangci.yml, plus spa.
+  "golangci-lint run --build-tags integration,spa ./...",
+]
 
 [tasks."test:unit"]
 description = "Go and Vitest unit tests (no Docker)"
@@ -113,11 +122,28 @@ go test -tags integration ./...
 description = "Unit tests, then integration tests (needs Docker)"
 run = [{ task = "test:unit" }, { task = "test:integration" }]
 
-[tasks.build]
-description = "Build bin/app. Slice A: stub build, no SPA (no -tags spa). From slice B: build the SPA first and pass -tags spa"
-run = "go build -trimpath -o bin/app ./cmd/app"
+[tasks."build:web"]
+description = "Build the SPA into web/dist (Vite)"
+# Needs the web dependencies (mise run web:install). Vite empties web/dist on
+# every build; the directory is gitignored.
+run = "pnpm --dir web build"
 
-# Placeholders until slice B (compose.yaml, web/).
+[tasks.build]
+description = "Build bin/app with the SPA embedded: build:web, then go build -trimpath -tags spa"
+# The spa tag embeds web/dist (web/embed_spa.go); without the tag the binary
+# serves nothing at "/" (web/embed_stub.go).
+run = [
+  { task = "build:web" },
+  "go build -trimpath -tags spa -o bin/app ./cmd/app",
+]
+
+[tasks."dev:web"]
+description = "Vite dev server with HMR, proxying the Connect routes (/giftlist.*) to 127.0.0.1:8080"
+# Needs the web dependencies (mise run web:install). API calls need the app on
+# :8080 (mise run dev, or bin/app).
+run = "pnpm --dir web dev"
+
+# Placeholders until compose.yaml and the Playwright e2e exist (slice B).
 [tasks.dev]
 description = "Run the app locally against Docker Compose services"
 run = "docker compose up --build"
