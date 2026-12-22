@@ -60,6 +60,18 @@ Engineering work that is known but not yet done. This file only points: each ite
   Source: the slice B implementation decisions of [spec 01](../specs/01-walking-skeleton.md) (web dependencies), which keep the version numbers.
   Why: both stay at the ADR-002 pin, and a newer patch exists.
   Trigger: any time, or the `npm` Dependabot ecosystem of slice C.
+- **Lift the Dependabot `ignore` of `node` majors.** Remove it to take the upgrade, then restore it for the next major.
+  Source: [`.github/dependabot.yml`](../.github/dependabot.yml), `docker`; [ADR-002](adr/002-technology-stack.md), version policy.
+  Why: while it stands, no new Node major is proposed.
+  Trigger: the next Node major is about three months old.
+- **Lift the Dependabot `ignore` of `golang` feature releases.** Remove it to take the upgrade, then restore it for the next release.
+  Source: [`.github/dependabot.yml`](../.github/dependabot.yml), `docker`; [ADR-002](adr/002-technology-stack.md), version policy.
+  Why: while it stands, no new Go feature release is proposed; patches still are.
+  Trigger: the next Go feature release is about three months old.
+- **Lift the Dependabot `ignore` of `postgres` majors.** Remove it to take the upgrade, then restore it for the next major.
+  Source: [`.github/dependabot.yml`](../.github/dependabot.yml), `docker-compose`; [ADR-002](adr/002-technology-stack.md), version policy.
+  Why: while it stands, no new PostgreSQL major is proposed.
+  Trigger: the PostgreSQL part of "Re-evaluate PostgreSQL and connect-go majors", below.
 - **Re-evaluate PostgreSQL and connect-go majors.**
   Source: [ADR-002](adr/002-technology-stack.md), version policy.
   Why: the policy kept PostgreSQL 18 and connect-go v1 because the newer majors were too recent.

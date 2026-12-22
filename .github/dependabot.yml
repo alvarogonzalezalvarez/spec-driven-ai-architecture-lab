@@ -1,3 +1,13 @@
+# Grouped weekly updates (spec 01, AC-22; internal/repocheck compares this file).
+# Minor and patch updates of each ecosystem arrive in one PR; majors arrive on
+# their own. A change of digest alone is in no group.
+#
+# The version policy of ADR-002 (no major younger than about three months):
+# - gomod and npm wait with `cooldown`;
+# - docker and docker-compose have no cooldown per SemVer level, so they
+#   `ignore`. Each ignore is temporary and has an item in docs/roadmap.md: it is
+#   removed to take the upgrade once the policy allows it, and then restored for
+#   the next one.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -6,3 +16,68 @@ updates:
       interval: weekly
     commit-message:
       prefix: "chore(deps)"
+    groups:
+      minor-and-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      minor-and-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    cooldown:
+      semver-major-days: 90
+
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      minor-and-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    cooldown:
+      semver-major-days: 90
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      minor-and-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      # ADR-002, Node.js. See docs/roadmap.md.
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
+      # ADR-002, Go: a feature release (1.x) is a SemVer minor. See docs/roadmap.md.
+      - dependency-name: golang
+        update-types:
+          - "version-update:semver-major"
+          - "version-update:semver-minor"
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      minor-and-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      # ADR-002, PostgreSQL. See docs/roadmap.md.
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
