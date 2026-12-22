@@ -108,7 +108,7 @@ Required checks are added to the ruleset on `main` incrementally by the user, ea
 ### Dependabot (slice C)
 `.github/dependabot.yml` gains the `gomod`, `npm` (directory `web`), `docker` (Dockerfile) and `docker-compose` (image digests live in `compose.yaml`) ecosystems, all weekly, with the `chore(deps)` commit prefix. Updates are grouped to limit noise: one group per ecosystem for minor and patch updates (`patterns: ["*"]`, `update-types: [minor, patch]`); major updates stay as individual PRs. The existing `github-actions` entry gets the same group.
 
-To follow the version policy of ADR-002, `gomod` and `npm` wait 90 days before a major (`cooldown.semver-major-days`), `docker` ignores `node` majors and `golang` majors and minors, and `docker-compose` ignores `postgres` majors, so those are not proposed while the entries stand. `github-actions` has no 90-day wait for majors. See the slice C implementation decisions in section 4, which also record whether `docker-compose` covers digests.
+To follow the version policy of ADR-002, `gomod` and `npm` wait 90 days before a major (`cooldown.semver-major-days`) and 3 days before any other version update (`cooldown.default-days`), `docker` ignores `node` majors and `golang` majors and minors, and `docker-compose` ignores `postgres` majors, so those are not proposed while the entries stand. `github-actions` has no 90-day wait for majors. See the slice C implementation decisions in section 4, which also record whether `docker-compose` covers digests.
 
 ### Repository hygiene
 - `.gitignore` gains the stack entries: `bin/`, `web/node_modules/`, `web/dist/`, Playwright and coverage output.
@@ -433,6 +433,15 @@ What that rests on, read on 2026-12-22 and not observed in the service:
 **Decision (2026-12-22):** `TestRepo_AC22_DependabotUpdates` compares `.github/dependabot.yml` exactly and rejects unknown keys; `go.yaml.in/yaml/v3` is a direct dependency for it. Dependabot's own `dependabot/…` branches are an exception to the branch prefixes, stated in `AGENTS.md`.
 
 **AC-23 (observed by the agent on 2026-12-22, public GitHub API):** the ruleset `protect-main` requires exactly `hygiene`, `lint`, `test` and `build`, up to date with `main`, and allows rebase merges only.
+
+**Decision (2026-12-22, by the author):** `gomod` and `npm` set `cooldown.default-days: 3` next to `semver-major-days: 90`, as a test of one hypothesis: that the hosted service does not apply the 3-day default to a `cooldown` block that sets only `semver-major-days`. The cause of the observation below is not known. This qualifies the statement above that there is a default cooldown of 3 days: it is what the documentation says, not what one proposal showed.
+- Observed by the author: Dependabot PR #14 proposed `@vitejs/plugin-react` 6.4.0 two hours after its publication, and `lint`, `test` and `build` failed with `ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION`.
+- Read on 2026-12-22: the [options reference](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference) says that 3 days apply when `cooldown` is not configured or `default-days` is not specified. It gives no example of a partial block, but its wording covers one. In [dependabot-core](https://github.com/dependabot/dependabot-core) `main` (`job.rb`, `job/cooldown_definition.rb`, `release_cooldown_options.rb`), a block without `default-days` also resolves to 3 days for minor and patch.
+- Neither proves what the hosted service does: the translation of `dependabot.yml` into the job is not in that source, and the deployed version may differ from `main`. That the explicit value changes anything is unverified until Dependabot runs again (`docs/roadmap.md`).
+- Why 3 days: the repository sets no `minimumReleaseAge`, and the [pnpm documentation](https://pnpm.io/settings/dependency-resolution) gives a default of 1440 minutes (1 day) for all dependencies, transitive ones included. Read on 2026-12-22; the page names no version, so that 12.30.1 has that default is unverified.
+- Limits: the cooldown does not apply to security updates, so one for a release younger than pnpm's minimum age can fail the same way. Whether the cooldown holds back the transitive versions that an update writes into the lockfile is unverified.
+
+**Seen by the author in the Dependabot log (2026-12-22):** `gcr.io` gives no publication date, so the `distroless` image has no cooldown.
 
 ## 5. Acceptance Criteria
 Written as Given/When/Then and grouped by the slice that closes them.

@@ -34,6 +34,7 @@ type dependabotGroup struct {
 }
 
 type dependabotCooldown struct {
+	DefaultDays     int `yaml:"default-days"`
 	SemverMajorDays int `yaml:"semver-major-days"`
 }
 
@@ -68,7 +69,9 @@ func TestRepo_AC22_DependabotUpdates(t *testing.T) {
 		t.Errorf("version is %d, want 2", config.Version)
 	}
 
-	majorAfter90Days := &dependabotCooldown{SemverMajorDays: 90}
+	// default-days is explicit although the documentation gives 3 as its default
+	// (spec 01, section 4).
+	majorAfter90Days := &dependabotCooldown{DefaultDays: 3, SemverMajorDays: 90}
 	want := []struct {
 		ecosystem, directory string
 		cooldown             *dependabotCooldown
