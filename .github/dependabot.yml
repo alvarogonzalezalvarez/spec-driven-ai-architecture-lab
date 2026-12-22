@@ -4,10 +4,14 @@
 #
 # The version policy of ADR-002 (no major younger than about three months):
 # - gomod and npm wait with `cooldown`;
+# - github-actions has no 90-day wait, on purpose (the reason is in spec 01);
 # - docker and docker-compose have no cooldown per SemVer level, so they
 #   `ignore`. Each ignore is temporary and has an item in docs/roadmap.md: it is
 #   removed to take the upgrade once the policy allows it, and then restored for
 #   the next one.
+#
+# What these statements about Dependabot rest on, and what is not verified, is in
+# the slice C implementation decisions of specs/01-walking-skeleton.md.
 version: 2
 updates:
   - package-ecosystem: github-actions
