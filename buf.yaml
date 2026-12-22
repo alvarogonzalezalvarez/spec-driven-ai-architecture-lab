@@ -13,7 +13,8 @@ lint:
 #
 # A retirement is declared in the PR that deletes, by rule and by the path of a
 # deleted or edited file, and dropped in a follow-up PR once it has merged
-# (before that, the base still has what was deleted):
+# (before that, the base still has what was deleted). The PR that deletes also
+# adds a docs/roadmap.md item for that follow-up:
 #   # Temporary: <why>, spec or ADR <id>. Remove after this PR merges.
 #   ignore_only:
 #     RPC_NO_DELETE:   # or PACKAGE_SERVICE_NO_DELETE, PACKAGE_NO_DELETE

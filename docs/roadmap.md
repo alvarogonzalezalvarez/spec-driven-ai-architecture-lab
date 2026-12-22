@@ -55,7 +55,7 @@ Engineering work that is known but not yet done. This file only points: each ite
 - **`@connectrpc/connect` and `connect-web`, latest patch.** Bump both together in a separate `chore(deps)`.
   Source: the slice B implementation decisions of [spec 01](../specs/01-walking-skeleton.md) (web dependencies), which keep the version numbers.
   Why: both stay at the ADR-002 pin, and a newer patch exists.
-  Trigger: any time, or the `npm` Dependabot ecosystem of slice C.
+  Trigger: any time, or the Dependabot `npm` PR that proposes the patch.
 - **Lift the Dependabot `ignore` of `node` majors.** Remove it to take the upgrade, then restore it for the next major.
   Source: [`.github/dependabot.yml`](../.github/dependabot.yml), `docker`; [ADR-002](adr/002-technology-stack.md), version policy.
   Why: while it stands, no new Node major is proposed.
