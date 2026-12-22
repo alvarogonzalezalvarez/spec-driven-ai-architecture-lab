@@ -58,12 +58,15 @@ Every structural decision (stack, data, messaging, concurrency, significant depe
 - Prefer static typing and explicit error handling where the stack allows; keep dependencies minimal and justified.
 
 ## Commands
-Toolchain pinned in `mise.toml`; tasks become operative with spec 01 (walking skeleton).
+Toolchain pinned in `mise.toml`.
 - Setup: `mise install` (run by the author in a normal terminal)
+- Web dependencies: `mise run web:install` (run by the author), needed before `gen`, `lint`, `test:unit` and `build`, and again after a lockfile change
 - Never edit generated code (Protobuf/Connect stubs, sqlc output); change the source (`.proto`, SQL) and regenerate with `mise run gen`.
 - Codegen (Buf + sqlc): `mise run gen`
 - Lint: `mise run lint`
-- Test (Go + Vitest): `mise run test`
+- Test (Go + Vitest): `mise run test`, or each half: `mise run test:unit` (no Docker) and `mise run test:integration`
 - Build: `mise run build`
+- Production image: `mise run build:image`
 - Run locally: `mise run dev`
-- End-to-end (Playwright): `mise run e2e`
+- End-to-end (Playwright): `mise run e2e`; needs `mise run web:install` and `mise run e2e:install` (the browser, run by the author) first
+- Docker: the tasks that need it (`test`, `test:integration`, `build:image`, `dev`, `e2e`) need the author's approval, or the author runs them (spec 01, question 8).

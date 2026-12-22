@@ -1,6 +1,6 @@
 # Spec 01: Walking Skeleton
 
-- **Status:** Approved
+- **Status:** Implemented
 - **Capability:** `platform`
 - **Amends:** none
 - **Related ADRs:** [ADR-002](../docs/adr/002-technology-stack.md) (stack), [ADR-004](../docs/adr/004-data-model-occasions-claims.md) (zero-leakage contract guard). [ADR-003](../docs/adr/003-authentication-and-sessions.md) is out of scope here (no authentication in the skeleton).
@@ -443,6 +443,34 @@ What that rests on, read on 2026-12-22 and not observed in the service:
 
 **Seen by the author in the Dependabot log (2026-12-22):** `gcr.io` gives no publication date, so the `distroless` image has no cooldown.
 
+**Decision (2026-12-22, by the author):** the cause of the early proposal of PR #14 is known for `npm`: with only `semver-major-days` declared, the hosted service applied no default cooldown, contrary to the documented 3 days. For `npm`, this supersedes "the cause of the observation below is not known" and "That the explicit value changes anything is unverified until Dependabot runs again" in the cooldown Decision above, whose text is left as written. Read by the author in the Dependabot job logs:
+- job 1812504017, before the fix: cooldown `"default-days": 0`, `"semver-major-days": 90`;
+- job 1812579382, after the fix: `"default-days": 3`. It filtered out `@connectrpc/connect` 2.4.2, `@connectrpc/connect-web` 2.4.2, `@vitejs/plugin-react` 6.4.0 and `vite` 8.4.5, then closed PR #14.
+
+`gomod` declares the same block and has not been observed (`docs/roadmap.md`).
+
+**AC-13 (recorded in PR [#9](https://github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/pull/9)):** on a throwaway draft PR, a Go test made to fail on purpose (`TestAC13_DeliberateFailure`) failed `test` in "Unit tests" while `lint` and `hygiene` passed. The other failures that AC-13 lists were not tried there.
+
+**AC-19 (observed by the agent in slice B, recorded in PR [#10](https://github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/pull/10)):** `mise run e2e` was seen red first and then green on a healthy stack. It does not run in CI.
+
+**AC-20 and AC-13, deliberate red runs (2026-12-22).** A throwaway draft PR from `spike/ac20-red`, closed without merging, broke one step per job in each of three commits, each commit undoing the breaks of the one before. In every job below the named step was the only one that failed, and `hygiene` passed. The author ran the pushes and saved each run's steps and failed logs, which the agent read. CI logs expire, so the error lines are copied here. The binary check and the smoke test use `grep -q`, which prints nothing, so the spike also added `set -x` to those two steps.
+
+Runs: [1](https://github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/actions/runs/51062838817) (commit `3f3bb6d`), [2](https://github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/actions/runs/51063797453) (`8c610ff`), [3](https://github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/actions/runs/51064677601) (`066a557`).
+
+| Case | Run | Job, failing step | Error line |
+|---|---|---|---|
+| AC-20: web lint | [1](https://github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/actions/runs/51062838817) | `lint`, "Lint" | `src/App.tsx format`: `× Formatter would have printed the following content:` |
+| AC-20: Vitest | [1](https://github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/actions/runs/51062838817) | `test`, "Unit tests" | `AssertionError: expected "vi.fn()" to be called 2 times, but got 1 times` |
+| AC-20: image build | [1](https://github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/actions/runs/51062838817) | `build`, "Build the image and check it (AC-17)" | `"/spike-ac20-missing": not found` |
+| AC-20: typecheck | [2](https://github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/actions/runs/51063797453) | `lint`, "Lint" | `src/spike.ts(1,14): error TS2322: Type 'string' is not assignable to type 'number'.` |
+| AC-20: SPA build with `-tags spa` (AC-04) | [2](https://github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/actions/runs/51063797453) | `test`, "Check the binary build settings" | last trace line `+ grep -q -- -tags=spa`, then `Process completed with exit code 1.` |
+| AC-20: image `go version -m` | [2](https://github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/actions/runs/51063797453) | `build`, "Build the image and check it (AC-17)" | `build:image: go version -m /app does not show GOAMD64=v1` |
+| AC-20: TypeScript gen drift | [3](https://github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/actions/runs/51064677601) | `lint`, "Generated code is up to date" | diff of `web/src/gen/giftlist/health/v1/health_pb.ts`, then `[gen:check] ERROR task failed` |
+| AC-20: container smoke test | [3](https://github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/actions/runs/51064677601) | `build`, "Smoke test" | last trace line `+ grep -q '<title>Giftlist</title>' …`, then `Process completed with exit code 1.` |
+| AC-13: integration test | [3](https://github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/actions/runs/51064677601) | `test`, "Integration tests" | `spike_integration_test.go:8: deliberate failure: AC-13 integration spike` |
+
+For AC-13, the lint error, the generated-code drift and the `go version -m` check are also covered by the rows above, and the failing unit test by PR #9. A failure of the `mise run build` step itself was not tried.
+
 ## 5. Acceptance Criteria
 Written as Given/When/Then and grouped by the slice that closes them.
 
@@ -531,6 +559,35 @@ Slice A keeps `go:embed` compiling before the SPA exists with the `!spa` stub (`
 - AC-06 uses an injected pinger that blocks beyond the 2 s ping timeout, so the test is deterministic (no real unreachable host).
 - Test names carry the AC ID (for example `TestHealth_AC05_ServingWithDatabase`; Playwright `test('AC-19 …')`).
 - CI ACs (AC-13, AC-20, AC-21) are verified on the slice PR and with a throwaway draft PR from a `spike/*` branch that breaks the check on purpose and is closed without merging, so the slice's history stays clean. Opening it needs the user's OK.
+
+### Tests by acceptance criterion
+Go, Vitest and Playwright test names carry the AC ID (see the notes above). CI checks have no ID in their step names, so they are listed by job and step.
+
+| AC | Tests and checks |
+|---|---|
+| AC-01 | CI `lint`, step "Generated code is up to date" (`mise run gen:check`) |
+| AC-02 | CI `lint`, step "Lint" (`mise run lint`) |
+| AC-03 | CI `test`, steps "Unit tests" and "Integration tests"; the run inside the sandbox without Docker is recorded in question 8 ("Verified in slice A") |
+| AC-04 | CI `test`, step "Check the binary build settings" |
+| AC-05 | `internal/health`, `internal/healthcheck`, `internal/server`, `cmd/app` (integration) |
+| AC-06 | `internal/health`, `internal/healthcheck`, `cmd/app` |
+| AC-07 | `internal/migrate` (integration) |
+| AC-08 | `db/roles_integration_test.go` (integration) |
+| AC-09 | `internal/server` |
+| AC-10 | `internal/server`, `cmd/app` |
+| AC-11 | `internal/config`, `internal/migrate`, `internal/platform/db`, `cmd/app` |
+| AC-12 | `internal/contractguard` |
+| AC-13 | CI jobs `lint` and `test`; seen red (section 4), except a failure of the build step itself |
+| AC-14 | `web/src/client.test.ts`; CI `lint` (TypeScript generation, web lint, `tsc --noEmit`) and CI `test`, step "Unit tests" (Vitest) |
+| AC-15 | `internal/server` |
+| AC-16 | `web/src/App.test.tsx` |
+| AC-17 | `mise run build:image`, run by CI `build` |
+| AC-18 | CI `build`, Compose smoke test (60 s bound, `migrate` exit code, `Check`). No step asserts the start order, which rests on a local observation, and `mise run dev` was not measured (section 4, slice B) |
+| AC-19 | `web/e2e/health.spec.ts` (`mise run e2e`, local only; section 4) |
+| AC-20 | CI `lint`, `test` and `build`; each of the eight failing cases seen red (section 4) |
+| AC-21 | CI `lint`, step "Breaking changes against the base"; `internal/repocheck` |
+| AC-22 | `internal/repocheck`; Dependabot's config check on GitHub |
+| AC-23 | manual: the ruleset on `main` |
 
 ## 8. Manual verification (not an AC; does not gate CI)
 - **MV-01:** on the Synology DS920+, confirm that `grep -c avx /proc/cpuinfo` prints `0`. Run the built image against a temporary container of the PostgreSQL version pinned in ADR-002, then check that `app healthcheck` exits 0 and that `Check` returns `SERVING`.
