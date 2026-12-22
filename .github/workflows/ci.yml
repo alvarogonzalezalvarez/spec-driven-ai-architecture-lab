@@ -5,8 +5,11 @@ on:
   push:
     branches: [main]
 
+# Pull requests: one group per ref, and a newer run cancels the older one. Pushes:
+# one group per commit, because a group keeps only one pending run, and a dropped
+# push run would leave its changes out of the breaking check.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -53,13 +56,24 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
+      # Full history: the breaking check needs the base commit (the default
+      # depth, 1, has only the commit under test).
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Install toolchain (mise)
         uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+
+      # AC-21. The base is the PR's base commit or, on a push to main, the tip
+      # before the push, so that the net change of the whole push is checked. It
+      # runs first: it needs only buf and the history.
+      - name: Breaking changes against the base
+        env:
+          BUF_BASE_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: mise run breaking
 
       # The same repo-local paths as mise.toml [env] (GOMODCACHE, GOCACHE).
       - name: Cache Go modules and build
