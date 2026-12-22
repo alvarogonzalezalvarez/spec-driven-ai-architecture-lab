@@ -405,6 +405,8 @@ Decisions taken while implementing slice B (PR #10), recorded because the spec i
 
 **Decision (2026-12-21, confirmed by the author):** the commits of PR #10 from `4ae08fb` to `054a1f3` are expected to fail the `lint` and `test` jobs one by one, because those jobs need `web:install`, which arrives with the CI commit (inferred from `ci.yml`, which had no such step; not observed in CI). The criterion is the state of `main` after the merge: AGENTS.md ("Model: Trunk-Based Development. `main` must always remain green and deployable.") and section 6 of this spec ("No slice merges code that CI does not run:" and "Each slice leaves `main` green (`hygiene` plus the jobs that exist at that point)."). With rebase and fast-forward-only merges, CI runs the head of the PR and the head of `main`, never the intermediate commits (inferred, not tested). Five commit messages of that range say that the CI jobs "have never run on GitHub"; they are not rewritten and the PR description corrects them.
 
+**Decision (2026-12-22):** the unused `e2e` script was removed from `web/package.json`. The `e2e` task is unchanged and still calls Playwright directly. This supersedes the mentions of that script in the earlier Decisions.
+
 ## 5. Acceptance Criteria
 Written as Given/When/Then and grouped by the slice that closes them.
 

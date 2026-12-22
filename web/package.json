@@ -11,8 +11,7 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "biome check .",
-    "test": "vitest run",
-    "e2e": "playwright test"
+    "test": "vitest run"
   },
   "dependencies": {
     "@bufbuild/protobuf": "2.17.0",
