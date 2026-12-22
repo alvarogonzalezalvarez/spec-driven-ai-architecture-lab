@@ -88,6 +88,26 @@ pnpm --dir web exec tsc --noEmit
   "golangci-lint run --build-tags integration,spa ./...",
 ]
 
+[tasks.breaking]
+description = "Check the Protobuf contract for breaking changes against BUF_BASE_REF (AC-21)"
+# BUF_BASE_REF is the commit to compare with, for example
+# `BUF_BASE_REF=origin/main mise run breaking`. It is resolved to a sha here,
+# so that the proto/ check and buf compare with the same commit. An empty or
+# unknown ref fails; only a base without proto/ is skipped.
+run = '''
+set -eu
+base="${BUF_BASE_REF:-}"
+[ -n "$base" ] || { echo "breaking: set BUF_BASE_REF to the commit to compare with" >&2; exit 1; }
+sha="$(git rev-parse --verify --quiet "$base^{commit}")" ||
+  { echo "breaking: unknown base '$base' (is the history complete?)" >&2; exit 1; }
+tree="$(git ls-tree --name-only "$sha" -- proto)"
+if [ -z "$tree" ]; then
+  echo "breaking: notice: $sha has no proto/ directory, nothing to compare"
+  exit 0
+fi
+buf breaking --against ".git#ref=$sha,subdir=proto"
+'''
+
 [tasks."test:unit"]
 description = "Go and Vitest unit tests (no Docker)"
 # Needs the web dependencies: run `mise run web:install` first, and again after
