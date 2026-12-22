@@ -7,9 +7,11 @@
 # not by a platform manifest. To update one, run that command, then change the
 # digest here together with the tag and the date in the comment above it.
 #
-# The Node, Go and pnpm versions below repeat mise.toml [tools] (node, go) and
-# the "packageManager" of web/package.json (pnpm). They must be kept in sync by
-# hand: no check compares them (see the drift-check item in docs/roadmap.md).
+# The Node, Go and pnpm versions in this file repeat mise.toml [tools] and, for
+# pnpm, the "packageManager" of web/package.json. They are updated by hand.
+# internal/repocheck fails `mise run test:unit` when a FROM or RUN line differs
+# from mise.toml; the versions written in comments are not checked. The `RUN
+# test` lines make the build fail when a pinned digest holds another version.
 
 # --- SPA: web/dist -----------------------------------------------------------
 # node:26.15.1-bookworm-slim, index digest, checked 2026-12-21.
@@ -17,6 +19,8 @@
 FROM node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS web
 
 ENV CI=true
+# The digest, not the tag, decides which image is used.
+RUN test "$(node --version)" = "v26.15.1"
 
 # pnpm 12.30.1, the version of web/package.json "packageManager", from the npm
 # registry with the base image's npm. Lifecycle scripts stay off, as in
@@ -41,6 +45,7 @@ RUN pnpm build
 FROM golang:1.27.5-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e AS build
 
 ENV GOTOOLCHAIN=local
+RUN test "$(go env GOVERSION)" = "go1.27.5"
 
 WORKDIR /src
 COPY go.mod go.sum ./

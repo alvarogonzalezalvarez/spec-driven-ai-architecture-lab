@@ -13,13 +13,6 @@ Engineering work that is known but not yet done. This file only points: each ite
   Why: the tasks become operational, and AGENTS.md still says they become operative with spec 01.
   Trigger: slice C merged.
 
-## Consistency checks
-
-- **Version drift check.** Compare the Node, Go and pnpm versions of the `Dockerfile` with `mise.toml` and the `packageManager` field of `web/package.json`, and the `postgres` digest of `compose.yaml` with `internal/testdb/testdb.go`.
-  Source: the header of [`Dockerfile`](../Dockerfile), the `db` service of [`compose.yaml`](../compose.yaml), [`mise.toml`](../mise.toml), [`web/package.json`](../web/package.json), [`internal/testdb/testdb.go`](../internal/testdb/testdb.go), and the slice B implementation decisions of [spec 01](../specs/01-walking-skeleton.md) on the image and on `compose.yaml`.
-  Why: the versions are repeated by hand and no check compares them, so a partial bump goes unnoticed.
-  Trigger: the next change to any of these versions, or slice C, which adds the `docker`, `docker-compose` and `npm` Dependabot ecosystems (spec 01, section 2, "Dependabot (slice C)").
-
 ## Zero-leakage, with the first claims spec
 
 - **Keep claim descriptors out of the SPA bundle.** Exclude the claims and options packages from the TypeScript generation, or split the bundles, so that the SPA served to owners carries no claim descriptors.
