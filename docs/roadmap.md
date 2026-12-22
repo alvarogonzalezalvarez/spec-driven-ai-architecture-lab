@@ -2,13 +2,6 @@
 
 Engineering work that is known but not yet done. This file only points: each item names its source, which holds the detail and stays authoritative, gives the reason in one line and, where it applies, what triggers it. It carries no dates or estimates. An item is removed in the PR that completes it; a new item needs a source that already exists in the repository.
 
-## Finish spec 01
-
-- **Spec 01 to Implemented.** Update the Commands section of `AGENTS.md`, link the tests to the AC IDs and update the README status.
-  Source: [spec 01](../specs/01-walking-skeleton.md), section 9.
-  Why: the tasks become operational, and AGENTS.md still says they become operative with spec 01.
-  Trigger: slice C merged.
-
 ## Zero-leakage, with the first claims spec
 
 - **Keep claim descriptors out of the SPA bundle.** Exclude the claims and options packages from the TypeScript generation, or split the bundles, so that the SPA served to owners carries no claim descriptors.
@@ -68,10 +61,10 @@ Engineering work that is known but not yet done. This file only points: each ite
   Source: [`.github/dependabot.yml`](../.github/dependabot.yml), `docker-compose`; [ADR-002](adr/002-technology-stack.md), version policy.
   Why: while it stands, no new PostgreSQL major is proposed.
   Trigger: the PostgreSQL part of "Re-evaluate PostgreSQL and connect-go majors", below.
-- **Check that the explicit `default-days` holds back new releases.** Compare the age of each proposed version with the 3 days, and record the result in spec 01.
-  Source: the cooldown Decision in section 4 of [spec 01](../specs/01-walking-skeleton.md).
-  Why: it was set to test one hypothesis, and the cause of the early proposal is not known.
-  Trigger: the next `npm` or `gomod` Dependabot PR.
+- **Check that the explicit `default-days` holds back new `gomod` releases.** Compare the age of each proposed module version with the 3 days, and record the result in spec 01.
+  Source: the cooldown Decisions in section 4 of [spec 01](../specs/01-walking-skeleton.md).
+  Why: it is verified for `npm` in the job logs; `gomod` is not yet observed.
+  Trigger: the next `gomod` Dependabot PR.
 - **Re-evaluate PostgreSQL and connect-go majors.**
   Source: [ADR-002](adr/002-technology-stack.md), version policy.
   Why: the policy kept PostgreSQL 18 and connect-go v1 because the newer majors were too recent.
