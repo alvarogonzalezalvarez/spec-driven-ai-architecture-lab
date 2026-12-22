@@ -4,10 +4,6 @@ Engineering work that is known but not yet done. This file only points: each ite
 
 ## Finish spec 01
 
-- **Slice C: contract governance.** `buf breaking` in the `lint` job, the remaining Dependabot ecosystems, and the final set of required checks on `main`.
-  Source: [spec 01](../specs/01-walking-skeleton.md), sections 2 ("Dependabot (slice C)"), 5 (AC-21 to AC-23) and 6.
-  Why: spec 01 stays Approved, not Implemented, until slice C merges.
-  Trigger: slice B merged.
 - **Spec 01 to Implemented.** Update the Commands section of `AGENTS.md`, link the tests to the AC IDs and update the README status.
   Source: [spec 01](../specs/01-walking-skeleton.md), section 9.
   Why: the tasks become operational, and AGENTS.md still says they become operative with spec 01.

@@ -66,6 +66,7 @@ These replace the placeholders in `mise.toml`.
 | `gen` | `buf generate` + `sqlc generate` | no |
 | `gen:check` | `gen`, then `git diff --exit-code` on generated paths | no |
 | `lint` | `buf lint`, `buf format --diff --exit-code`, `golangci-lint run ./...` (also over the `integration` build tag), `go mod tidy -diff`, web lint + `tsc --noEmit` (web steps skipped until `web/package.json` exists, slice B) | no |
+| `breaking` | `buf breaking` of `proto/` against the commit in `BUF_BASE_REF`; an empty or unknown ref fails, a base without `proto/` is skipped with a notice (slice C) | no |
 | `test:unit` | `go test ./...` and Vitest (Vitest skipped until `web/package.json` exists, slice B) | no |
 | `test:integration` | `go test -tags integration ./...` (testcontainers, Ryuk disabled; throwaway passwords generated per run) | yes |
 | `test` | `test:unit` then `test:integration` | yes |
@@ -105,7 +106,9 @@ Required checks are added to the ruleset on `main` incrementally by the user, ea
 - slice C verifies the final set: `hygiene`, `lint`, `test`, `build`.
 
 ### Dependabot (slice C)
-`.github/dependabot.yml` gains the `gomod`, `npm` (directory `web`), `docker` (Dockerfile) and `docker-compose` (image digests live in `compose.yaml`) ecosystems, all weekly, with the `chore(deps)` commit prefix. Updates are grouped to limit noise: one group per ecosystem for minor and patch updates (`patterns: ["*"]`, `update-types: [minor, patch]`); major updates stay as individual PRs. The existing `github-actions` entry gets the same group. During implementation, verify that the `docker-compose` ecosystem is supported and covers digests.
+`.github/dependabot.yml` gains the `gomod`, `npm` (directory `web`), `docker` (Dockerfile) and `docker-compose` (image digests live in `compose.yaml`) ecosystems, all weekly, with the `chore(deps)` commit prefix. Updates are grouped to limit noise: one group per ecosystem for minor and patch updates (`patterns: ["*"]`, `update-types: [minor, patch]`); major updates stay as individual PRs. The existing `github-actions` entry gets the same group.
+
+To follow the version policy of ADR-002, `gomod` and `npm` wait 90 days before a major (`cooldown.semver-major-days`), `docker` ignores `node` majors and `golang` majors and minors, and `docker-compose` ignores `postgres` majors, so those are not proposed while the entries stand. `github-actions` has no 90-day wait for majors. See the slice C implementation decisions in section 4, which also record whether `docker-compose` covers digests.
 
 ### Repository hygiene
 - `.gitignore` gains the stack entries: `bin/`, `web/node_modules/`, `web/dist/`, Playwright and coverage output.
@@ -407,6 +410,30 @@ Decisions taken while implementing slice B (PR #10), recorded because the spec i
 
 **Decision (2026-12-22):** the unused `e2e` script was removed from `web/package.json`. The `e2e` task is unchanged and still calls Playwright directly. This supersedes the mentions of that script in the earlier Decisions.
 
+### Slice C implementation decisions
+Decisions taken while implementing slice C, recorded because the spec is Approved. As in slice B, superseded text is left as written unless the Decision says that it was changed, and evidence is labelled observed, reported or inferred.
+
+**Decision (2026-12-22, by the author):** `buf breaking` uses `WIRE_JSON` plus `RPC_NO_DELETE`, `PACKAGE_SERVICE_NO_DELETE` and `PACKAGE_NO_DELETE`. This amends question 3. Reason: with `WIRE_JSON` alone, deleting an RPC, a service or the only file of a package exits 0 (observed, buf 1.76.0, in a throwaway clone); with the three rules each of those fails, and the third is needed for the package case.
+
+**Decision (2026-12-22, by the author):** retiring an RPC, a service or a package is declared with `ignore_only`, for the three delete rules only. `WIRE_JSON` rules are never ignored: an incompatible change goes to a new package version. This supersedes "never a bypass" of question 3 to that extent only. The exception is written in the PR that deletes, by rule and by the path of a deleted or edited file, and removed in a follow-up PR after the merge, because until then the base still has what was deleted; the deleting PR adds a roadmap item for that follow-up. The removal is manual. Observed: the exception works for a deleted RPC, service, file and package; an exception on an unrelated or surviving file stays red; and a field removal in the excepted file stays red. An exception covers every deletion of that kind under its path.
+
+**Decision (2026-12-22, approved by the author):** AC-21 reads "removes a proto field present on the base ref without reserving its number and name"; its text is changed in section 5. Reason: a removal that reserves both is compatible and passes `WIRE_JSON` (observed). The deliberately failing change for AC-21 uses the unreserved form.
+
+**Decision (2026-12-22, by the author):** the base of `buf breaking` is the base commit of a PR, not the merge base, and, on a push to `main`, `github.event.before`, not `HEAD~1`. This amends question 3 on both counts; the ruleset requires a PR to be up to date with `main`, so at merge time the base commit and the merge base are the same (inferred). The net change of the whole push is compared (a break made and reverted inside one push is not seen). The `lint` checkout uses `fetch-depth: 0`: the task fails with "unknown base" in a clone of depth 1 and passes in a full one (observed locally). Push runs use one concurrency group per commit, because a group keeps one pending run and a newer push would drop the older one (from a search summary of GitHub's concurrency documentation, not read in full); pull requests keep one group per ref, with the older run cancelled. Not observed yet: the step on a pull request, the value of `github.event.before` on a push, and the failing PR of the test plan.
+
+**Decision (2026-12-22, by the author):** Dependabot follows the version policy of ADR-002. `gomod` and `npm` use `cooldown.semver-major-days: 90`. `docker` and `docker-compose` support no cooldown per SemVer level, so they `ignore` `node` majors, `golang` majors and minors (a Go feature release is a SemVer minor) and `postgres` majors. Each ignore is removed to take an upgrade and then restored, and has a roadmap item. `github-actions` has no 90-day wait for majors, on purpose: its updates are few, each major arrives as its own PR, actions stay pinned by SHA, and the author reviews each one before merging.
+
+What that rests on, read on 2026-12-22 and not observed in the service:
+- GitHub's documentation, [supported ecosystems](https://docs.github.com/en/code-security/reference/supply-chain-security/supported-ecosystems-and-repositories) and [options reference](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference): `docker` (v1) and `docker-compose` (v2, v3) are supported for version updates and not for security updates; they, and `github-actions`, take `cooldown` default days but no SemVer days; there is a default cooldown of 3 days. `docker://` action references are not updated (the `actionlint` image stays manual), and `mise.toml` is not a listed ecosystem.
+- The source of [dependabot-core](https://github.com/dependabot/dependabot-core), branch `main`: the dependency name of an image is its name without the tag; `docker-compose` uses the Docker update checker, which proposes digest updates for `tag@sha256` pins. The documentation says nothing about digests, so that `docker-compose` covers the `postgres` digest is unverified.
+- Inferred from `updater/lib/dependabot/updater/semver_grouping_rules.rb`: a change of digest alone matches no `minor` or `patch` rule, so it arrives as its own PR.
+
+**Decision (2026-12-22):** `internal/repocheck` compares the versions repeated by hand: Node, Go and pnpm (`Dockerfile` `FROM` and `RUN` lines and `web/package.json` against `mise.toml`) and the `postgres` image reference (`compose.yaml` against `internal/testdb`). Comments are not checked, nor the `go` line of `go.mod`. The `Dockerfile` gains a `RUN test` for the Node and Go versions, because the digest and not the tag decides the image (observed: `mise run build:image` fails when either expects another version). This supersedes the two sentences of the slice B decisions that say a drift check is listed in `docs/roadmap.md`. A Dependabot PR that changes one side only is expected to fail until the other is edited by hand, and, in a group, holds back the rest of the group (inferred). The same applies to a protoc plugin bump without regenerated code (`gen:check`).
+
+**Decision (2026-12-22):** `TestRepo_AC22_DependabotUpdates` compares `.github/dependabot.yml` exactly and rejects unknown keys; `go.yaml.in/yaml/v3` is a direct dependency for it. Dependabot's own `dependabot/…` branches are an exception to the branch prefixes, stated in `AGENTS.md`.
+
+**AC-23 (observed by the agent on 2026-12-22, public GitHub API):** the ruleset `protect-main` requires exactly `hygiene`, `lint`, `test` and `build`, up to date with `main`, and allows rebase merges only.
+
 ## 5. Acceptance Criteria
 Written as Given/When/Then and grouped by the slice that closes them.
 
@@ -437,7 +464,7 @@ Slice A keeps `go:embed` compiling before the SPA exists with the `!spa` stub (`
 - **AC-20** Given a PR, when CI runs, then the `build` job (image build, `go version -m` check, container smoke test) runs, and `lint` and `test` also cover web lint, typecheck, TypeScript gen drift and Vitest; from slice B the `test` job builds with `-tags spa`, so the AC-04 check covers the SPA build; any failure fails the PR.
 
 ### Slice C: contract governance and enforcement
-- **AC-21** Given a PR that removes a proto field present on the base ref, when CI runs, then `buf breaking` in the `lint` job fails.
+- **AC-21** Given a PR that removes a proto field present on the base ref without reserving its number and name, when CI runs, then `buf breaking` in the `lint` job fails.
 - **AC-22** Given `.github/dependabot.yml`, when it is validated, then it declares grouped weekly updates for `github-actions`, `gomod`, `npm`, `docker` and `docker-compose`.
 - **AC-23** Given slices A and B have closed, when the ruleset on `main` is inspected, then it requires exactly `hygiene`, `lint`, `test` and `build`. The user adds them incrementally; this is checked manually in the repository settings.
 
@@ -488,7 +515,7 @@ Slice A keeps `go:embed` compiling before the SPA exists with the `!spa` stub (`
 | AC-18 | smoke | CI `build` smoke test; locally `mise run dev` |
 | AC-19 | e2e | Playwright, `mise run e2e` |
 | AC-13, AC-20, AC-21 | CI | the slice PR itself, plus a deliberately failing change |
-| AC-22 | config validation | Dependabot's config check on the PR |
+| AC-22 | Go unit and config validation | `internal/repocheck` (`TestRepo_AC22_DependabotUpdates`, in `test:unit`) and Dependabot's config check on GitHub |
 | AC-23 | manual | repository ruleset settings |
 
 - AC-06 uses an injected pinger that blocks beyond the 2 s ping timeout, so the test is deterministic (no real unreachable host).

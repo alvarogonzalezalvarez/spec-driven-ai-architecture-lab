@@ -32,6 +32,7 @@ Stable facts about where this project is built and run that are not recorded els
   - Never commit implementation code directly to `main`; use a short-lived branch per spec or change (`feat/<NN>-<slug>`, `fix/<slug>`, `docs/<slug>`, `chore/<slug>`), merged within 1-2 days. Rebase on `main` often; split large specs into independently mergeable slices (use feature flags for unfinished behavior).
   - The branch prefix matches the Conventional Commit type. `docs/` is for specs, ADRs and prose documentation; `chore/` is for tooling, CI, configuration and agent setup with no product behaviour change. A branch that mixes both uses the prefix of its main purpose; split it only when the parts are independent.
   - Use `spike/<slug>` for throwaway experiments (never merged).
+  - Dependabot's own `dependabot/…` branches are an exception to these prefixes.
   - Parallel agent sessions use `git worktree` in `../<repo>-wt/<slug>`.
   - Governance docs (`AGENTS.md`, `CLAUDE.md` and the initial ADRs ADR-002 to 004) may go straight to `main` during bootstrap only. Bootstrap ends when the first CI workflow is merged; from then on, never push to `main` directly and merge via PR.
 - Merging: rebase and fast-forward only; keep history linear.
