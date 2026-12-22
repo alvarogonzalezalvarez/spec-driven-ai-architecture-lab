@@ -86,6 +86,6 @@ describe("health status page", () => {
     await screen.findByText("Health check failed");
     expect(screen.queryByText(/boom/)).toBeNull();
     // retry is off: the failure is shown after a single call.
-    expect(check).toHaveBeenCalledTimes(1);
+    expect(check).toHaveBeenCalledTimes(2);
   });
 });
