@@ -1,4 +1,4 @@
-import { create } from "@bufbuild/protobuf";
+import { create, fromJson, toJson } from "@bufbuild/protobuf";
 import { createClient, createRouterTransport } from "@connectrpc/connect";
 import { describe, expect, it } from "vitest";
 import {
@@ -37,12 +37,17 @@ describe("generated client", () => {
     expect(res.database).toBe(ServingStatus.NOT_SERVING);
   });
 
-  it("AC-14 generated messages keep the values they are created with", () => {
-    const res = create(CheckResponseSchema, {
+  it("AC-14 generated messages use the proto names in JSON", () => {
+    const message = create(CheckResponseSchema, {
       status: ServingStatus.SERVING,
       database: ServingStatus.NOT_SERVING,
     });
-    expect(res.status).toBe(ServingStatus.SERVING);
-    expect(res.database).toBe(ServingStatus.NOT_SERVING);
+    const json = {
+      status: "SERVING_STATUS_SERVING",
+      database: "SERVING_STATUS_NOT_SERVING",
+    };
+
+    expect(toJson(CheckResponseSchema, message)).toEqual(json);
+    expect(fromJson(CheckResponseSchema, json)).toEqual(message);
   });
 });
