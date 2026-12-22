@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 jobs:
-  # Required status check: repository hygiene. Lint and test are separate jobs.
+  # Required status check: repository hygiene. Lint, test and build are separate jobs.
   hygiene:
     name: hygiene
     runs-on: ubuntu-24.04
