@@ -36,6 +36,8 @@ updates:
         patterns: ["*"]
         update-types: [minor, patch]
     cooldown:
+      # Explicit on purpose: spec 01, section 4.
+      default-days: 3
       semver-major-days: 90
 
   - package-ecosystem: npm
@@ -49,6 +51,8 @@ updates:
         patterns: ["*"]
         update-types: [minor, patch]
     cooldown:
+      # Explicit on purpose: spec 01, section 4.
+      default-days: 3
       semver-major-days: 90
 
   - package-ecosystem: docker

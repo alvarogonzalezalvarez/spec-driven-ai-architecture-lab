@@ -68,6 +68,10 @@ Engineering work that is known but not yet done. This file only points: each ite
   Source: [`.github/dependabot.yml`](../.github/dependabot.yml), `docker-compose`; [ADR-002](adr/002-technology-stack.md), version policy.
   Why: while it stands, no new PostgreSQL major is proposed.
   Trigger: the PostgreSQL part of "Re-evaluate PostgreSQL and connect-go majors", below.
+- **Check that the explicit `default-days` holds back new releases.** Compare the age of each proposed version with the 3 days, and record the result in spec 01.
+  Source: the cooldown Decision in section 4 of [spec 01](../specs/01-walking-skeleton.md).
+  Why: it was set to test one hypothesis, and the cause of the early proposal is not known.
+  Trigger: the next `npm` or `gomod` Dependabot PR.
 - **Re-evaluate PostgreSQL and connect-go majors.**
   Source: [ADR-002](adr/002-technology-stack.md), version policy.
   Why: the policy kept PostgreSQL 18 and connect-go v1 because the newer majors were too recent.
