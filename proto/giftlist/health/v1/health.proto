@@ -19,8 +19,6 @@ message CheckResponse {
 
   // Overall status of the process.
   ServingStatus status = 1;
-  // Status of the database dependency.
-  ServingStatus database = 2;
 }
 
 // HealthService is a plain POST on purpose: no NO_SIDE_EFFECTS, so it is
