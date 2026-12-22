@@ -160,7 +160,7 @@ description = "Build bin/app with the SPA embedded: build:web, then go build -tr
 # serves nothing at "/" (web/embed_stub.go).
 run = [
   { task = "build:web" },
-  "go build -trimpath -o bin/app ./cmd/app",
+  "go build -trimpath -tags spa -o bin/app ./cmd/app",
 ]
 
 [tasks."build:image"]

@@ -162,7 +162,6 @@ jobs:
       # linked into the production binary.
       - name: Check the binary build settings
         run: |
-          set -x
           info="$(mise exec -- go version -m bin/app)"
           echo "$info"
           grep -q 'CGO_ENABLED=0' <<<"$info"
@@ -215,6 +214,7 @@ jobs:
 
       - name: Smoke test
         run: |
+          set -x
           migrate_exit="$(docker inspect --format '{{.State.ExitCode}}' "$(docker compose ps --all --quiet migrate)")"
           echo "migrate exit code: $migrate_exit"
           [ "$migrate_exit" = 0 ]
