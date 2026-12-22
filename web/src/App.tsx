@@ -1,7 +1,7 @@
 import type { Transport } from "@connectrpc/connect";
 import { TransportProvider, useQuery } from "@connectrpc/connect-query";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useState } from 'react';
+import { useState } from "react";
 import {
   HealthService,
   ServingStatus,

@@ -57,12 +57,11 @@ COPY cmd ./cmd
 COPY internal ./internal
 COPY db/embed.go ./db/embed.go
 COPY db/migrations ./db/migrations
-COPY spike-ac20-missing ./spike-ac20-missing
 COPY web/embed_spa.go web/embed_stub.go ./web/
 COPY --from=web /src/web/dist ./web/dist
 # The flags of `mise run build`, with the target spelled out. -buildvcs=false so
 # that the result does not depend on whether .git is in the build context.
-RUN GOOS=linux GOARCH=amd64 GOAMD64=v1 CGO_ENABLED=0 \
+RUN GOOS=linux GOARCH=amd64 GOAMD64=v2 CGO_ENABLED=0 \
     go build -trimpath -buildvcs=false -tags spa -o /out/app ./cmd/app
 
 # --- Runtime -----------------------------------------------------------------

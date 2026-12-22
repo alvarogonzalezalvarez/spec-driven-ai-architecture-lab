@@ -162,6 +162,7 @@ jobs:
       # linked into the production binary.
       - name: Check the binary build settings
         run: |
+          set -x
           info="$(mise exec -- go version -m bin/app)"
           echo "$info"
           grep -q 'CGO_ENABLED=0' <<<"$info"
