@@ -4,6 +4,25 @@ modules:
 lint:
   use:
     - STANDARD
+# WIRE_JSON covers the wire and JSON encodings (spec 01, question 3); it lets an
+# RPC, a service or a package disappear, so those rules are added.
+#
+# ignore_only is only for retiring an RPC, a service or a package, that is, for
+# the three delete rules below. WIRE_JSON rules are never ignored: an
+# incompatible change goes to a new package version (v2).
+#
+# A retirement is declared in the PR that deletes, by rule and by the path of a
+# deleted or edited file, and dropped in a follow-up PR once it has merged
+# (before that, the base still has what was deleted):
+#   # Temporary: <why>, spec or ADR <id>. Remove after this PR merges.
+#   ignore_only:
+#     RPC_NO_DELETE:   # or PACKAGE_SERVICE_NO_DELETE, PACKAGE_NO_DELETE
+#       - proto/<path>.proto
+# Removed fields and enum values need no exception: `reserved` their number and
+# name.
 breaking:
   use:
     - WIRE_JSON
+    - RPC_NO_DELETE
+    - PACKAGE_SERVICE_NO_DELETE
+    - PACKAGE_NO_DELETE
