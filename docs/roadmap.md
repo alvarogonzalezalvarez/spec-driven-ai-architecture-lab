@@ -15,9 +15,9 @@ Engineering work that is known but not yet done. This file only points: each ite
 
 ## Features
 
-- **Authentication and sessions.** The auth spike with the security review, and the WhatsApp device-matrix spike, come first; the ADR becomes Accepted only after the spike and the checklist pass. The other follow-ups stay in ADR-003.
-  Source: [ADR-003](adr/003-authentication-and-sessions.md) (Status, Test strategy and Follow-ups); [ADR-002](adr/002-technology-stack.md), Follow-ups; [spec 01](../specs/01-walking-skeleton.md), section 10.
-  Why: ADR-003 is Proposed (provisional), and it calls the device matrix a spike before the auth spec is Approved.
+- **Authentication and sessions.** Write the auth spec: the rows of the ASVS review become acceptance criteria, and it tests the device rows that the spike did not verify. The other follow-ups stay in ADR-003.
+  Source: [ADR-003](adr/003-authentication-and-sessions.md) (Decision, Spike results and Follow-ups); [ASVS review](security/asvs-auth-review.md); [ADR-002](adr/002-technology-stack.md), Follow-ups; [spec 01](../specs/01-walking-skeleton.md), section 10.
+  Why: ADR-003 is Accepted and nothing implements it yet.
   Trigger: the auth spec.
 - **Public database status in `Check`.** Decide whether the health check keeps showing the database status to unauthenticated callers.
   Source: [spec 01](../specs/01-walking-skeleton.md), section 3 ("Ping failure details") and section 4 ("Review fixes (2026-12-20)").

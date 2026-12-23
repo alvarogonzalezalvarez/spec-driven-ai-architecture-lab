@@ -2,7 +2,7 @@
 
 A public lab for agentic engineering: native, tool-agnostic Spec-Driven Development (SDD) applied to designing and building a production-grade web application, a family gift registry with secret claiming, with AI coding agents.
 
-> **Status:** foundations in place. Workflow and governance ([ADR-001](docs/adr/001-native-sdd-vs-external-frameworks.md)), technology stack ([ADR-002](docs/adr/002-technology-stack.md)) and data model ([ADR-004](docs/adr/004-data-model-occasions-claims.md)) are accepted; authentication ([ADR-003](docs/adr/003-authentication-and-sessions.md)) is proposed, pending a security spike. CI runs on every pull request and `main` is protected (PR-only, linear history). The walking skeleton ([spec 01](specs/01-walking-skeleton.md)) is implemented: a page that shows the health of the service and its database, through ConnectRPC and PostgreSQL, shipped as a container image. The first product, a family gift registry with secret claiming, comes next.
+> **Status:** foundations in place. Workflow and governance ([ADR-001](docs/adr/001-native-sdd-vs-external-frameworks.md)), technology stack ([ADR-002](docs/adr/002-technology-stack.md)), authentication ([ADR-003](docs/adr/003-authentication-and-sessions.md)) and data model ([ADR-004](docs/adr/004-data-model-occasions-claims.md)) are accepted; authentication is not implemented yet. CI runs on every pull request and `main` is protected (PR-only, linear history). The walking skeleton ([spec 01](specs/01-walking-skeleton.md)) is implemented: a page that shows the health of the service and its database, through ConnectRPC and PostgreSQL, shipped as a container image. The first product, a family gift registry with secret claiming, comes next.
 
 ## What this repository is
 
