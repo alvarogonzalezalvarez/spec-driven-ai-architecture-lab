@@ -4,9 +4,11 @@
 // 	protoc        (unknown)
 // source: giftlist/options/v1/audience.proto
 
-// Contract-guard annotations (ADR-004, layer 2). They carry no behavior by
-// themselves: internal/contractguard reads them to fail CI when a claim type
-// is reachable from an owner-audience message.
+// Annotations of the contract. None carries behavior by itself.
+//   - audience and claim_data (ADR-004, layer 2): internal/contractguard reads
+//     them to fail CI when a claim type is reachable from an owner-audience
+//     message.
+//   - access (spec 02, request guard): who may call each RPC.
 
 package optionsv1
 
@@ -82,6 +84,67 @@ func (Audience) EnumDescriptor() ([]byte, []int) {
 	return file_giftlist_options_v1_audience_proto_rawDescGZIP(), []int{0}
 }
 
+// Access says who may call an RPC (spec 02, request guard). Every method
+// declares one; a method without it is denied.
+type Access int32
+
+const (
+	Access_ACCESS_UNSPECIFIED Access = 0
+	// Anyone, signed in or not.
+	Access_ACCESS_PUBLIC Access = 1
+	// A valid session of an enabled user.
+	Access_ACCESS_SESSION Access = 2
+	// A session that verified an email code in the last 10 minutes.
+	Access_ACCESS_FRESH Access = 3
+	// ACCESS_FRESH, and the role admin in the session's active family.
+	Access_ACCESS_ADMIN Access = 4
+)
+
+// Enum value maps for Access.
+var (
+	Access_name = map[int32]string{
+		0: "ACCESS_UNSPECIFIED",
+		1: "ACCESS_PUBLIC",
+		2: "ACCESS_SESSION",
+		3: "ACCESS_FRESH",
+		4: "ACCESS_ADMIN",
+	}
+	Access_value = map[string]int32{
+		"ACCESS_UNSPECIFIED": 0,
+		"ACCESS_PUBLIC":      1,
+		"ACCESS_SESSION":     2,
+		"ACCESS_FRESH":       3,
+		"ACCESS_ADMIN":       4,
+	}
+)
+
+func (x Access) Enum() *Access {
+	p := new(Access)
+	*p = x
+	return p
+}
+
+func (x Access) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (Access) Descriptor() protoreflect.EnumDescriptor {
+	return file_giftlist_options_v1_audience_proto_enumTypes[1].Descriptor()
+}
+
+func (Access) Type() protoreflect.EnumType {
+	return &file_giftlist_options_v1_audience_proto_enumTypes[1]
+}
+
+func (x Access) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use Access.Descriptor instead.
+func (Access) EnumDescriptor() ([]byte, []int) {
+	return file_giftlist_options_v1_audience_proto_rawDescGZIP(), []int{1}
+}
+
 var file_giftlist_options_v1_audience_proto_extTypes = []protoimpl.ExtensionInfo{
 	{
 		ExtendedType:  (*descriptorpb.MessageOptions)(nil),
@@ -107,6 +170,14 @@ var file_giftlist_options_v1_audience_proto_extTypes = []protoimpl.ExtensionInfo
 		Tag:           "varint,50003,opt,name=claim_data_field",
 		Filename:      "giftlist/options/v1/audience.proto",
 	},
+	{
+		ExtendedType:  (*descriptorpb.MethodOptions)(nil),
+		ExtensionType: (*Access)(nil),
+		Field:         50004,
+		Name:          "giftlist.options.v1.access",
+		Tag:           "varint,50004,opt,name=access,enum=giftlist.options.v1.Access",
+		Filename:      "giftlist/options/v1/audience.proto",
+	},
 }
 
 // Extension fields to descriptorpb.MessageOptions.
@@ -130,6 +201,14 @@ var (
 	E_ClaimDataField = &file_giftlist_options_v1_audience_proto_extTypes[2]
 )
 
+// Extension fields to descriptorpb.MethodOptions.
+var (
+	// Who may call this method.
+	//
+	// optional giftlist.options.v1.Access access = 50004;
+	E_Access = &file_giftlist_options_v1_audience_proto_extTypes[3]
+)
+
 var File_giftlist_options_v1_audience_proto protoreflect.FileDescriptor
 
 const file_giftlist_options_v1_audience_proto_rawDesc = "" +
@@ -139,11 +218,18 @@ const file_giftlist_options_v1_audience_proto_rawDesc = "" +
 	"\x14AUDIENCE_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fAUDIENCE_PUBLIC\x10\x01\x12\x12\n" +
 	"\x0eAUDIENCE_OWNER\x10\x02\x12\x13\n" +
-	"\x0fAUDIENCE_VIEWER\x10\x03:\\\n" +
+	"\x0fAUDIENCE_VIEWER\x10\x03*k\n" +
+	"\x06Access\x12\x16\n" +
+	"\x12ACCESS_UNSPECIFIED\x10\x00\x12\x11\n" +
+	"\rACCESS_PUBLIC\x10\x01\x12\x12\n" +
+	"\x0eACCESS_SESSION\x10\x02\x12\x10\n" +
+	"\fACCESS_FRESH\x10\x03\x12\x10\n" +
+	"\fACCESS_ADMIN\x10\x04:\\\n" +
 	"\baudience\x12\x1f.google.protobuf.MessageOptions\x18ц\x03 \x01(\x0e2\x1d.giftlist.options.v1.AudienceR\baudience:@\n" +
 	"\n" +
 	"claim_data\x12\x1f.google.protobuf.MessageOptions\x18҆\x03 \x01(\bR\tclaimData:I\n" +
-	"\x10claim_data_field\x12\x1d.google.protobuf.FieldOptions\x18ӆ\x03 \x01(\bR\x0eclaimDataFieldB\x89\x02\n" +
+	"\x10claim_data_field\x12\x1d.google.protobuf.FieldOptions\x18ӆ\x03 \x01(\bR\x0eclaimDataField:U\n" +
+	"\x06access\x12\x1e.google.protobuf.MethodOptions\x18Ԇ\x03 \x01(\x0e2\x1b.giftlist.options.v1.AccessR\x06accessB\x89\x02\n" +
 	"\x17com.giftlist.options.v1B\rAudienceProtoP\x01Zqgithub.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/gen/proto/giftlist/options/v1;optionsv1\xa2\x02\x03GOX\xaa\x02\x13Giftlist.Options.V1\xca\x02\x13Giftlist\\Options\\V1\xe2\x02\x1fGiftlist\\Options\\V1\\GPBMetadata\xea\x02\x15Giftlist::Options::V1b\x06proto3"
 
 var (
@@ -158,21 +244,25 @@ func file_giftlist_options_v1_audience_proto_rawDescGZIP() []byte {
 	return file_giftlist_options_v1_audience_proto_rawDescData
 }
 
-var file_giftlist_options_v1_audience_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_giftlist_options_v1_audience_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
 var file_giftlist_options_v1_audience_proto_goTypes = []any{
 	(Audience)(0),                       // 0: giftlist.options.v1.Audience
-	(*descriptorpb.MessageOptions)(nil), // 1: google.protobuf.MessageOptions
-	(*descriptorpb.FieldOptions)(nil),   // 2: google.protobuf.FieldOptions
+	(Access)(0),                         // 1: giftlist.options.v1.Access
+	(*descriptorpb.MessageOptions)(nil), // 2: google.protobuf.MessageOptions
+	(*descriptorpb.FieldOptions)(nil),   // 3: google.protobuf.FieldOptions
+	(*descriptorpb.MethodOptions)(nil),  // 4: google.protobuf.MethodOptions
 }
 var file_giftlist_options_v1_audience_proto_depIdxs = []int32{
-	1, // 0: giftlist.options.v1.audience:extendee -> google.protobuf.MessageOptions
-	1, // 1: giftlist.options.v1.claim_data:extendee -> google.protobuf.MessageOptions
-	2, // 2: giftlist.options.v1.claim_data_field:extendee -> google.protobuf.FieldOptions
-	0, // 3: giftlist.options.v1.audience:type_name -> giftlist.options.v1.Audience
-	4, // [4:4] is the sub-list for method output_type
-	4, // [4:4] is the sub-list for method input_type
-	3, // [3:4] is the sub-list for extension type_name
-	0, // [0:3] is the sub-list for extension extendee
+	2, // 0: giftlist.options.v1.audience:extendee -> google.protobuf.MessageOptions
+	2, // 1: giftlist.options.v1.claim_data:extendee -> google.protobuf.MessageOptions
+	3, // 2: giftlist.options.v1.claim_data_field:extendee -> google.protobuf.FieldOptions
+	4, // 3: giftlist.options.v1.access:extendee -> google.protobuf.MethodOptions
+	0, // 4: giftlist.options.v1.audience:type_name -> giftlist.options.v1.Audience
+	1, // 5: giftlist.options.v1.access:type_name -> giftlist.options.v1.Access
+	6, // [6:6] is the sub-list for method output_type
+	6, // [6:6] is the sub-list for method input_type
+	4, // [4:6] is the sub-list for extension type_name
+	0, // [0:4] is the sub-list for extension extendee
 	0, // [0:0] is the sub-list for field type_name
 }
 
@@ -186,9 +276,9 @@ func file_giftlist_options_v1_audience_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_giftlist_options_v1_audience_proto_rawDesc), len(file_giftlist_options_v1_audience_proto_rawDesc)),
-			NumEnums:      1,
+			NumEnums:      2,
 			NumMessages:   0,
-			NumExtensions: 3,
+			NumExtensions: 4,
 			NumServices:   0,
 		},
 		GoTypes:           file_giftlist_options_v1_audience_proto_goTypes,

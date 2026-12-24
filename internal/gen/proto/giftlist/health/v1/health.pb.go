@@ -173,9 +173,9 @@ const file_giftlist_health_v1_health_proto_rawDesc = "" +
 	"\rServingStatus\x12\x1e\n" +
 	"\x1aSERVING_STATUS_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16SERVING_STATUS_SERVING\x10\x01\x12\x1e\n" +
-	"\x1aSERVING_STATUS_NOT_SERVING\x10\x022]\n" +
-	"\rHealthService\x12L\n" +
-	"\x05Check\x12 .giftlist.health.v1.CheckRequest\x1a!.giftlist.health.v1.CheckResponseB\x80\x02\n" +
+	"\x1aSERVING_STATUS_NOT_SERVING\x10\x022c\n" +
+	"\rHealthService\x12R\n" +
+	"\x05Check\x12 .giftlist.health.v1.CheckRequest\x1a!.giftlist.health.v1.CheckResponse\"\x04\xa0\xb5\x18\x01B\x80\x02\n" +
 	"\x16com.giftlist.health.v1B\vHealthProtoP\x01Zogithub.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/gen/proto/giftlist/health/v1;healthv1\xa2\x02\x03GHX\xaa\x02\x12Giftlist.Health.V1\xca\x02\x12Giftlist\\Health\\V1\xe2\x02\x1eGiftlist\\Health\\V1\\GPBMetadata\xea\x02\x14Giftlist::Health::V1b\x06proto3"
 
 var (
