@@ -4,6 +4,7 @@ package migrate_test
 
 import (
 	"bytes"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -60,15 +61,22 @@ func TestMigrate_AC07_UpDownUpUpOnAFreshDatabase(t *testing.T) {
 		t.Fatal("after up: giftlist_app has no USAGE on the schema")
 	}
 
+	// Down reverts one migration at a time, the latest first.
+	if got := run("down"); !strings.Contains(got, "reverted 00002_auth.sql") {
+		t.Fatalf("down: output %q, want it to report 00002_auth.sql as reverted", got)
+	}
 	if got := run("down"); !strings.Contains(got, "reverted 00001_init.sql") {
-		t.Fatalf("down: output %q, want it to report 00001_init.sql as reverted", got)
+		t.Fatalf("second down: output %q, want it to report 00001_init.sql as reverted", got)
 	}
 	if appUsage() {
 		t.Fatal("after down: giftlist_app still has USAGE on the schema")
 	}
 
-	if got := run("up"); !strings.Contains(got, "applied 00001_init.sql") {
-		t.Fatalf("second up: output %q, want 00001_init.sql applied again", got)
+	got := run("up")
+	for _, want := range []string{"applied 00001_init.sql", "applied 00002_auth.sql"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("second up: output %q, want %q", got, want)
+		}
 	}
 
 	// One more up changes nothing.
@@ -79,8 +87,11 @@ func TestMigrate_AC07_UpDownUpUpOnAFreshDatabase(t *testing.T) {
 	if rowsBefore != appliedRows() || usageBefore != appUsage() {
 		t.Fatal("a repeated up changed the migration state or the privileges")
 	}
-	if got := run("status"); !strings.Contains(got, "applied") || !strings.Contains(got, "00001_init.sql") {
-		t.Fatalf("status: output %q, want 00001_init.sql applied", got)
+	status := run("status")
+	for _, name := range []string{"00001_init.sql", "00002_auth.sql"} {
+		if !regexp.MustCompile(`(?m)^applied\s+.*` + regexp.QuoteMeta(name) + `$`).MatchString(status) {
+			t.Fatalf("status: output %q, want %s applied", status, name)
+		}
 	}
 }
 
@@ -90,7 +101,7 @@ func TestMigrate_AC07_DownWithNothingToRevertSucceeds(t *testing.T) {
 	d := testdb.Start(t)
 
 	var out bytes.Buffer
-	for _, action := range []string{"up", "down"} {
+	for _, action := range []string{"up", "down", "down"} {
 		out.Reset()
 		if err := migrate.Run(t.Context(), d.OwnerDSN(), action, &out); err != nil {
 			t.Fatalf("migrate %s: %v", action, err)
@@ -99,9 +110,9 @@ func TestMigrate_AC07_DownWithNothingToRevertSucceeds(t *testing.T) {
 
 	out.Reset()
 	if err := migrate.Run(t.Context(), d.OwnerDSN(), "down", &out); err != nil {
-		t.Fatalf("second down: %v, want success when nothing is left to revert", err)
+		t.Fatalf("down with nothing left: %v, want success when nothing is left to revert", err)
 	}
 	if !strings.Contains(out.String(), "nothing to revert") {
-		t.Fatalf("second down: output %q, want %q", out.String(), "nothing to revert")
+		t.Fatalf("down with nothing left: output %q, want %q", out.String(), "nothing to revert")
 	}
 }
