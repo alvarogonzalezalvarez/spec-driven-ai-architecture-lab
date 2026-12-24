@@ -10,6 +10,7 @@ Stack: Go + ConnectRPC/Protobuf (Buf) + sqlc/pgx + PostgreSQL + React SPA (TanSt
 
 ## Language
 - Repo artifacts (code, docs, specs, ADRs, commits): English.
+- User-facing text of the app (interface and emails): Spanish and English (spec 02).
 - Replies to the user in chat: Spanish.
 
 ## Environment
