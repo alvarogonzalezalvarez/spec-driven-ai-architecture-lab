@@ -15,18 +15,14 @@ Engineering work that is known but not yet done. This file only points: each ite
 
 ## Features
 
-- **Authentication and sessions.** Write the auth spec: the rows of the ASVS review become acceptance criteria, and it tests the device rows that the spike did not verify. The other follow-ups stay in ADR-003.
-  Source: [ADR-003](adr/003-authentication-and-sessions.md) (Decision, Spike results and Follow-ups); [ASVS review](security/asvs-auth-review.md); [ADR-002](adr/002-technology-stack.md), Follow-ups; [spec 01](../specs/01-walking-skeleton.md), section 10.
+- **Authentication and sessions.** Implement [spec 02](../specs/02-auth.md), one slice at a time. The other follow-ups stay in ADR-003.
+  Source: [spec 02](../specs/02-auth.md), section 6; [ADR-003](adr/003-authentication-and-sessions.md), Follow-ups.
   Why: ADR-003 is Accepted and nothing implements it yet.
-  Trigger: the auth spec.
-- **Public database status in `Check`.** Decide whether the health check keeps showing the database status to unauthenticated callers.
-  Source: [spec 01](../specs/01-walking-skeleton.md), section 3 ("Ping failure details") and section 4 ("Review fixes (2026-12-20)").
-  Why: it was accepted for the skeleton and is marked to be revisited when authentication arrives.
-  Trigger: the auth spec.
+  Trigger: slice A of spec 02.
 - **TanStack Router.** Add it at the version that the ADR-002 version policy gives at that time.
   Source: the slice B implementation decisions of [spec 01](../specs/01-walking-skeleton.md) (TanStack Router not added); [ADR-002](adr/002-technology-stack.md).
   Why: slice B has one page and uses TanStack Query only.
-  Trigger: the first spec with more than one page.
+  Trigger: slice D of [spec 02](../specs/02-auth.md), the first with more than one page.
 
 ## Deployment and operations
 
