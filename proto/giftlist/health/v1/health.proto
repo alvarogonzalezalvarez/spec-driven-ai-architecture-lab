@@ -27,5 +27,7 @@ message CheckResponse {
 // never served as a cacheable GET (ADR-004). A custom proto is used instead of
 // grpc.health.v1 so the skeleton exercises codegen for our own package.
 service HealthService {
-  rpc Check(CheckRequest) returns (CheckResponse);
+  rpc Check(CheckRequest) returns (CheckResponse) {
+    option (giftlist.options.v1.access) = ACCESS_PUBLIC;
+  }
 }

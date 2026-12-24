@@ -1,8 +1,10 @@
 syntax = "proto3";
 
-// Contract-guard annotations (ADR-004, layer 2). They carry no behavior by
-// themselves: internal/contractguard reads them to fail CI when a claim type
-// is reachable from an owner-audience message.
+// Annotations of the contract. None carries behavior by itself.
+//   - audience and claim_data (ADR-004, layer 2): internal/contractguard reads
+//     them to fail CI when a claim type is reachable from an owner-audience
+//     message.
+//   - access (spec 02, request guard): who may call each RPC.
 package giftlist.options.v1;
 
 import "google/protobuf/descriptor.proto";
@@ -18,6 +20,20 @@ enum Audience {
   AUDIENCE_VIEWER = 3;
 }
 
+// Access says who may call an RPC (spec 02, request guard). Every method
+// declares one; a method without it is denied.
+enum Access {
+  ACCESS_UNSPECIFIED = 0;
+  // Anyone, signed in or not.
+  ACCESS_PUBLIC = 1;
+  // A valid session of an enabled user.
+  ACCESS_SESSION = 2;
+  // A session that verified an email code in the last 10 minutes.
+  ACCESS_FRESH = 3;
+  // ACCESS_FRESH, and the role admin in the session's active family.
+  ACCESS_ADMIN = 4;
+}
+
 extend google.protobuf.MessageOptions {
   // Audience of this message.
   Audience audience = 50001;
@@ -29,4 +45,9 @@ extend google.protobuf.FieldOptions {
   // Marks a field as claim data. Named apart from the message option
   // because extension names are unique per package.
   bool claim_data_field = 50003;
+}
+
+extend google.protobuf.MethodOptions {
+  // Who may call this method.
+  Access access = 50004;
 }

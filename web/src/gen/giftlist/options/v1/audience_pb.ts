@@ -2,20 +2,22 @@
 // @generated from file giftlist/options/v1/audience.proto (package giftlist.options.v1, syntax proto3)
 /* eslint-disable */
 
-// Contract-guard annotations (ADR-004, layer 2). They carry no behavior by
-// themselves: internal/contractguard reads them to fail CI when a claim type
-// is reachable from an owner-audience message.
+// Annotations of the contract. None carries behavior by itself.
+//   - audience and claim_data (ADR-004, layer 2): internal/contractguard reads
+//     them to fail CI when a claim type is reachable from an owner-audience
+//     message.
+//   - access (spec 02, request guard): who may call each RPC.
 
 import type { GenEnum, GenExtension, GenFile } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, extDesc, fileDesc } from "@bufbuild/protobuf/codegenv2";
-import type { FieldOptions, MessageOptions } from "@bufbuild/protobuf/wkt";
+import type { FieldOptions, MessageOptions, MethodOptions } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_descriptor } from "@bufbuild/protobuf/wkt";
 
 /**
  * Describes the file giftlist/options/v1/audience.proto.
  */
 export const file_giftlist_options_v1_audience: GenFile = /*@__PURE__*/
-  fileDesc("CiJnaWZ0bGlzdC9vcHRpb25zL3YxL2F1ZGllbmNlLnByb3RvEhNnaWZ0bGlzdC5vcHRpb25zLnYxKmIKCEF1ZGllbmNlEhgKFEFVRElFTkNFX1VOU1BFQ0lGSUVEEAASEwoPQVVESUVOQ0VfUFVCTElDEAESEgoOQVVESUVOQ0VfT1dORVIQAhITCg9BVURJRU5DRV9WSUVXRVIQAzpcCghhdWRpZW5jZRIfLmdvb2dsZS5wcm90b2J1Zi5NZXNzYWdlT3B0aW9ucxjRhgMgASgOMh0uZ2lmdGxpc3Qub3B0aW9ucy52MS5BdWRpZW5jZVIIYXVkaWVuY2U6QAoKY2xhaW1fZGF0YRIfLmdvb2dsZS5wcm90b2J1Zi5NZXNzYWdlT3B0aW9ucxjShgMgASgIUgljbGFpbURhdGE6SQoQY2xhaW1fZGF0YV9maWVsZBIdLmdvb2dsZS5wcm90b2J1Zi5GaWVsZE9wdGlvbnMY04YDIAEoCFIOY2xhaW1EYXRhRmllbGRCiQIKF2NvbS5naWZ0bGlzdC5vcHRpb25zLnYxQg1BdWRpZW5jZVByb3RvUAFacWdpdGh1Yi5jb20vYWx2YXJvZ29uemFsZXphbHZhcmV6L3NwZWMtZHJpdmVuLWFpLWFyY2hpdGVjdHVyZS1sYWIvaW50ZXJuYWwvZ2VuL3Byb3RvL2dpZnRsaXN0L29wdGlvbnMvdjE7b3B0aW9uc3YxogIDR09YqgITR2lmdGxpc3QuT3B0aW9ucy5WMcoCE0dpZnRsaXN0XE9wdGlvbnNcVjHiAh9HaWZ0bGlzdFxPcHRpb25zXFYxXEdQQk1ldGFkYXRh6gIVR2lmdGxpc3Q6Ok9wdGlvbnM6OlYxYgZwcm90bzM", [file_google_protobuf_descriptor]);
+  fileDesc("CiJnaWZ0bGlzdC9vcHRpb25zL3YxL2F1ZGllbmNlLnByb3RvEhNnaWZ0bGlzdC5vcHRpb25zLnYxKmIKCEF1ZGllbmNlEhgKFEFVRElFTkNFX1VOU1BFQ0lGSUVEEAASEwoPQVVESUVOQ0VfUFVCTElDEAESEgoOQVVESUVOQ0VfT1dORVIQAhITCg9BVURJRU5DRV9WSUVXRVIQAyprCgZBY2Nlc3MSFgoSQUNDRVNTX1VOU1BFQ0lGSUVEEAASEQoNQUNDRVNTX1BVQkxJQxABEhIKDkFDQ0VTU19TRVNTSU9OEAISEAoMQUNDRVNTX0ZSRVNIEAMSEAoMQUNDRVNTX0FETUlOEAQ6XAoIYXVkaWVuY2USHy5nb29nbGUucHJvdG9idWYuTWVzc2FnZU9wdGlvbnMY0YYDIAEoDjIdLmdpZnRsaXN0Lm9wdGlvbnMudjEuQXVkaWVuY2VSCGF1ZGllbmNlOkAKCmNsYWltX2RhdGESHy5nb29nbGUucHJvdG9idWYuTWVzc2FnZU9wdGlvbnMY0oYDIAEoCFIJY2xhaW1EYXRhOkkKEGNsYWltX2RhdGFfZmllbGQSHS5nb29nbGUucHJvdG9idWYuRmllbGRPcHRpb25zGNOGAyABKAhSDmNsYWltRGF0YUZpZWxkOlUKBmFjY2VzcxIeLmdvb2dsZS5wcm90b2J1Zi5NZXRob2RPcHRpb25zGNSGAyABKA4yGy5naWZ0bGlzdC5vcHRpb25zLnYxLkFjY2Vzc1IGYWNjZXNzQokCChdjb20uZ2lmdGxpc3Qub3B0aW9ucy52MUINQXVkaWVuY2VQcm90b1ABWnFnaXRodWIuY29tL2FsdmFyb2dvbnphbGV6YWx2YXJlei9zcGVjLWRyaXZlbi1haS1hcmNoaXRlY3R1cmUtbGFiL2ludGVybmFsL2dlbi9wcm90by9naWZ0bGlzdC9vcHRpb25zL3YxO29wdGlvbnN2MaICA0dPWKoCE0dpZnRsaXN0Lk9wdGlvbnMuVjHKAhNHaWZ0bGlzdFxPcHRpb25zXFYx4gIfR2lmdGxpc3RcT3B0aW9uc1xWMVxHUEJNZXRhZGF0YeoCFUdpZnRsaXN0OjpPcHRpb25zOjpWMWIGcHJvdG8z", [file_google_protobuf_descriptor]);
 
 /**
  * Audience says who may receive a message.
@@ -57,6 +59,53 @@ export const AudienceSchema: GenEnum<Audience> = /*@__PURE__*/
   enumDesc(file_giftlist_options_v1_audience, 0);
 
 /**
+ * Access says who may call an RPC (spec 02, request guard). Every method
+ * declares one; a method without it is denied.
+ *
+ * @generated from enum giftlist.options.v1.Access
+ */
+export enum Access {
+  /**
+   * @generated from enum value: ACCESS_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Anyone, signed in or not.
+   *
+   * @generated from enum value: ACCESS_PUBLIC = 1;
+   */
+  PUBLIC = 1,
+
+  /**
+   * A valid session of an enabled user.
+   *
+   * @generated from enum value: ACCESS_SESSION = 2;
+   */
+  SESSION = 2,
+
+  /**
+   * A session that verified an email code in the last 10 minutes.
+   *
+   * @generated from enum value: ACCESS_FRESH = 3;
+   */
+  FRESH = 3,
+
+  /**
+   * ACCESS_FRESH, and the role admin in the session's active family.
+   *
+   * @generated from enum value: ACCESS_ADMIN = 4;
+   */
+  ADMIN = 4,
+}
+
+/**
+ * Describes the enum giftlist.options.v1.Access.
+ */
+export const AccessSchema: GenEnum<Access> = /*@__PURE__*/
+  enumDesc(file_giftlist_options_v1_audience, 1);
+
+/**
  * Audience of this message.
  *
  * @generated from extension: giftlist.options.v1.Audience audience = 50001;
@@ -80,4 +129,12 @@ export const claim_data: GenExtension<MessageOptions, boolean> = /*@__PURE__*/
  */
 export const claim_data_field: GenExtension<FieldOptions, boolean> = /*@__PURE__*/
   extDesc(file_giftlist_options_v1_audience, 2);
+
+/**
+ * Who may call this method.
+ *
+ * @generated from extension: giftlist.options.v1.Access access = 50004;
+ */
+export const access: GenExtension<MethodOptions, Access> = /*@__PURE__*/
+  extDesc(file_giftlist_options_v1_audience, 3);
 

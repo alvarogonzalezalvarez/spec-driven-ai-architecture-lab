@@ -1,0 +1,78 @@
+syntax = "proto3";
+
+// Sign-in, sessions and identities (spec 02). Methods arrive with the slice
+// that implements them.
+package giftlist.auth.v1;
+
+import "giftlist/options/v1/audience.proto";
+import "google/protobuf/timestamp.proto";
+
+// Role of a member in a family.
+enum Role {
+  ROLE_UNSPECIFIED = 0;
+  ROLE_ADMIN = 1;
+  ROLE_MEMBER = 2;
+}
+
+// Membership is one of the caller's own families.
+message Membership {
+  option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
+
+  string family_id = 1;
+  string family_name = 2;
+  // The caller's member id in this family.
+  string member_id = 3;
+  Role role = 4;
+  string display_name = 5;
+}
+
+message GetViewerRequest {
+  option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
+}
+
+// The caller's identities and address are added with them (spec 02, slice B).
+message GetViewerResponse {
+  option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
+
+  // Oldest first.
+  repeated Membership memberships = 1;
+  string active_family_id = 2;
+  // Until when the session counts as freshly verified; unset if it does not.
+  google.protobuf.Timestamp fresh_until = 3;
+}
+
+message SignOutRequest {
+  option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
+}
+
+message SignOutResponse {
+  option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
+}
+
+message SwitchFamilyRequest {
+  option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
+
+  // One of the caller's own families.
+  string family_id = 1;
+}
+
+message SwitchFamilyResponse {
+  option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
+}
+
+// AuthService is the caller's own session. Its methods are plain POSTs: no
+// NO_SIDE_EFFECTS, so none is served as a cacheable GET (ADR-004).
+service AuthService {
+  // Who the session belongs to.
+  rpc GetViewer(GetViewerRequest) returns (GetViewerResponse) {
+    option (giftlist.options.v1.access) = ACCESS_SESSION;
+  }
+  // Ends the session and clears the sign-in cookies.
+  rpc SignOut(SignOutRequest) returns (SignOutResponse) {
+    option (giftlist.options.v1.access) = ACCESS_SESSION;
+  }
+  // Changes the active family and issues a new session ID.
+  rpc SwitchFamily(SwitchFamilyRequest) returns (SwitchFamilyResponse) {
+    option (giftlist.options.v1.access) = ACCESS_SESSION;
+  }
+}
