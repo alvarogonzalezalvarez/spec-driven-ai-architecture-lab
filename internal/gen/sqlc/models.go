@@ -3,3 +3,68 @@
 //   sqlc v1.31.1
 
 package sqlcgen
+
+import (
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+type Family struct {
+	ID        pgtype.UUID
+	Name      string
+	CreatedAt pgtype.Timestamptz
+}
+
+type Identity struct {
+	ID            pgtype.UUID
+	UserID        pgtype.UUID
+	Provider      string
+	Issuer        string
+	Subject       string
+	VerifiedEmail pgtype.Text
+	CreatedAt     pgtype.Timestamptz
+}
+
+type Invitation struct {
+	ID         pgtype.UUID
+	FamilyID   pgtype.UUID
+	Role       string
+	TokenHash  []byte
+	CreatedBy  pgtype.UUID
+	CreatedAt  pgtype.Timestamptz
+	ExpiresAt  pgtype.Timestamptz
+	AcceptedAt pgtype.Timestamptz
+	AcceptedBy pgtype.UUID
+	RevokedAt  pgtype.Timestamptz
+	CodesSent  int32
+}
+
+type Membership struct {
+	ID          pgtype.UUID
+	UserID      pgtype.UUID
+	FamilyID    pgtype.UUID
+	Role        string
+	DisplayName string
+	CreatedAt   pgtype.Timestamptz
+}
+
+type Session struct {
+	ID           pgtype.UUID
+	TokenHash    []byte
+	UserID       pgtype.UUID
+	MembershipID pgtype.UUID
+	CreatedAt    pgtype.Timestamptz
+	LastSeenAt   pgtype.Timestamptz
+	FreshAt      pgtype.Timestamptz
+	UserAgent    string
+}
+
+type User struct {
+	ID         pgtype.UUID
+	DisabledAt pgtype.Timestamptz
+	CreatedAt  pgtype.Timestamptz
+}
+
+type VerifiedAddress struct {
+	Address string
+	UserID  pgtype.UUID
+}
