@@ -1,18 +1,44 @@
 package contractguard_test
 
 import (
+	"io/fs"
+	"os"
+	"strings"
 	"testing"
 
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoregistry"
 
 	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/contractguard"
+	_ "github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/gen/proto/giftlist/auth/v1"
 	healthv1 "github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/gen/proto/giftlist/health/v1"
 	optionsv1 "github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/gen/proto/giftlist/options/v1"
 )
 
 // The generated packages register their descriptors in protoregistry.GlobalFiles
-// when imported; healthv1 is referenced below, optionsv1 reads the options.
+// when imported; healthv1 is referenced below, optionsv1 reads the options. The
+// guard only walks what is imported here, so the test below fails for a .proto
+// file that is not.
+
+func TestContractGuard_AC12_EveryProtoFileIsWalked(t *testing.T) {
+	var files int
+	err := fs.WalkDir(os.DirFS("../../proto"), ".", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".proto") {
+			return err
+		}
+		files++
+		if _, findErr := protoregistry.GlobalFiles.FindFileByPath(path); findErr != nil {
+			t.Errorf("%s is not walked by the guard: import its generated package here", path)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if files == 0 {
+		t.Fatal("found no .proto file")
+	}
+}
 
 func TestContractGuard_AC12_VisitsFilesAndReportsNoViolations(t *testing.T) {
 	report := contractguard.Walk(protoregistry.GlobalFiles)
