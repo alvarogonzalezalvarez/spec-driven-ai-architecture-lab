@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -241,5 +242,32 @@ func TestServer_02AC07_OversizedRequestsAreRefused(t *testing.T) {
 	}
 	if handler.signOuts != 0 {
 		t.Errorf("%d oversized requests reached the handler", handler.signOuts)
+	}
+}
+
+// deadlineSessions records how long the request guard lets a lookup take.
+type deadlineSessions struct{ left time.Duration }
+
+func (s *deadlineSessions) Authenticate(ctx context.Context, _ string) (auth.Viewer, error) {
+	if deadline, ok := ctx.Deadline(); ok {
+		s.left = time.Until(deadline)
+	}
+	return auth.Viewer{}, context.DeadlineExceeded
+}
+
+func TestServer_02AC02_ASessionLookupHasADeadline(t *testing.T) {
+	sessions := &deadlineSessions{}
+	ts := httptest.NewServer(server.NewHandler(server.Deps{
+		Health: okService(), Auth: &countingAuth{}, Sessions: sessions, Logger: quiet, Static: spaFS(),
+	}))
+	defer ts.Close()
+
+	res := post(t, ts.URL+signOut, map[string]string{"Origin": ts.URL, "Cookie": auth.SessionCookie + "=token"})
+
+	if sessions.left <= 0 || sessions.left > 5*time.Second {
+		t.Errorf("the lookup had %v left, want a deadline of at most 5 s", sessions.left)
+	}
+	if res.StatusCode != http.StatusServiceUnavailable {
+		t.Errorf("status %d, want 503", res.StatusCode)
 	}
 }

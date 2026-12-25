@@ -36,8 +36,11 @@ func TestApp_02AC10_BootstrapPrintsOneAdminInvitationAndCreatesNoUser(t *testing
 	if n := count("SELECT count(*) FROM users") + count("SELECT count(*) FROM invitations"); n != 0 {
 		t.Fatalf("a fresh installation has %d users or invitations", n)
 	}
-	if n := count(`SELECT count(*) FROM information_schema.columns
-		WHERE table_schema = 'public' AND column_name ~* 'passw|hint|question|answer|secret'`); n != 0 {
+	const columns = `SELECT count(*) FROM information_schema.columns WHERE table_schema = 'giftlist'`
+	if n := count(columns + " AND table_name = 'users'"); n == 0 {
+		t.Fatal("found no column of giftlist.users: the check below would pass vacuously")
+	}
+	if n := count(columns + " AND column_name ~* 'passw|hint|question|answer|secret'"); n != 0 {
 		t.Errorf("%d columns look like a password, hint or secret question", n)
 	}
 

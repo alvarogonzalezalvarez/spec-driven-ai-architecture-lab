@@ -47,8 +47,12 @@ services:
     image: giftlist-app:dev
     pull_policy: never
     command: ["migrate", "up"]
+    # Operator commands run here too, as the owner role, once the stack has been
+    # brought up: docker compose run --rm migrate admin bootstrap --family <name>
     environment:
       MIGRATE_DATABASE_URL: postgres://giftlist_owner:${GIFTLIST_OWNER_PASSWORD:-dev-only-owner}@db:5432/giftlist?sslmode=disable
+      # For the links those commands print.
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8080}
     depends_on:
       db:
         condition: service_healthy

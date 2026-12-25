@@ -29,6 +29,11 @@ type Authenticator interface {
 	Authenticate(ctx context.Context, token string) (Viewer, error)
 }
 
+// requestTimeout bounds a method that needs a session, lookup included, so that
+// a database that does not answer ends in Unavailable instead of a request that
+// waits for the client to give up.
+const requestTimeout = 5 * time.Second
+
 type viewerKey struct{}
 
 // ViewerFrom returns the scope that the access interceptor established. It is
@@ -93,6 +98,9 @@ func (i *interceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
 		case optionsv1.Access_ACCESS_UNSPECIFIED:
 			return nil, connect.NewError(connect.CodePermissionDenied, errDenied)
 		}
+
+		ctx, cancel := context.WithTimeout(ctx, requestTimeout)
+		defer cancel()
 
 		cookie, err := (&http.Request{Header: req.Header()}).Cookie(SessionCookie)
 		if err != nil {
