@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"errors"
 	"io"
 	"log/slog"
@@ -25,6 +26,23 @@ func runApp(t *testing.T, vars map[string]string, args ...string) (code int, std
 	var out, errOut bytes.Buffer
 	code = run(args, env(vars), &out, &errOut)
 	return code, out.String(), errOut.String()
+}
+
+// serveVars adds the other variables `serve` requires (spec 02, AC-12).
+func serveVars(vars map[string]string) map[string]string {
+	vars["PUBLIC_BASE_URL"] = "http://localhost:8080"
+	vars["COOKIE_KEY"] = base64.StdEncoding.EncodeToString(bytes.Repeat([]byte("c"), 32))
+	vars["CODE_HMAC_KEY"] = base64.StdEncoding.EncodeToString(bytes.Repeat([]byte("h"), 32))
+	return vars
+}
+
+func TestApp_02AC12_ServeWithoutAKeyExitsNamingIt(t *testing.T) {
+	vars := serveVars(map[string]string{"DATABASE_URL": "postgres://giftlist_app@127.0.0.1:1/db"})
+	delete(vars, "COOKIE_KEY")
+	code, _, stderr := runApp(t, vars, "serve")
+	if code == 0 || !strings.Contains(stderr, "COOKIE_KEY is required") {
+		t.Fatalf("exit code = %d, stderr = %q; want non-zero naming COOKIE_KEY", code, stderr)
+	}
 }
 
 func TestApp_AC11_MigrateWithoutDSNFailsWithAClearMessage(t *testing.T) {
@@ -52,12 +70,16 @@ func TestApp_AC11_ServeWithoutDSNFailsWithAClearMessage(t *testing.T) {
 
 func TestApp_AC11_ServeWithAnInvalidDSNNeverPrintsIt(t *testing.T) {
 	const marker = "SECRETPW"
-	code, stdout, stderr := runApp(t, map[string]string{
+	code, stdout, stderr := runApp(t, serveVars(map[string]string{
 		"DATABASE_URL": "postgres://giftlist_app:" + marker + "@127.0.0.1:not-a-port/db",
 		"LOG_LEVEL":    "debug",
-	}, "serve")
+	}), "serve")
 	if code == 0 {
 		t.Fatal("exit code 0, want non-zero")
+	}
+	// The failure must come from the DSN, not from another variable.
+	if !strings.Contains(stderr, "DATABASE_URL is not a valid connection string") {
+		t.Fatalf("serve never reached the DSN: %s", stderr)
 	}
 	for _, s := range []string{marker, "127.0.0.1", "giftlist_app"} {
 		if strings.Contains(stdout+stderr, s) {
@@ -107,10 +129,10 @@ func TestApp_HealthcheckWithNoServerFails(t *testing.T) {
 // serve logged that it listens, so its handler is installed and the test cannot
 // race it (and cannot kill the test process).
 func TestApp_AC10_SigtermStopsServeWithExitZero(t *testing.T) {
-	_, terminate := startServe(t, map[string]string{
+	_, terminate := startServe(t, serveVars(map[string]string{
 		"DATABASE_URL": "postgres://giftlist_app@127.0.0.1:1/db?sslmode=disable",
 		"HTTP_ADDR":    "127.0.0.1:0",
-	})
+	}))
 
 	start := time.Now()
 	if code := terminate(); code != 0 {
