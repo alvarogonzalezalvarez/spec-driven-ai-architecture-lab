@@ -1,11 +1,14 @@
 # Local development stack (spec 01, Docker Compose; AC-18). Not a deployment
 # file: a deployment (for example the NAS) needs its own configuration, with its
-# own passwords and explicit resource limits (AGENTS.md, Environment).
+# own passwords, its own PUBLIC_BASE_URL, COOKIE_KEY and CODE_HMAC_KEY, and
+# explicit resource limits (AGENTS.md, Environment). Exposing this stack with
+# the default PUBLIC_BASE_URL would serve it with public keys.
 #
-# The passwords below are development-only defaults, not secrets. Override them
-# with environment variables; no .env file is needed. A value used in a DSN
-# must be URL-safe. Do not put real passwords here: every value, default or
-# overridden, is visible in `docker inspect` and `docker compose config`.
+# The passwords and keys below are development-only defaults, not secrets.
+# Override them with environment variables; no .env file is needed. A value used
+# in a DSN must be URL-safe. Do not put real passwords or keys here: every
+# value, default or overridden, is visible in `docker inspect` and
+# `docker compose config`.
 name: giftlist
 
 services:
@@ -60,6 +63,11 @@ services:
     command: ["serve"]
     environment:
       DATABASE_URL: postgres://giftlist_app:${GIFTLIST_APP_PASSWORD:-dev-only-app}@db:5432/giftlist?sslmode=disable
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8080}
+      # Development-only keys, public on purpose: 32 bytes of 0x00 and of 0x55.
+      # `serve` refuses them unless PUBLIC_BASE_URL is loopback (spec 02).
+      COOKIE_KEY: ${COOKIE_KEY:-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=}
+      CODE_HMAC_KEY: ${CODE_HMAC_KEY:-VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU=}
     depends_on:
       db:
         condition: service_healthy

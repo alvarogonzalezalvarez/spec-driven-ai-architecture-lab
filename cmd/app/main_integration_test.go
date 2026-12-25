@@ -23,10 +23,10 @@ func TestApp_AC05_ServesAgainstTheMigratedDatabaseAsTheAppRole(t *testing.T) {
 		t.Fatalf("migrate up: exit %d (stdout=%q stderr=%q)", code, stdout, stderr)
 	}
 
-	addr, terminate := startServe(t, map[string]string{
+	addr, terminate := startServe(t, serveVars(map[string]string{
 		"DATABASE_URL": d.AppDSN(),
 		"HTTP_ADDR":    "127.0.0.1:0",
-	})
+	}))
 
 	code, stdout, stderr = runApp(t, map[string]string{"HTTP_ADDR": addr}, "healthcheck")
 	if code != 0 {
