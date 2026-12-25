@@ -14,6 +14,10 @@ import (
 	"strings"
 	"time"
 
+	"connectrpc.com/connect"
+
+	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/auth"
+	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/gen/proto/giftlist/auth/v1/authv1connect"
 	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/gen/proto/giftlist/health/v1/healthv1connect"
 )
 
@@ -25,6 +29,11 @@ const (
 	readHeaderTimeout = 5 * time.Second
 	maxHeaderBytes    = 64 << 10 // 64 KiB; the default is 1 MiB
 
+	// maxRequestBytes bounds a Connect message, after decompression. Connect
+	// reads it before the access interceptor runs, so this also bounds what an
+	// anonymous caller can make the server hold.
+	maxRequestBytes = 64 << 10 // 64 KiB
+
 	// connectPrefix starts every Connect route: the Protobuf packages are
 	// giftlist.* (spec 01, HTTP surface).
 	connectPrefix = "/giftlist."
@@ -33,6 +42,13 @@ const (
 // Deps are the collaborators of the HTTP handler.
 type Deps struct {
 	Health healthv1connect.HealthServiceHandler
+	// Auth is mounted when set.
+	Auth authv1connect.AuthServiceHandler
+	// Sessions authenticates every method that is not PUBLIC; without it they
+	// are all refused.
+	Sessions auth.Authenticator
+	// Logger defaults to slog.Default().
+	Logger *slog.Logger
 	// Static is the SPA filesystem mounted at "/", served by spaHandler (files,
 	// the index.html fallback for client-side routes, 404 for missing assets).
 	// `mise run build` builds the SPA and passes the spa tag, so the binary
@@ -44,11 +60,25 @@ type Deps struct {
 // NewHandler returns the root handler: Connect routes under /giftlist.* and
 // the SPA at "/".
 func NewHandler(d Deps) http.Handler {
+	logger := d.Logger
+	if logger == nil {
+		logger = slog.Default()
+	}
+	// Every Connect handler gets the access interceptor and the size limit.
+	options := connect.WithHandlerOptions(
+		connect.WithInterceptors(auth.NewInterceptor(d.Sessions, logger, time.Now)),
+		connect.WithReadMaxBytes(maxRequestBytes),
+	)
+
 	mux := http.NewServeMux()
-	route, h := healthv1connect.NewHealthServiceHandler(d.Health)
+	route, h := healthv1connect.NewHealthServiceHandler(d.Health, options)
 	mux.Handle(route, h)
+	if d.Auth != nil {
+		route, h = authv1connect.NewAuthServiceHandler(d.Auth, options)
+		mux.Handle(route, h)
+	}
 	mux.Handle(spaPattern, spaHandler(d.Static))
-	return noStoreConnect(mux)
+	return securityHeaders(noStoreConnect(mux, guardCrossOrigin(mux)))
 }
 
 // spaPattern is the catch-all route that serves the SPA.
@@ -65,23 +95,24 @@ const spaPattern = "/"
 // A /giftlist.* path with no Connect route is a 404 written here: it must not
 // fall through to the SPA file server, and http.Error (used by the file
 // server) strips Cache-Control from its responses.
-func noStoreConnect(mux *http.ServeMux) http.Handler {
+//
+// mux resolves the route; next, which wraps mux, serves the request.
+func noStoreConnect(mux *http.ServeMux, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasPrefix(path.Clean(r.URL.Path), connectPrefix) {
-			mux.ServeHTTP(w, r)
+			next.ServeHTTP(w, r)
 			return
 		}
 		w.Header().Set("Cache-Control", "private, no-store")
 		w.Header().Add("Vary", "Cookie")
 
-		h, pattern := mux.Handler(r)
-		if pattern == spaPattern {
+		if _, pattern := mux.Handler(r); pattern == spaPattern {
 			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 			w.WriteHeader(http.StatusNotFound)
 			_, _ = io.WriteString(w, "404 page not found\n")
 			return
 		}
-		h.ServeHTTP(w, r)
+		next.ServeHTTP(w, r)
 	})
 }
 
