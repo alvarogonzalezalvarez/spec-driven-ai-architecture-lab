@@ -54,6 +54,9 @@ func do(t *testing.T, method, url, contentType, body string) reply {
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
 	}
+	// Same-origin, or the request guard would answer 403 before the behaviour
+	// under test (spec 02, AC-07).
+	req.Header.Set("Origin", req.URL.Scheme+"://"+req.URL.Host)
 	res, err := noRedirect.Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -112,6 +115,14 @@ func TestServer_AC09_ConnectResponsesAreNotCacheable(t *testing.T) {
 	}
 	if cases["success"].StatusCode != http.StatusOK {
 		t.Errorf("success status = %d, want 200", cases["success"].StatusCode)
+	}
+	for _, name := range []string{"redirect from //", "redirect from /./", "redirect from /x/..", "redirect from // (GET)"} {
+		if got := cases[name].StatusCode; got != http.StatusTemporaryRedirect {
+			t.Errorf("%s: status %d, want 307", name, got)
+		}
+	}
+	if got := cases["wrong media type"].StatusCode; got != http.StatusUnsupportedMediaType {
+		t.Errorf("wrong media type: status %d, want 415", got)
 	}
 }
 

@@ -14,7 +14,9 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
+	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/auth"
 	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/config"
 	sqlcgen "github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/gen/sqlc"
 	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/health"
@@ -81,9 +83,13 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger, stder
 		_, err := queries.Ping(ctx)
 		return err
 	})
+	sessions := auth.NewSessions(pool, logger, time.Now)
 	handler := server.NewHandler(server.Deps{
-		Health: health.NewService(pinger, logger),
-		Static: web.Dist(),
+		Health:   health.NewService(pinger, logger),
+		Auth:     auth.NewService(sessions, logger),
+		Sessions: sessions,
+		Logger:   logger,
+		Static:   web.Dist(),
 	})
 
 	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", cfg.HTTPAddr)
