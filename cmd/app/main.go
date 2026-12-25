@@ -3,6 +3,7 @@
 //	app serve        run the HTTP server (default)
 //	app migrate ...  run the embedded goose migrations
 //	app healthcheck  call HealthService.Check on the local server
+//	app admin ...    operator commands, as the database owner
 package main
 
 import (
@@ -27,7 +28,7 @@ import (
 	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/web"
 )
 
-const usage = "usage: app [serve | migrate up|down|status | healthcheck]"
+const usage = "usage: app [serve | migrate up|down|status | healthcheck | admin bootstrap --family <name>]"
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Getenv, os.Stdout, os.Stderr))
@@ -57,6 +58,8 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 		return runServe(ctx, cfg, logger, stderr)
 	case "migrate":
 		return runMigrate(ctx, cfg, args, logger, stdout, stderr)
+	case "admin":
+		return runAdmin(ctx, cfg, args, logger, stdout, stderr)
 	case "healthcheck":
 		return runHealthcheck(ctx, cfg, stdout, stderr)
 	default:
