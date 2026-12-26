@@ -471,6 +471,11 @@ Runs: [1](https://github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-l
 
 For AC-13, the lint error, the generated-code drift and the `go version -m` check are also covered by the rows above, and the failing unit test by PR #9. A failure of the `mise run build` step itself was not tried.
 
+### Decisions after the slices
+Same rule as above: earlier text is left as written and the Decision names what it supersedes.
+
+**Decision (2026-12-26, by the author):** CodeRabbit replaces Copilot as the automatic reviewer of pull requests. Reason: Copilot's quota (reported by the author). It runs as a GitHub App, with no workflow and no repository secret, and `.coderabbit.yaml` points at `docs/review-checklist.md`. `.github/copilot-instructions.md`, the condensed copy of the checklist, is removed. This supersedes the Decision of 2026-12-20 about Copilot reviewing the PR automatically, and the mention of `.github/copilot-instructions.md` in the default-deny Decision of the same date; the review rule in the latter still holds, through the checklist. Not yet observed: whether the review starts by itself. CodeRabbit's documentation says that public repositories with fewer than 10 stars can need a manual trigger (<https://docs.coderabbit.ai/management/plans>).
+
 ## 5. Acceptance Criteria
 Written as Given/When/Then and grouped by the slice that closes them.
 
