@@ -1,0 +1,30 @@
+# CodeRabbit reviews pull requests (GitHub App, no workflow). This file is only
+# the adapter: what a review checks lives in docs/review-checklist.md.
+# Keys: https://docs.coderabbit.ai/reference/configuration
+language: en-US
+
+reviews:
+  # Leave the pull request description as its author wrote it.
+  high_level_summary_in_walkthrough: true
+  # A reviewer only reports: it neither approves nor changes code.
+  auto_approvals:
+    enabled: false
+  finishing_touches:
+    unit_tests:
+      enabled: false
+    simplify:
+      enabled: false
+    autofix:
+      enabled: false
+    fix_ci:
+      enabled: false
+    resolve_merge_conflict:
+      enabled: false
+
+knowledge_base:
+  code_guidelines:
+    # Added to the defaults, which include AGENTS.md and CLAUDE.md. Without
+    # applyTo the checklist would only apply to files under docs/.
+    filePatterns:
+      - files: "docs/review-checklist.md"
+        applyTo: "**"
