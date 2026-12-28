@@ -29,8 +29,8 @@ type Authenticator interface {
 	Authenticate(ctx context.Context, token string) (Viewer, error)
 }
 
-// requestTimeout bounds a method that needs a session, lookup included, so that
-// a database that does not answer ends in Unavailable instead of a request that
+// requestTimeout bounds every method, session lookup included, so that a
+// database that does not answer ends in Unavailable instead of a request that
 // waits for the client to give up.
 const requestTimeout = 5 * time.Second
 
@@ -92,15 +92,14 @@ func NewInterceptor(sessions Authenticator, logger *slog.Logger, now func() time
 func (i *interceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
 	return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
 		access := accessOf(req.Spec().Schema)
-		switch access {
-		case optionsv1.Access_ACCESS_PUBLIC:
-			return next(ctx, req)
-		case optionsv1.Access_ACCESS_UNSPECIFIED:
+		if access == optionsv1.Access_ACCESS_UNSPECIFIED {
 			return nil, connect.NewError(connect.CodePermissionDenied, errDenied)
 		}
-
 		ctx, cancel := context.WithTimeout(ctx, requestTimeout)
 		defer cancel()
+		if access == optionsv1.Access_ACCESS_PUBLIC {
+			return next(ctx, req)
+		}
 
 		cookie, err := (&http.Request{Header: req.Header()}).Cookie(SessionCookie)
 		if err != nil {

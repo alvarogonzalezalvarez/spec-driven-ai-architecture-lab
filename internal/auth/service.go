@@ -11,20 +11,36 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	authv1 "github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/gen/proto/giftlist/auth/v1"
+	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/mail"
 )
 
 // Service implements giftlist.auth.v1.AuthService. Every method takes its
 // scope from the context that the access interceptor filled, never from the
 // request.
 type Service struct {
+	signIn   *SignIn
 	sessions *Sessions
 	logger   *slog.Logger
 	now      func() time.Time
 }
 
-// NewService returns the handler of AuthService over sessions.
-func NewService(sessions *Sessions, logger *slog.Logger) *Service {
-	return &Service{sessions: sessions, logger: logger, now: sessions.now}
+// NewService returns the handler of AuthService over sessions and signIn.
+func NewService(sessions *Sessions, signIn *SignIn, logger *slog.Logger) *Service {
+	return &Service{signIn: signIn, sessions: sessions, logger: logger, now: sessions.now}
+}
+
+// minCodeAnswer is the least time StartEmailCode and VerifyEmailCode take. A
+// code that is stored or found costs a write that the other cases do not, and
+// the response time must not tell them apart.
+const minCodeAnswer = 250 * time.Millisecond
+
+// holdAnswer waits until minCodeAnswer has passed since start, or ctx ends. It
+// measures real time: the injected clock may not move.
+func holdAnswer(ctx context.Context, start time.Time) {
+	select {
+	case <-time.After(minCodeAnswer - time.Since(start)):
+	case <-ctx.Done():
+	}
 }
 
 // viewer fails closed if a method is ever reached without the interceptor.
@@ -49,7 +65,18 @@ func (s *Service) GetViewer(
 	if err != nil {
 		return nil, s.fail(ctx, "list memberships", err)
 	}
+	identities, err := s.sessions.Identities(ctx, v)
+	if err != nil {
+		return nil, s.fail(ctx, "list identities", err)
+	}
 	res := &authv1.GetViewerResponse{ActiveFamilyId: v.FamilyID.String()}
+	for _, i := range identities {
+		res.Identities = append(res.Identities, &authv1.Identity{Provider: provider(i.Provider), Email: i.Email})
+		// The email identity's address wins over Google's.
+		if i.Email != "" && (res.Address == "" || i.Provider == providerEmail) {
+			res.Address = i.Email
+		}
+	}
 	for _, m := range memberships {
 		res.Memberships = append(res.Memberships, &authv1.Membership{
 			FamilyId:    m.FamilyID.String(),
@@ -106,6 +133,79 @@ func (s *Service) SwitchFamily(
 	res := connect.NewResponse(&authv1.SwitchFamilyResponse{})
 	setCookie(res.Header(), NewSessionCookie(token, left))
 	return res, nil
+}
+
+// GetSignInOptions says what the sign-in page can offer this browser.
+func (s *Service) GetSignInOptions(
+	ctx context.Context,
+	req *connect.Request[authv1.GetSignInOptionsRequest],
+) (*connect.Response[authv1.GetSignInOptionsResponse], error) {
+	options, cookies, err := s.signIn.Options(ctx, browserOf(req.Header()))
+	if err != nil {
+		return nil, s.fail(ctx, "sign-in options", err)
+	}
+	return withCookies(&authv1.GetSignInOptionsResponse{
+		InvitationPending:    options.InvitationPending,
+		InvitationFamilyName: options.FamilyName,
+		CodeAddress:          options.CodeAddress,
+		PendingStep:          options.PendingStep,
+	}, cookies), nil
+}
+
+// StartEmailCode emails a code if the address may get one. The answer does not
+// say which.
+func (s *Service) StartEmailCode(
+	ctx context.Context,
+	req *connect.Request[authv1.StartEmailCodeRequest],
+) (*connect.Response[authv1.StartEmailCodeResponse], error) {
+	defer holdAnswer(ctx, time.Now())
+	language := mail.Spanish
+	if req.Msg.GetLocale() == authv1.Locale_LOCALE_EN {
+		language = mail.English
+	}
+	cookies, err := s.signIn.StartCode(ctx, browserOf(req.Header()), req.Msg.GetAddress(), language)
+	switch {
+	case errors.Is(err, ErrAddress):
+		return nil, connect.NewError(connect.CodeInvalidArgument, ErrAddress)
+	case err != nil:
+		return nil, s.fail(ctx, "start email code", err)
+	}
+	return withCookies(&authv1.StartEmailCodeResponse{}, cookies), nil
+}
+
+// VerifyEmailCode checks the code of this browser and applies its outcome.
+func (s *Service) VerifyEmailCode(
+	ctx context.Context,
+	req *connect.Request[authv1.VerifyEmailCodeRequest],
+) (*connect.Response[authv1.VerifyEmailCodeResponse], error) {
+	defer holdAnswer(ctx, time.Now())
+	outcome, cookies, err := s.signIn.VerifyCode(ctx, browserOf(req.Header()), req.Msg.GetCode())
+	switch {
+	case errors.Is(err, ErrCode):
+		return nil, connect.NewError(connect.CodeInvalidArgument, ErrCode)
+	case err != nil:
+		return nil, s.fail(ctx, "verify email code", err)
+	}
+	return withCookies(&authv1.VerifyEmailCodeResponse{Outcome: outcome}, cookies), nil
+}
+
+func withCookies[T any](msg *T, cookies []*http.Cookie) *connect.Response[T] {
+	res := connect.NewResponse(msg)
+	for _, c := range cookies {
+		setCookie(res.Header(), c)
+	}
+	return res
+}
+
+func provider(p string) authv1.Provider {
+	switch p {
+	case providerEmail:
+		return authv1.Provider_PROVIDER_EMAIL
+	case "google":
+		return authv1.Provider_PROVIDER_GOOGLE
+	default:
+		return authv1.Provider_PROVIDER_UNSPECIFIED
+	}
 }
 
 func (s *Service) fail(ctx context.Context, operation string, err error) error {

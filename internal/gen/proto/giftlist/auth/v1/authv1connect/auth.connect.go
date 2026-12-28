@@ -35,6 +35,15 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// AuthServiceGetSignInOptionsProcedure is the fully-qualified name of the AuthService's
+	// GetSignInOptions RPC.
+	AuthServiceGetSignInOptionsProcedure = "/giftlist.auth.v1.AuthService/GetSignInOptions"
+	// AuthServiceStartEmailCodeProcedure is the fully-qualified name of the AuthService's
+	// StartEmailCode RPC.
+	AuthServiceStartEmailCodeProcedure = "/giftlist.auth.v1.AuthService/StartEmailCode"
+	// AuthServiceVerifyEmailCodeProcedure is the fully-qualified name of the AuthService's
+	// VerifyEmailCode RPC.
+	AuthServiceVerifyEmailCodeProcedure = "/giftlist.auth.v1.AuthService/VerifyEmailCode"
 	// AuthServiceGetViewerProcedure is the fully-qualified name of the AuthService's GetViewer RPC.
 	AuthServiceGetViewerProcedure = "/giftlist.auth.v1.AuthService/GetViewer"
 	// AuthServiceSignOutProcedure is the fully-qualified name of the AuthService's SignOut RPC.
@@ -46,6 +55,12 @@ const (
 
 // AuthServiceClient is a client for the giftlist.auth.v1.AuthService service.
 type AuthServiceClient interface {
+	// What the sign-in page can offer this browser.
+	GetSignInOptions(context.Context, *connect.Request[v1.GetSignInOptionsRequest]) (*connect.Response[v1.GetSignInOptionsResponse], error)
+	// Emails a code, if the address may get one.
+	StartEmailCode(context.Context, *connect.Request[v1.StartEmailCodeRequest]) (*connect.Response[v1.StartEmailCodeResponse], error)
+	// Checks the code that this browser asked for.
+	VerifyEmailCode(context.Context, *connect.Request[v1.VerifyEmailCodeRequest]) (*connect.Response[v1.VerifyEmailCodeResponse], error)
 	// Who the session belongs to.
 	GetViewer(context.Context, *connect.Request[v1.GetViewerRequest]) (*connect.Response[v1.GetViewerResponse], error)
 	// Ends the session and clears the sign-in cookies.
@@ -65,6 +80,24 @@ func NewAuthServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 	baseURL = strings.TrimRight(baseURL, "/")
 	authServiceMethods := v1.File_giftlist_auth_v1_auth_proto.Services().ByName("AuthService").Methods()
 	return &authServiceClient{
+		getSignInOptions: connect.NewClient[v1.GetSignInOptionsRequest, v1.GetSignInOptionsResponse](
+			httpClient,
+			baseURL+AuthServiceGetSignInOptionsProcedure,
+			connect.WithSchema(authServiceMethods.ByName("GetSignInOptions")),
+			connect.WithClientOptions(opts...),
+		),
+		startEmailCode: connect.NewClient[v1.StartEmailCodeRequest, v1.StartEmailCodeResponse](
+			httpClient,
+			baseURL+AuthServiceStartEmailCodeProcedure,
+			connect.WithSchema(authServiceMethods.ByName("StartEmailCode")),
+			connect.WithClientOptions(opts...),
+		),
+		verifyEmailCode: connect.NewClient[v1.VerifyEmailCodeRequest, v1.VerifyEmailCodeResponse](
+			httpClient,
+			baseURL+AuthServiceVerifyEmailCodeProcedure,
+			connect.WithSchema(authServiceMethods.ByName("VerifyEmailCode")),
+			connect.WithClientOptions(opts...),
+		),
 		getViewer: connect.NewClient[v1.GetViewerRequest, v1.GetViewerResponse](
 			httpClient,
 			baseURL+AuthServiceGetViewerProcedure,
@@ -88,9 +121,27 @@ func NewAuthServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 
 // authServiceClient implements AuthServiceClient.
 type authServiceClient struct {
-	getViewer    *connect.Client[v1.GetViewerRequest, v1.GetViewerResponse]
-	signOut      *connect.Client[v1.SignOutRequest, v1.SignOutResponse]
-	switchFamily *connect.Client[v1.SwitchFamilyRequest, v1.SwitchFamilyResponse]
+	getSignInOptions *connect.Client[v1.GetSignInOptionsRequest, v1.GetSignInOptionsResponse]
+	startEmailCode   *connect.Client[v1.StartEmailCodeRequest, v1.StartEmailCodeResponse]
+	verifyEmailCode  *connect.Client[v1.VerifyEmailCodeRequest, v1.VerifyEmailCodeResponse]
+	getViewer        *connect.Client[v1.GetViewerRequest, v1.GetViewerResponse]
+	signOut          *connect.Client[v1.SignOutRequest, v1.SignOutResponse]
+	switchFamily     *connect.Client[v1.SwitchFamilyRequest, v1.SwitchFamilyResponse]
+}
+
+// GetSignInOptions calls giftlist.auth.v1.AuthService.GetSignInOptions.
+func (c *authServiceClient) GetSignInOptions(ctx context.Context, req *connect.Request[v1.GetSignInOptionsRequest]) (*connect.Response[v1.GetSignInOptionsResponse], error) {
+	return c.getSignInOptions.CallUnary(ctx, req)
+}
+
+// StartEmailCode calls giftlist.auth.v1.AuthService.StartEmailCode.
+func (c *authServiceClient) StartEmailCode(ctx context.Context, req *connect.Request[v1.StartEmailCodeRequest]) (*connect.Response[v1.StartEmailCodeResponse], error) {
+	return c.startEmailCode.CallUnary(ctx, req)
+}
+
+// VerifyEmailCode calls giftlist.auth.v1.AuthService.VerifyEmailCode.
+func (c *authServiceClient) VerifyEmailCode(ctx context.Context, req *connect.Request[v1.VerifyEmailCodeRequest]) (*connect.Response[v1.VerifyEmailCodeResponse], error) {
+	return c.verifyEmailCode.CallUnary(ctx, req)
 }
 
 // GetViewer calls giftlist.auth.v1.AuthService.GetViewer.
@@ -110,6 +161,12 @@ func (c *authServiceClient) SwitchFamily(ctx context.Context, req *connect.Reque
 
 // AuthServiceHandler is an implementation of the giftlist.auth.v1.AuthService service.
 type AuthServiceHandler interface {
+	// What the sign-in page can offer this browser.
+	GetSignInOptions(context.Context, *connect.Request[v1.GetSignInOptionsRequest]) (*connect.Response[v1.GetSignInOptionsResponse], error)
+	// Emails a code, if the address may get one.
+	StartEmailCode(context.Context, *connect.Request[v1.StartEmailCodeRequest]) (*connect.Response[v1.StartEmailCodeResponse], error)
+	// Checks the code that this browser asked for.
+	VerifyEmailCode(context.Context, *connect.Request[v1.VerifyEmailCodeRequest]) (*connect.Response[v1.VerifyEmailCodeResponse], error)
 	// Who the session belongs to.
 	GetViewer(context.Context, *connect.Request[v1.GetViewerRequest]) (*connect.Response[v1.GetViewerResponse], error)
 	// Ends the session and clears the sign-in cookies.
@@ -125,6 +182,24 @@ type AuthServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	authServiceMethods := v1.File_giftlist_auth_v1_auth_proto.Services().ByName("AuthService").Methods()
+	authServiceGetSignInOptionsHandler := connect.NewUnaryHandler(
+		AuthServiceGetSignInOptionsProcedure,
+		svc.GetSignInOptions,
+		connect.WithSchema(authServiceMethods.ByName("GetSignInOptions")),
+		connect.WithHandlerOptions(opts...),
+	)
+	authServiceStartEmailCodeHandler := connect.NewUnaryHandler(
+		AuthServiceStartEmailCodeProcedure,
+		svc.StartEmailCode,
+		connect.WithSchema(authServiceMethods.ByName("StartEmailCode")),
+		connect.WithHandlerOptions(opts...),
+	)
+	authServiceVerifyEmailCodeHandler := connect.NewUnaryHandler(
+		AuthServiceVerifyEmailCodeProcedure,
+		svc.VerifyEmailCode,
+		connect.WithSchema(authServiceMethods.ByName("VerifyEmailCode")),
+		connect.WithHandlerOptions(opts...),
+	)
 	authServiceGetViewerHandler := connect.NewUnaryHandler(
 		AuthServiceGetViewerProcedure,
 		svc.GetViewer,
@@ -145,6 +220,12 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 	)
 	return "/giftlist.auth.v1.AuthService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case AuthServiceGetSignInOptionsProcedure:
+			authServiceGetSignInOptionsHandler.ServeHTTP(w, r)
+		case AuthServiceStartEmailCodeProcedure:
+			authServiceStartEmailCodeHandler.ServeHTTP(w, r)
+		case AuthServiceVerifyEmailCodeProcedure:
+			authServiceVerifyEmailCodeHandler.ServeHTTP(w, r)
 		case AuthServiceGetViewerProcedure:
 			authServiceGetViewerHandler.ServeHTTP(w, r)
 		case AuthServiceSignOutProcedure:
@@ -159,6 +240,18 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 
 // UnimplementedAuthServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedAuthServiceHandler struct{}
+
+func (UnimplementedAuthServiceHandler) GetSignInOptions(context.Context, *connect.Request[v1.GetSignInOptionsRequest]) (*connect.Response[v1.GetSignInOptionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("giftlist.auth.v1.AuthService.GetSignInOptions is not implemented"))
+}
+
+func (UnimplementedAuthServiceHandler) StartEmailCode(context.Context, *connect.Request[v1.StartEmailCodeRequest]) (*connect.Response[v1.StartEmailCodeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("giftlist.auth.v1.AuthService.StartEmailCode is not implemented"))
+}
+
+func (UnimplementedAuthServiceHandler) VerifyEmailCode(context.Context, *connect.Request[v1.VerifyEmailCodeRequest]) (*connect.Response[v1.VerifyEmailCodeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("giftlist.auth.v1.AuthService.VerifyEmailCode is not implemented"))
+}
 
 func (UnimplementedAuthServiceHandler) GetViewer(context.Context, *connect.Request[v1.GetViewerRequest]) (*connect.Response[v1.GetViewerResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("giftlist.auth.v1.AuthService.GetViewer is not implemented"))

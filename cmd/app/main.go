@@ -22,6 +22,7 @@ import (
 	sqlcgen "github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/gen/sqlc"
 	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/health"
 	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/healthcheck"
+	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/mail"
 	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/migrate"
 	platformdb "github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/platform/db"
 	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/server"
@@ -81,6 +82,24 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger, stder
 	}
 	defer pool.Close()
 
+	sender, err := mail.NewSender(mail.Config{
+		Addr: cfg.SMTPAddr, Username: cfg.SMTPUsername, Password: cfg.SMTPPassword,
+		From: cfg.SMTPFrom, AllowPlaintext: cfg.AllowPlaintextMail(),
+	}, logger, time.Now)
+	if err != nil {
+		_, _ = fmt.Fprintln(stderr, "error:", err)
+		return 1
+	}
+	// The mail in flight shares the time that the requests get to finish, so
+	// that a relay that hangs does not stretch the shutdown (spec 02, AC-26).
+	mailCtx, abandonMail := context.WithCancel(context.Background())
+	defer abandonMail()
+	stopMailTimer := context.AfterFunc(ctx, func() {
+		time.AfterFunc(server.ShutdownTimeout-time.Second, abandonMail)
+	})
+	defer stopMailTimer()
+	defer sender.Close(mailCtx)
+
 	queries := sqlcgen.New(pool)
 	pinger := health.PingerFunc(func(ctx context.Context) error {
 		_, err := queries.Ping(ctx)
@@ -92,11 +111,13 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger, stder
 		return 1
 	}
 	sessions := auth.NewSessions(pool, logger, time.Now)
+	invites := auth.NewInvites(pool, sealer, logger, time.Now)
+	signIn := auth.NewSignIn(pool, sealer, cfg.CodeHMACKeyBytes(), sender, sessions, invites, logger, time.Now)
 	handler := server.NewHandler(server.Deps{
 		Health:   health.NewService(pinger, logger),
-		Auth:     auth.NewService(sessions, logger),
+		Auth:     auth.NewService(sessions, signIn, logger),
 		Sessions: sessions,
-		Invites:  auth.NewInvites(pool, sealer, logger, time.Now),
+		Invites:  invites,
 		Logger:   logger,
 		Static:   web.Dist(),
 	})

@@ -164,6 +164,12 @@ func (c Config) CookieKeyBytes() []byte {
 	return key
 }
 
+// CodeHMACKeyBytes is CODE_HMAC_KEY decoded; RequireServe has checked it.
+func (c Config) CodeHMACKeyBytes() []byte {
+	key, _ := base64.StdEncoding.DecodeString(c.CodeHMACKey)
+	return key
+}
+
 // AllowPlaintextMail reports whether mail may be sent without STARTTLS.
 func (c Config) AllowPlaintextMail() bool { return c.SMTPAllowPlaintext == "true" }
 

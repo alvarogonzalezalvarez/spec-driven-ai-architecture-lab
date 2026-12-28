@@ -191,6 +191,7 @@ The rows are the values of one enum, `Outcome`: `FAILED` (1), `SIGNED_IN` (2), `
 - Checking the limits, recording the send and storing the code happen in one serialized transaction.
 - A request that gets no code stores nothing and counts against nothing, but sets the cookie and answers the same. If the browser holds a live code for the same address, the cookie keeps pointing at it.
 - Every failed verification gives the same error.
+- `StartEmailCode` and `VerifyEmailCode` take at least 250 ms, so that the database write that only some requests make does not show in the response time.
 - An add-email code for an address of another user is sent like any other. The refusal comes after verification, so only someone who reads that mailbox learns it.
 
 ### Sessions

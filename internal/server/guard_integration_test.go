@@ -85,7 +85,7 @@ func newHTTPFixture(t *testing.T) *httpFixture {
 	logger := slog.New(slog.NewJSONHandler(&logs, nil))
 	sessions := auth.NewSessions(pool, logger, time.Now)
 	ts := httptest.NewServer(server.NewHandler(server.Deps{
-		Health: okService(), Auth: auth.NewService(sessions, logger), Sessions: sessions,
+		Health: okService(), Auth: auth.NewService(sessions, nil, logger), Sessions: sessions,
 		Logger: logger, Static: spaFS(),
 	}))
 	t.Cleanup(ts.Close)
