@@ -86,11 +86,17 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger, stder
 		_, err := queries.Ping(ctx)
 		return err
 	})
+	sealer, err := auth.NewSealer(cfg.CookieKeyBytes(), time.Now)
+	if err != nil {
+		_, _ = fmt.Fprintln(stderr, "error:", err)
+		return 1
+	}
 	sessions := auth.NewSessions(pool, logger, time.Now)
 	handler := server.NewHandler(server.Deps{
 		Health:   health.NewService(pinger, logger),
 		Auth:     auth.NewService(sessions, logger),
 		Sessions: sessions,
+		Invites:  auth.NewInvites(pool, sealer, logger, time.Now),
 		Logger:   logger,
 		Static:   web.Dist(),
 	})

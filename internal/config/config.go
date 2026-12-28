@@ -158,6 +158,12 @@ func (c Config) checkMail(loopback bool) error {
 	return nil
 }
 
+// CookieKeyBytes is COOKIE_KEY decoded; RequireServe has checked it.
+func (c Config) CookieKeyBytes() []byte {
+	key, _ := base64.StdEncoding.DecodeString(c.CookieKey)
+	return key
+}
+
 // AllowPlaintextMail reports whether mail may be sent without STARTTLS.
 func (c Config) AllowPlaintextMail() bool { return c.SMTPAllowPlaintext == "true" }
 

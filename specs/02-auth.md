@@ -220,7 +220,7 @@ For a lost Google account, a recreated one (new `sub`) or a lost mailbox:
 ### Failures
 - **Google unreachable or misconfigured discovery:** the server starts, email sign-in works and a Google attempt fails with the generic error. Discovery is retried on the next attempt.
 - **SMTP failure:** logged without the address or the code; the user can ask again, within the limits.
-- **Database unavailable:** authentication fails closed with `Unavailable`.
+- **Database unavailable:** authentication fails closed with `Unavailable`. The invite page is still served, with status `503` and no cookie.
 - **Logs** never contain tokens, codes, cookie values, addresses, DSNs or the invite path's token. Security events (sign-in result, limit reached, global breaker, session ended, identity changed, operator command) are logged with user IDs.
 
 ## 4. Decisions

@@ -47,6 +47,8 @@ type Deps struct {
 	// Sessions authenticates every method that is not PUBLIC; without it they
 	// are all refused.
 	Sessions auth.Authenticator
+	// Invites is mounted at /invite/ when set.
+	Invites Inviter
 	// Logger defaults to slog.Default().
 	Logger *slog.Logger
 	// Static is the SPA filesystem mounted at "/", served by spaHandler (files,
@@ -77,8 +79,11 @@ func NewHandler(d Deps) http.Handler {
 		route, h = authv1connect.NewAuthServiceHandler(d.Auth, options)
 		mux.Handle(route, h)
 	}
+	if d.Invites != nil {
+		mux.Handle(invitePattern, inviteHandler(d.Static, d.Invites))
+	}
 	mux.Handle(spaPattern, spaHandler(d.Static))
-	return securityHeaders(noStoreConnect(mux, guardCrossOrigin(mux)))
+	return securityHeaders(inviteHeaders(noStoreConnect(mux, guardCrossOrigin(mux))))
 }
 
 // spaPattern is the catch-all route that serves the SPA.
