@@ -11,6 +11,54 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const claimInvitation = `-- name: ClaimInvitation :one
+UPDATE invitations SET accepted_at = $1
+WHERE token_hash = $2
+  AND accepted_at IS NULL
+  AND revoked_at IS NULL
+  AND expires_at > $1
+RETURNING id, family_id, role
+`
+
+type ClaimInvitationParams struct {
+	Now       pgtype.Timestamptz
+	TokenHash []byte
+}
+
+type ClaimInvitationRow struct {
+	ID       pgtype.UUID
+	FamilyID pgtype.UUID
+	Role     string
+}
+
+// Consumes a pending invitation. The row lock makes concurrent acceptances take
+// turns, and only the first finds it pending.
+func (q *Queries) ClaimInvitation(ctx context.Context, arg ClaimInvitationParams) (ClaimInvitationRow, error) {
+	row := q.db.QueryRow(ctx, claimInvitation, arg.Now, arg.TokenHash)
+	var i ClaimInvitationRow
+	err := row.Scan(&i.ID, &i.FamilyID, &i.Role)
+	return i, err
+}
+
+const countInvitationCode = `-- name: CountInvitationCode :execrows
+UPDATE invitations SET codes_sent = codes_sent + 1
+WHERE id = $1 AND codes_sent < $2::int
+`
+
+type CountInvitationCodeParams struct {
+	ID       pgtype.UUID
+	MaxCodes int32
+}
+
+// One of the codes that an invitation can cause in its lifetime (ADR-003).
+func (q *Queries) CountInvitationCode(ctx context.Context, arg CountInvitationCodeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, countInvitationCode, arg.ID, arg.MaxCodes)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const createInvitation = `-- name: CreateInvitation :exec
 INSERT INTO invitations (family_id, role, token_hash, created_by, expires_at)
 VALUES (
@@ -38,6 +86,45 @@ func (q *Queries) CreateInvitation(ctx context.Context, arg CreateInvitationPara
 	return err
 }
 
+const pendingInvitation = `-- name: PendingInvitation :one
+
+SELECT i.id, i.family_id, f.name AS family_name, i.role, i.codes_sent
+FROM invitations i
+JOIN families f ON f.id = i.family_id
+WHERE i.token_hash = $1
+  AND i.accepted_at IS NULL
+  AND i.revoked_at IS NULL
+  AND i.expires_at > $2
+`
+
+type PendingInvitationParams struct {
+	TokenHash []byte
+	Now       pgtype.Timestamptz
+}
+
+type PendingInvitationRow struct {
+	ID         pgtype.UUID
+	FamilyID   pgtype.UUID
+	FamilyName string
+	Role       string
+	CodesSent  int32
+}
+
+// The queries below run as giftlist_app. An invitation is pending until it is
+// accepted, revoked or expired.
+func (q *Queries) PendingInvitation(ctx context.Context, arg PendingInvitationParams) (PendingInvitationRow, error) {
+	row := q.db.QueryRow(ctx, pendingInvitation, arg.TokenHash, arg.Now)
+	var i PendingInvitationRow
+	err := row.Scan(
+		&i.ID,
+		&i.FamilyID,
+		&i.FamilyName,
+		&i.Role,
+		&i.CodesSent,
+	)
+	return i, err
+}
+
 const revokeBootstrapInvitations = `-- name: RevokeBootstrapInvitations :execrows
 UPDATE invitations SET revoked_at = $1
 WHERE family_id = $2
@@ -57,6 +144,20 @@ func (q *Queries) RevokeBootstrapInvitations(ctx context.Context, arg RevokeBoot
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const setInvitationAcceptedBy = `-- name: SetInvitationAcceptedBy :exec
+UPDATE invitations SET accepted_by = $1 WHERE id = $2
+`
+
+type SetInvitationAcceptedByParams struct {
+	UserID pgtype.UUID
+	ID     pgtype.UUID
+}
+
+func (q *Queries) SetInvitationAcceptedBy(ctx context.Context, arg SetInvitationAcceptedByParams) error {
+	_, err := q.db.Exec(ctx, setInvitationAcceptedBy, arg.UserID, arg.ID)
+	return err
 }
 
 const upsertFamily = `-- name: UpsertFamily :one
