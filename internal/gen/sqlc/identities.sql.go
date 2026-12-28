@@ -90,6 +90,7 @@ VALUES (
     $1, $2, $3, $4,
     $5
 )
+ON CONFLICT (user_id, family_id) DO NOTHING
 RETURNING id
 `
 
@@ -101,6 +102,7 @@ type InsertMembershipParams struct {
 	CreatedAt   pgtype.Timestamptz
 }
 
+// No row when the user is already in the family.
 func (q *Queries) InsertMembership(ctx context.Context, arg InsertMembershipParams) (pgtype.UUID, error) {
 	row := q.db.QueryRow(ctx, insertMembership,
 		arg.UserID,

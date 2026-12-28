@@ -148,6 +148,28 @@ message SwitchFamilyResponse {
   option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
 }
 
+message AcceptInvitationRequest {
+  option (giftlist.options.v1.audience) = AUDIENCE_PUBLIC;
+
+  // The name the family will see: 1 to 80 characters, no control characters.
+  string display_name = 1;
+}
+
+message AcceptInvitationResponse {
+  option (giftlist.options.v1.audience) = AUDIENCE_PUBLIC;
+
+  // SIGNED_IN when the caller joined.
+  Outcome outcome = 1;
+}
+
+message RejectInvitationRequest {
+  option (giftlist.options.v1.audience) = AUDIENCE_PUBLIC;
+}
+
+message RejectInvitationResponse {
+  option (giftlist.options.v1.audience) = AUDIENCE_PUBLIC;
+}
+
 // AuthService is signing in and the caller's own session. Its methods are plain POSTs: no
 // NO_SIDE_EFFECTS, so none is served as a cacheable GET (ADR-004).
 service AuthService {
@@ -161,6 +183,15 @@ service AuthService {
   }
   // Checks the code that this browser asked for.
   rpc VerifyEmailCode(VerifyEmailCodeRequest) returns (VerifyEmailCodeResponse) {
+    option (giftlist.options.v1.access) = ACCESS_PUBLIC;
+  }
+  // Joins the family of the invitation this browser holds. Needs a session or a
+  // verified proof; fails with AlreadyExists for a member of that family.
+  rpc AcceptInvitation(AcceptInvitationRequest) returns (AcceptInvitationResponse) {
+    option (giftlist.options.v1.access) = ACCESS_PUBLIC;
+  }
+  // Forgets the invitation in this browser. It stays usable.
+  rpc RejectInvitation(RejectInvitationRequest) returns (RejectInvitationResponse) {
     option (giftlist.options.v1.access) = ACCESS_PUBLIC;
   }
   // Who the session belongs to.

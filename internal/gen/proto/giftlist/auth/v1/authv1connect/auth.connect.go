@@ -44,6 +44,12 @@ const (
 	// AuthServiceVerifyEmailCodeProcedure is the fully-qualified name of the AuthService's
 	// VerifyEmailCode RPC.
 	AuthServiceVerifyEmailCodeProcedure = "/giftlist.auth.v1.AuthService/VerifyEmailCode"
+	// AuthServiceAcceptInvitationProcedure is the fully-qualified name of the AuthService's
+	// AcceptInvitation RPC.
+	AuthServiceAcceptInvitationProcedure = "/giftlist.auth.v1.AuthService/AcceptInvitation"
+	// AuthServiceRejectInvitationProcedure is the fully-qualified name of the AuthService's
+	// RejectInvitation RPC.
+	AuthServiceRejectInvitationProcedure = "/giftlist.auth.v1.AuthService/RejectInvitation"
 	// AuthServiceGetViewerProcedure is the fully-qualified name of the AuthService's GetViewer RPC.
 	AuthServiceGetViewerProcedure = "/giftlist.auth.v1.AuthService/GetViewer"
 	// AuthServiceSignOutProcedure is the fully-qualified name of the AuthService's SignOut RPC.
@@ -61,6 +67,11 @@ type AuthServiceClient interface {
 	StartEmailCode(context.Context, *connect.Request[v1.StartEmailCodeRequest]) (*connect.Response[v1.StartEmailCodeResponse], error)
 	// Checks the code that this browser asked for.
 	VerifyEmailCode(context.Context, *connect.Request[v1.VerifyEmailCodeRequest]) (*connect.Response[v1.VerifyEmailCodeResponse], error)
+	// Joins the family of the invitation this browser holds. Needs a session or a
+	// verified proof; fails with AlreadyExists for a member of that family.
+	AcceptInvitation(context.Context, *connect.Request[v1.AcceptInvitationRequest]) (*connect.Response[v1.AcceptInvitationResponse], error)
+	// Forgets the invitation in this browser. It stays usable.
+	RejectInvitation(context.Context, *connect.Request[v1.RejectInvitationRequest]) (*connect.Response[v1.RejectInvitationResponse], error)
 	// Who the session belongs to.
 	GetViewer(context.Context, *connect.Request[v1.GetViewerRequest]) (*connect.Response[v1.GetViewerResponse], error)
 	// Ends the session and clears the sign-in cookies.
@@ -98,6 +109,18 @@ func NewAuthServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(authServiceMethods.ByName("VerifyEmailCode")),
 			connect.WithClientOptions(opts...),
 		),
+		acceptInvitation: connect.NewClient[v1.AcceptInvitationRequest, v1.AcceptInvitationResponse](
+			httpClient,
+			baseURL+AuthServiceAcceptInvitationProcedure,
+			connect.WithSchema(authServiceMethods.ByName("AcceptInvitation")),
+			connect.WithClientOptions(opts...),
+		),
+		rejectInvitation: connect.NewClient[v1.RejectInvitationRequest, v1.RejectInvitationResponse](
+			httpClient,
+			baseURL+AuthServiceRejectInvitationProcedure,
+			connect.WithSchema(authServiceMethods.ByName("RejectInvitation")),
+			connect.WithClientOptions(opts...),
+		),
 		getViewer: connect.NewClient[v1.GetViewerRequest, v1.GetViewerResponse](
 			httpClient,
 			baseURL+AuthServiceGetViewerProcedure,
@@ -124,6 +147,8 @@ type authServiceClient struct {
 	getSignInOptions *connect.Client[v1.GetSignInOptionsRequest, v1.GetSignInOptionsResponse]
 	startEmailCode   *connect.Client[v1.StartEmailCodeRequest, v1.StartEmailCodeResponse]
 	verifyEmailCode  *connect.Client[v1.VerifyEmailCodeRequest, v1.VerifyEmailCodeResponse]
+	acceptInvitation *connect.Client[v1.AcceptInvitationRequest, v1.AcceptInvitationResponse]
+	rejectInvitation *connect.Client[v1.RejectInvitationRequest, v1.RejectInvitationResponse]
 	getViewer        *connect.Client[v1.GetViewerRequest, v1.GetViewerResponse]
 	signOut          *connect.Client[v1.SignOutRequest, v1.SignOutResponse]
 	switchFamily     *connect.Client[v1.SwitchFamilyRequest, v1.SwitchFamilyResponse]
@@ -142,6 +167,16 @@ func (c *authServiceClient) StartEmailCode(ctx context.Context, req *connect.Req
 // VerifyEmailCode calls giftlist.auth.v1.AuthService.VerifyEmailCode.
 func (c *authServiceClient) VerifyEmailCode(ctx context.Context, req *connect.Request[v1.VerifyEmailCodeRequest]) (*connect.Response[v1.VerifyEmailCodeResponse], error) {
 	return c.verifyEmailCode.CallUnary(ctx, req)
+}
+
+// AcceptInvitation calls giftlist.auth.v1.AuthService.AcceptInvitation.
+func (c *authServiceClient) AcceptInvitation(ctx context.Context, req *connect.Request[v1.AcceptInvitationRequest]) (*connect.Response[v1.AcceptInvitationResponse], error) {
+	return c.acceptInvitation.CallUnary(ctx, req)
+}
+
+// RejectInvitation calls giftlist.auth.v1.AuthService.RejectInvitation.
+func (c *authServiceClient) RejectInvitation(ctx context.Context, req *connect.Request[v1.RejectInvitationRequest]) (*connect.Response[v1.RejectInvitationResponse], error) {
+	return c.rejectInvitation.CallUnary(ctx, req)
 }
 
 // GetViewer calls giftlist.auth.v1.AuthService.GetViewer.
@@ -167,6 +202,11 @@ type AuthServiceHandler interface {
 	StartEmailCode(context.Context, *connect.Request[v1.StartEmailCodeRequest]) (*connect.Response[v1.StartEmailCodeResponse], error)
 	// Checks the code that this browser asked for.
 	VerifyEmailCode(context.Context, *connect.Request[v1.VerifyEmailCodeRequest]) (*connect.Response[v1.VerifyEmailCodeResponse], error)
+	// Joins the family of the invitation this browser holds. Needs a session or a
+	// verified proof; fails with AlreadyExists for a member of that family.
+	AcceptInvitation(context.Context, *connect.Request[v1.AcceptInvitationRequest]) (*connect.Response[v1.AcceptInvitationResponse], error)
+	// Forgets the invitation in this browser. It stays usable.
+	RejectInvitation(context.Context, *connect.Request[v1.RejectInvitationRequest]) (*connect.Response[v1.RejectInvitationResponse], error)
 	// Who the session belongs to.
 	GetViewer(context.Context, *connect.Request[v1.GetViewerRequest]) (*connect.Response[v1.GetViewerResponse], error)
 	// Ends the session and clears the sign-in cookies.
@@ -200,6 +240,18 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(authServiceMethods.ByName("VerifyEmailCode")),
 		connect.WithHandlerOptions(opts...),
 	)
+	authServiceAcceptInvitationHandler := connect.NewUnaryHandler(
+		AuthServiceAcceptInvitationProcedure,
+		svc.AcceptInvitation,
+		connect.WithSchema(authServiceMethods.ByName("AcceptInvitation")),
+		connect.WithHandlerOptions(opts...),
+	)
+	authServiceRejectInvitationHandler := connect.NewUnaryHandler(
+		AuthServiceRejectInvitationProcedure,
+		svc.RejectInvitation,
+		connect.WithSchema(authServiceMethods.ByName("RejectInvitation")),
+		connect.WithHandlerOptions(opts...),
+	)
 	authServiceGetViewerHandler := connect.NewUnaryHandler(
 		AuthServiceGetViewerProcedure,
 		svc.GetViewer,
@@ -226,6 +278,10 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 			authServiceStartEmailCodeHandler.ServeHTTP(w, r)
 		case AuthServiceVerifyEmailCodeProcedure:
 			authServiceVerifyEmailCodeHandler.ServeHTTP(w, r)
+		case AuthServiceAcceptInvitationProcedure:
+			authServiceAcceptInvitationHandler.ServeHTTP(w, r)
+		case AuthServiceRejectInvitationProcedure:
+			authServiceRejectInvitationHandler.ServeHTTP(w, r)
 		case AuthServiceGetViewerProcedure:
 			authServiceGetViewerHandler.ServeHTTP(w, r)
 		case AuthServiceSignOutProcedure:
@@ -251,6 +307,14 @@ func (UnimplementedAuthServiceHandler) StartEmailCode(context.Context, *connect.
 
 func (UnimplementedAuthServiceHandler) VerifyEmailCode(context.Context, *connect.Request[v1.VerifyEmailCodeRequest]) (*connect.Response[v1.VerifyEmailCodeResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("giftlist.auth.v1.AuthService.VerifyEmailCode is not implemented"))
+}
+
+func (UnimplementedAuthServiceHandler) AcceptInvitation(context.Context, *connect.Request[v1.AcceptInvitationRequest]) (*connect.Response[v1.AcceptInvitationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("giftlist.auth.v1.AuthService.AcceptInvitation is not implemented"))
+}
+
+func (UnimplementedAuthServiceHandler) RejectInvitation(context.Context, *connect.Request[v1.RejectInvitationRequest]) (*connect.Response[v1.RejectInvitationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("giftlist.auth.v1.AuthService.RejectInvitation is not implemented"))
 }
 
 func (UnimplementedAuthServiceHandler) GetViewer(context.Context, *connect.Request[v1.GetViewerRequest]) (*connect.Response[v1.GetViewerResponse], error) {
