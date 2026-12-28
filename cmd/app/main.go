@@ -120,6 +120,8 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger, stder
 		Invites:  invites,
 		Logger:   logger,
 		Static:   web.Dist(),
+
+		TrustedProxy: cfg.TrustedProxy(),
 	})
 
 	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", cfg.HTTPAddr)

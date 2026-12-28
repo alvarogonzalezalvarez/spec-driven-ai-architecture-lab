@@ -14,7 +14,7 @@ import (
 	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/testdb"
 )
 
-func TestApp_02AC10_BootstrapPrintsOneAdminInvitationAndCreatesNoUser(t *testing.T) {
+func TestApp_02AC10_02AC14_BootstrapPrintsOneAdminInvitationAndCreatesNoUser(t *testing.T) {
 	d := testdb.Start(t)
 	if err := migrate.Run(t.Context(), d.OwnerDSN(), "up", io.Discard); err != nil {
 		t.Fatalf("migrate up: %v", err)

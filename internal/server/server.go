@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"path"
 	"strings"
 	"time"
@@ -49,6 +50,9 @@ type Deps struct {
 	Sessions auth.Authenticator
 	// Invites is mounted at /invite/ when set.
 	Invites Inviter
+	// TrustedProxy holds the peers whose CF-Connecting-IP names the client;
+	// the zero value trusts none.
+	TrustedProxy netip.Prefix
 	// Logger defaults to slog.Default().
 	Logger *slog.Logger
 	// Static is the SPA filesystem mounted at "/", served by spaHandler (files,
@@ -83,7 +87,8 @@ func NewHandler(d Deps) http.Handler {
 		mux.Handle(invitePattern, inviteHandler(d.Static, d.Invites))
 	}
 	mux.Handle(spaPattern, spaHandler(d.Static))
-	return securityHeaders(inviteHeaders(noStoreConnect(mux, guardCrossOrigin(mux))))
+	return securityHeaders(inviteHeaders(identifyClient(d.TrustedProxy,
+		noStoreConnect(mux, guardCrossOrigin(mux)))))
 }
 
 // spaPattern is the catch-all route that serves the SPA.

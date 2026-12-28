@@ -100,8 +100,11 @@ func (s *SignIn) StartCode(ctx context.Context, b Browser, address string, langu
 	invitation := s.inviteToken(b)
 	now := s.now()
 
+	client := clientFrom(ctx)
+
 	var send bool
 	var userID pgtype.UUID
+	var limit string
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := sqlcgen.New(tx)
 		if err := q.LockCodeSends(ctx); err != nil {
@@ -110,6 +113,11 @@ func (s *SignIn) StartCode(ctx context.Context, b Browser, address string, langu
 		if err := q.DeleteExpiredLoginCodes(ctx, timestamp(now)); err != nil {
 			return fmt.Errorf("delete expired codes: %w", err)
 		}
+		if err := q.DeleteOldCodeSends(ctx, timestamp(now.Add(-day))); err != nil {
+			return fmt.Errorf("delete old sends: %w", err)
+		}
+		// Set when the code would be sent because of the invitation.
+		var invited pgtype.UUID
 		identity, err := q.IdentityUser(ctx, sqlcgen.IdentityUserParams{Issuer: emailIssuer, Subject: address})
 		switch {
 		case err == nil:
@@ -117,13 +125,34 @@ func (s *SignIn) StartCode(ctx context.Context, b Browser, address string, langu
 		case !errors.Is(err, pgx.ErrNoRows):
 			return fmt.Errorf("find identity: %w", err)
 		case invitation != "":
-			_, err := q.PendingInvitation(ctx, sqlcgen.PendingInvitationParams{
+			row, err := q.PendingInvitation(ctx, sqlcgen.PendingInvitationParams{
 				TokenHash: hashToken(invitation), Now: timestamp(now),
 			})
 			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 				return fmt.Errorf("find invitation: %w", err)
 			}
-			send = err == nil
+			send, invited = err == nil, row.ID
+		}
+
+		// Only a code that would be sent is checked against the limits, so a
+		// request that gets none counts against nothing.
+		if send {
+			if limit, err = reachedLimit(ctx, q, address, client, now); err != nil {
+				return err
+			}
+			// Last, because it counts the code as it checks.
+			if limit == "" && invited.Valid {
+				counted, err := q.CountInvitationCode(ctx, sqlcgen.CountInvitationCodeParams{
+					ID: invited, MaxCodes: maxPerInvitation,
+				})
+				if err != nil {
+					return fmt.Errorf("count the invitation's codes: %w", err)
+				}
+				if counted == 0 {
+					limit = limitInvitation
+				}
+			}
+			send = limit == ""
 		}
 
 		if !send {
@@ -152,10 +181,18 @@ func (s *SignIn) StartCode(ctx context.Context, b Browser, address string, langu
 		}); err != nil {
 			return fmt.Errorf("store code: %w", err)
 		}
+		if err := q.InsertCodeSend(ctx, sqlcgen.InsertCodeSendParams{
+			Kind: sendSignIn, Address: address, Client: client, UserID: userID, SentAt: timestamp(now),
+		}); err != nil {
+			return fmt.Errorf("record send: %w", err)
+		}
 		return nil
 	})
 	if err != nil {
 		return nil, fmt.Errorf("start code: %w", err)
+	}
+	if limit != "" {
+		s.logLimit(ctx, limit, userID)
 	}
 	// After the commit, in the background: the response does not wait.
 	if send {

@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"regexp"
 	"slices"
 	"strings"
@@ -143,6 +144,8 @@ func newSignInFixture(t *testing.T) *signInFixture {
 	ts := httptest.NewServer(server.NewHandler(server.Deps{
 		Health: okService(), Auth: auth.NewService(sessions, signIn, logger), Sessions: sessions,
 		Invites: invites, Logger: logger, Static: spaFS(),
+		// The test is its own proxy, so that it can name the client.
+		TrustedProxy: netip.MustParsePrefix("127.0.0.0/8"),
 	}))
 	t.Cleanup(ts.Close)
 	f.url = ts.URL
@@ -154,6 +157,8 @@ func newSignInFixture(t *testing.T) *signInFixture {
 type browser struct {
 	f       *signInFixture
 	cookies map[string]string
+	// ip is the client that the limits see; empty is the test's own.
+	ip string
 }
 
 func (f *signInFixture) browser() *browser { return &browser{f: f, cookies: map[string]string{}} }
@@ -194,6 +199,9 @@ func send[Req, Res any](
 ) (*connect.Response[Res], error) {
 	req := connect.NewRequest(msg)
 	req.Header().Set("Origin", b.f.url)
+	if b.ip != "" {
+		req.Header().Set("CF-Connecting-IP", b.ip)
+	}
 	var pairs []string
 	for name, value := range b.cookies {
 		pairs = append(pairs, name+"="+value)
@@ -373,6 +381,10 @@ func TestSignIn_02AC20_ARequestWithoutACodeLooksTheSame(t *testing.T) {
 	}
 	if n := f.count(t, "SELECT count(*) FROM login_codes"); n != 1 {
 		t.Errorf("%d codes stored, want 1", n)
+	}
+	// The request without a code counts against nothing (AC-19).
+	if n := f.count(t, "SELECT count(*) FROM code_sends"); n != 1 {
+		t.Errorf("%d sends counted, want 1", n)
 	}
 	if a := without.options(t).GetCodeAddress(); a != "bob@example.com" {
 		t.Errorf("code address = %q", a)
@@ -819,5 +831,156 @@ func TestSignIn_02AC24_AnAddressTakenMidAcceptanceGetsNoSecondUser(t *testing.T)
 	res, err := send(t.Context(), b, f.client.GetViewer, &authv1.GetViewerRequest{})
 	if err != nil || len(res.Msg.GetMemberships()) != 1 {
 		t.Errorf("viewer = %v, %v", res, err)
+	}
+}
+
+const oneClient = "203.0.113.7"
+
+// sends asks for a code from a browser and reports whether one was mailed.
+func (b *browser) sends(t *testing.T, address string) bool {
+	t.Helper()
+	before := len(b.f.mails.sent())
+	b.ask(t, address)
+	return len(b.f.mails.sent()) > before
+}
+
+// seed records n earlier sends, made ago. An empty address or client stands for
+// a different one in each row.
+func (f *signInFixture) seed(t *testing.T, n int, address, client string, ago time.Duration) {
+	t.Helper()
+	f.exec(t, `INSERT INTO code_sends (kind, address, client, sent_at)
+		SELECT 'sign_in', COALESCE(NULLIF($2, ''), 'x' || g || '@example.com'),
+			COALESCE(NULLIF($3, ''), '198.51.100.' || g), $4
+		FROM generate_series(1, $1::int) g`, n, address, client, f.clock().Add(-ago))
+}
+
+func TestSignIn_02AC19_EachLimitStopsTheNextCode(t *testing.T) {
+	f := newSignInFixture(t)
+	const ann = "ann@example.com"
+	for _, tc := range []struct {
+		limit           string
+		already         int
+		address, client string
+		ago             time.Duration
+	}{
+		{"per address and client, 15 min", 2, ann, oneClient, time.Minute},
+		{"per address and client, day", 4, ann, oneClient, 2 * time.Hour},
+		{"per address, day", 19, ann, "", 2 * time.Hour},
+		{"per client, hour", 9, "", oneClient, 2 * time.Minute},
+		{"per client, day", 19, "", oneClient, 2 * time.Hour},
+		{"global per day", 99, "", "", 2 * time.Hour},
+	} {
+		f.exec(t, "DELETE FROM code_sends")
+		f.logs.Reset()
+		f.seed(t, tc.already, tc.address, tc.client, tc.ago)
+		b := f.browser()
+		b.ip = oneClient
+		if !b.sends(t, ann) {
+			t.Errorf("%s: the last code within the limit was not sent", tc.limit)
+		}
+		stored := f.count(t, "SELECT count(*) FROM code_sends")
+		if b.sends(t, ann) {
+			t.Errorf("%s: a code over the limit was sent", tc.limit)
+		}
+		if n := f.count(t, "SELECT count(*) FROM code_sends"); n != stored {
+			t.Errorf("%s: the refused request was counted", tc.limit)
+		}
+		logs := f.logs.String()
+		level := `"level":"WARN"`
+		if tc.limit == "global per day" {
+			level = `"level":"ERROR"`
+		}
+		if !strings.Contains(logs, `"limit":"`+tc.limit+`"`) || !strings.Contains(logs, level) ||
+			strings.Contains(logs, "@example.com") || strings.Contains(logs, oneClient) {
+			t.Errorf("%s: logs = %s", tc.limit, logs)
+		}
+	}
+}
+
+func TestSignIn_02AC19_TheWindowsRoll(t *testing.T) {
+	f := newSignInFixture(t)
+	b := f.browser()
+	for i := range 3 {
+		if !b.sends(t, "ann@example.com") {
+			t.Fatalf("code %d was not sent", i+1)
+		}
+	}
+	if b.sends(t, "ann@example.com") {
+		t.Error("a fourth code within 15 minutes")
+	}
+	f.advance(15 * time.Minute)
+	if !b.sends(t, "ann@example.com") {
+		t.Error("no code after the 15 minutes")
+	}
+	f.advance(24 * time.Hour)
+	b.sends(t, "ann@example.com")
+	if n := f.count(t, "SELECT count(*) FROM code_sends"); n != 1 {
+		t.Errorf("%d sends kept, want only the last", n)
+	}
+}
+
+func TestSignIn_02AC19_ConcurrentRequestsStayWithinTheLimit(t *testing.T) {
+	f := newSignInFixture(t)
+	var wg sync.WaitGroup
+	for range 10 {
+		b := f.browser()
+		wg.Go(func() { b.ask(t, "ann@example.com") })
+	}
+	wg.Wait()
+	if n := len(f.mails.sent()); n != 3 {
+		t.Errorf("%d codes sent, want 3", n)
+	}
+}
+
+func TestSignIn_02AC19_AnInvitationCausesFiveCodes(t *testing.T) {
+	f := newSignInFixture(t)
+	invited := func(address string, client int) bool {
+		t.Helper()
+		b := f.invited(t)
+		b.ip = fmt.Sprintf("192.0.2.%d", client)
+		return b.sends(t, address)
+	}
+	// Neither a member's code nor a request that gets none counts.
+	if !invited("ann@example.com", 1) {
+		t.Fatal("a member got no code")
+	}
+	f.browser().ask(t, "stranger@example.com")
+	for i := range 5 {
+		if !invited(fmt.Sprintf("new%d@example.com", i), i+2) {
+			t.Fatalf("code %d of the invitation was not sent", i+1)
+		}
+	}
+	if invited("sixth@example.com", 9) {
+		t.Error("a sixth code for one invitation")
+	}
+	if !invited("ann@example.com", 10) {
+		t.Error("the invitation's limit stopped a member")
+	}
+	if n := f.count(t, "SELECT codes_sent FROM invitations"); n != 5 {
+		t.Errorf("codes_sent = %d, want 5", n)
+	}
+	if !strings.Contains(f.logs.String(), `"limit":"per invitation"`) {
+		t.Errorf("logs = %s", f.logs.String())
+	}
+}
+
+func TestSignIn_02AC21_OneIPv6PrefixIsOneClient(t *testing.T) {
+	f := newSignInFixture(t)
+	from := func(ip string) bool {
+		t.Helper()
+		b := f.browser()
+		b.ip = ip
+		return b.sends(t, "ann@example.com")
+	}
+	for i := range 3 {
+		if !from(fmt.Sprintf("2001:db8:1:2::%d", i+1)) {
+			t.Fatalf("code %d was not sent", i+1)
+		}
+	}
+	if from("2001:db8:1:2:ffff::9") {
+		t.Error("another address of the same /64 got a code")
+	}
+	if !from("2001:db8:1:3::1") {
+		t.Error("another /64 got no code")
 	}
 }

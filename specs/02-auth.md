@@ -191,6 +191,7 @@ The rows are the values of one enum, `Outcome`: `FAILED` (1), `SIGNED_IN` (2), `
 - A code is bound to the browser by `__Host-otp`; fresh-login and add-email codes are also bound to the session.
 - Checking the limits, recording the send and storing the code happen in one serialized transaction.
 - A request that gets no code stores nothing and counts against nothing, but sets the cookie and answers the same. If the browser holds a live code for the same address, the cookie keeps pointing at it.
+- **Accepted risk:** because only a sent code counts, someone can tell whether an address has an account: they ask for it, then ask for codes to mailboxes they control (their own, or through an unused invitation) until the client limit, and count what arrives. Counting requests that get no code would let anyone use up the limits of others.
 - Every failed verification gives the same error.
 - `StartEmailCode` and `VerifyEmailCode` take at least 250 ms, so that the database write that only some requests make does not show in the response time.
 - An add-email code for an address of another user is sent like any other. The refusal comes after verification, so only someone who reads that mailbox learns it.
@@ -354,7 +355,7 @@ Test names carry the spec and AC, for example `TestSession_02AC04_IdleTimeout` a
 | AC-07, AC-08, AC-11 | unit, `httptest` | `internal/server` |
 | AC-10, AC-12 | unit and integration | `internal/config`, `cmd/app` |
 | AC-13, AC-14, AC-24, AC-25 | integration | `internal/auth`, `internal/server` |
-| AC-15, AC-16, AC-17, AC-18, AC-19, AC-20, AC-22, AC-23, AC-26, AC-27 | unit and integration, SMTP sink | `internal/auth`, `internal/mail`, `internal/config` |
+| AC-15, AC-16, AC-17, AC-18, AC-19, AC-20, AC-22, AC-23, AC-26, AC-27 | unit and integration, SMTP sink | `internal/auth`, `internal/mail`, `internal/config`, `internal/server` |
 | AC-21 | unit, table-driven | `internal/server`, `internal/config` |
 | AC-28, AC-29, AC-30, AC-31, AC-32, AC-33, AC-35, AC-41 | unit with an in-process provider; the real code path against `mock-oauth2-server` | `internal/auth` |
 | AC-34, AC-36, AC-37, AC-38, AC-39, AC-40 | integration | `internal/auth` |
