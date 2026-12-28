@@ -32,9 +32,11 @@ VALUES (
 );
 
 -- name: InsertMembership :one
+-- No row when the user is already in the family.
 INSERT INTO memberships (user_id, family_id, role, display_name, created_at)
 VALUES (
     sqlc.arg(user_id), sqlc.arg(family_id), sqlc.arg(role), sqlc.arg(display_name),
     sqlc.arg(created_at)
 )
+ON CONFLICT (user_id, family_id) DO NOTHING
 RETURNING id;

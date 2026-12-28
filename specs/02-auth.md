@@ -50,7 +50,7 @@ In the two services below, messages of `SESSION`, `FRESH` and `ADMIN` methods ar
 | `StartGoogleLogin` | PUBLIC | Sets `__Host-oidc`, returns the authorization URL |
 | `StartEmailCode` | PUBLIC | Sign-in code, or the code that confirms a link at sign-in (sent to the address of the pending proof, not to one in the request). Sets `__Host-otp` |
 | `VerifyEmailCode` | PUBLIC | Returns an `Outcome` (section 3, "Outcome of a proof") |
-| `AcceptInvitation`, `RejectInvitation` | PUBLIC | Accepting needs `__Host-invite` and either a session or a `__Host-pending` proof |
+| `AcceptInvitation`, `RejectInvitation` | PUBLIC | Accepting needs `__Host-invite` and either a session or a `__Host-pending` proof, and takes the display name the person types (trimmed, 1–80 characters, no control characters). It returns an `Outcome`: `SIGNED_IN` when they joined |
 | `GetViewer` | SESSION | Own memberships, active family, identities, address, freshness |
 | `SignOut`, `SwitchFamily` | SESSION | |
 | `StartFreshLogin`, `VerifyFreshLogin` | SESSION | |
@@ -158,7 +158,8 @@ A Google callback or a verified code is a **proof**. The first rule that matches
 
 - The address rules (3–5) come before the invitation rule, so an existing member is not told to get an invitation. This reveals nothing to a stranger: whoever gets there has proved the address.
 - Acceptance consumes the invitation and creates the rows in one transaction. It re-checks the invitation, the identity and the address, so a change since the proof cannot create a second user for an address.
-- A user who is already a member of the family is told so, and the invitation is not consumed.
+- The re-check can end in `USE_GOOGLE` or `FAILED`; without a pending invitation the answer is `NEEDS_INVITATION`. None of the three writes anything.
+- A user who is already a member of the family is told so (`AlreadyExists`), and the invitation is not consumed.
 
 ### How an outcome reaches the SPA
 The rows are the values of one enum, `Outcome`: `FAILED` (1), `SIGNED_IN` (2), `ASK_OPERATOR` or `ASK_OPERATOR_OR_CODE` (3, the second when a code can be offered), `CONFIRM_LINK` (4), `USE_GOOGLE` (5), `NEEDS_INVITATION` (6), `EMAIL_UNVERIFIED` (7) and `JOIN` (8).

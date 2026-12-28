@@ -189,6 +189,34 @@ func (s *Service) VerifyEmailCode(
 	return withCookies(&authv1.VerifyEmailCodeResponse{Outcome: outcome}, cookies), nil
 }
 
+// AcceptInvitation joins the family of the browser's invitation.
+func (s *Service) AcceptInvitation(
+	ctx context.Context,
+	req *connect.Request[authv1.AcceptInvitationRequest],
+) (*connect.Response[authv1.AcceptInvitationResponse], error) {
+	outcome, cookies, err := s.signIn.Accept(ctx, browserOf(req.Header()), req.Msg.GetDisplayName())
+	switch {
+	case errors.Is(err, ErrDisplayName):
+		return nil, connect.NewError(connect.CodeInvalidArgument, ErrDisplayName)
+	case errors.Is(err, ErrNoProof):
+		return nil, connect.NewError(connect.CodeUnauthenticated, ErrNoProof)
+	case errors.Is(err, ErrAlreadyMember):
+		return nil, connect.NewError(connect.CodeAlreadyExists, ErrAlreadyMember)
+	case err != nil:
+		return nil, s.fail(ctx, "accept invitation", err)
+	}
+	return withCookies(&authv1.AcceptInvitationResponse{Outcome: outcome}, cookies), nil
+}
+
+// RejectInvitation only forgets the invitation and any proof waiting for it.
+func (s *Service) RejectInvitation(
+	context.Context,
+	*connect.Request[authv1.RejectInvitationRequest],
+) (*connect.Response[authv1.RejectInvitationResponse], error) {
+	return withCookies(&authv1.RejectInvitationResponse{},
+		[]*http.Cookie{ClearCookie(InviteCookie), ClearCookie(PendingCookie)}), nil
+}
+
 func withCookies[T any](msg *T, cookies []*http.Cookie) *connect.Response[T] {
 	res := connect.NewResponse(msg)
 	for _, c := range cookies {

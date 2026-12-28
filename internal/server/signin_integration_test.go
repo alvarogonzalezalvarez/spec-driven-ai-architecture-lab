@@ -560,3 +560,264 @@ func TestSignIn_02AC27_TheLocaleChoosesTheLanguage(t *testing.T) {
 		}
 	}
 }
+
+func (b *browser) accept(ctx context.Context, name string) (authv1.Outcome, error) {
+	res, err := send(ctx, b, b.f.client.AcceptInvitation, &authv1.AcceptInvitationRequest{DisplayName: name})
+	if err != nil {
+		return 0, err
+	}
+	return res.Msg.GetOutcome(), nil
+}
+
+// proved is an invited browser that verified a code sent to address.
+func (f *signInFixture) proved(t *testing.T, address string) *browser {
+	t.Helper()
+	b := f.invited(t)
+	got, err := b.verify(t.Context(), b.askCode(t, address))
+	if err != nil || got != authv1.Outcome_OUTCOME_JOIN {
+		t.Fatalf("%s: %v, %v", address, got, err)
+	}
+	return b
+}
+
+const (
+	pendingInvitations = "SELECT count(*) FROM invitations WHERE accepted_at IS NULL"
+	everyRow           = `SELECT (SELECT count(*) FROM users) * 1000000 + (SELECT count(*) FROM memberships) * 10000
+		+ (SELECT count(*) FROM identities) * 100 + (SELECT count(*) FROM verified_addresses)`
+)
+
+func TestSignIn_02AC24_AcceptingCreatesTheUserAndSignsThemIn(t *testing.T) {
+	f := newSignInFixture(t)
+	before := f.count(t, everyRow)
+	b := f.proved(t, "new@example.com")
+	if n := f.count(t, everyRow); n != before {
+		t.Fatal("the proof alone created rows")
+	}
+	for name, bad := range map[string]string{
+		"empty": " ", "control": "Ann\nLee", "too long": strings.Repeat("ñ", 81),
+	} {
+		if _, err := b.accept(t.Context(), bad); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Errorf("%s: err = %v", name, err)
+		}
+	}
+	f.advance(time.Minute)
+	got, err := b.accept(t.Context(), "  "+strings.Repeat("ñ", 80)+" ")
+	if err != nil || got != authv1.Outcome_OUTCOME_SIGNED_IN {
+		t.Fatalf("accept: %v, %v", got, err)
+	}
+	if b.cookies[auth.SessionCookie] == "" || b.cookies[auth.InviteCookie] != "" || b.cookies[auth.PendingCookie] != "" {
+		t.Errorf("cookies after accepting: %v", b.cookies)
+	}
+	res, err := send(t.Context(), b, f.client.GetViewer, &authv1.GetViewerRequest{})
+	if err != nil {
+		t.Fatalf("GetViewer: %v", err)
+	}
+	m := res.Msg.GetMemberships()
+	if len(m) != 1 || m[0].GetDisplayName() != strings.Repeat("ñ", 80) || res.Msg.GetAddress() != "new@example.com" {
+		t.Errorf("viewer = %v", res.Msg)
+	}
+	// Fresh from the code, not from the acceptance.
+	if got, want := res.Msg.GetFreshUntil().AsTime(), f.clock().Add(9*time.Minute); !got.Equal(want) {
+		t.Errorf("fresh until %v, want %v", got, want)
+	}
+	if n := f.count(t, "SELECT count(*) FROM invitations WHERE accepted_by IS NOT NULL"); n != 1 {
+		t.Errorf("accepted_by set on %d invitations", n)
+	}
+	if logs := f.logs.String(); !strings.Contains(logs, "invitation accepted") || strings.Contains(logs, "@example.com") {
+		t.Errorf("logs = %s", logs)
+	}
+}
+
+func TestSignIn_02AC24_AMemberAddsAFamilyOrKeepsTheInvitation(t *testing.T) {
+	f := newSignInFixture(t)
+	ann := f.invited(t)
+	if _, err := ann.verify(t.Context(), ann.askCode(t, "ann@example.com")); err != nil {
+		t.Fatal(err)
+	}
+	// Already in the only family so far.
+	if _, err := ann.accept(t.Context(), "Ann"); connect.CodeOf(err) != connect.CodeAlreadyExists {
+		t.Errorf("member of the family: err = %v", err)
+	}
+	if n := f.count(t, pendingInvitations); n != 1 {
+		t.Fatalf("the invitation was consumed: %d pending", n)
+	}
+
+	f.exec(t, "INSERT INTO families (name) VALUES ('Others')")
+	f.exec(t, "UPDATE invitations SET family_id = (SELECT id FROM families WHERE name = 'Others')")
+	// A pending proof of someone else in the same browser: the session wins.
+	other := f.proved(t, "new@example.com")
+	ann.cookies[auth.PendingCookie] = other.cookies[auth.PendingCookie]
+	old := ann.cookies[auth.SessionCookie]
+	users := f.count(t, "SELECT count(*) FROM users")
+	got, err := ann.accept(t.Context(), "Annie")
+	if err != nil || got != authv1.Outcome_OUTCOME_SIGNED_IN {
+		t.Fatalf("accept: %v, %v", got, err)
+	}
+	if ann.cookies[auth.SessionCookie] == old || ann.cookies[auth.PendingCookie] != "" {
+		t.Error("the session ID was not replaced, or the proof was kept")
+	}
+	if f.count(t, "SELECT count(*) FROM users") != users {
+		t.Error("the pending proof made a user")
+	}
+	res, err := send(t.Context(), ann, f.client.GetViewer, &authv1.GetViewerRequest{})
+	if err != nil {
+		t.Fatalf("GetViewer: %v", err)
+	}
+	active := ""
+	for _, m := range res.Msg.GetMemberships() {
+		if m.GetFamilyId() == res.Msg.GetActiveFamilyId() {
+			active = m.GetFamilyName()
+		}
+	}
+	if len(res.Msg.GetMemberships()) != 2 || active != "Others" {
+		t.Errorf("viewer = %v", res.Msg)
+	}
+	stale := ann.clone()
+	stale.cookies[auth.SessionCookie] = old
+	if _, err := send(t.Context(), stale, f.client.GetViewer, &authv1.GetViewerRequest{}); connect.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Errorf("the old session ID: err = %v", err)
+	}
+}
+
+func TestSignIn_02AC14_AnInvitationMakesAtMostOneMembership(t *testing.T) {
+	f := newSignInFixture(t)
+	people := []*browser{f.proved(t, "one@example.com"), f.proved(t, "two@example.com")}
+	before := f.count(t, "SELECT count(*) FROM memberships")
+	outcomes := make([]authv1.Outcome, len(people))
+	var wg sync.WaitGroup
+	for i, b := range people {
+		wg.Go(func() {
+			var err error
+			if outcomes[i], err = b.accept(t.Context(), "Someone"); err != nil {
+				t.Errorf("accept: %v", err)
+			}
+		})
+	}
+	wg.Wait()
+	slices.Sort(outcomes)
+	want := []authv1.Outcome{authv1.Outcome_OUTCOME_SIGNED_IN, authv1.Outcome_OUTCOME_NEEDS_INVITATION}
+	slices.Sort(want)
+	if !slices.Equal(outcomes, want) || f.count(t, "SELECT count(*) FROM memberships") != before+1 {
+		t.Errorf("outcomes = %v", outcomes)
+	}
+}
+
+func TestSignIn_02AC14_ADeadInvitationGivesNothing(t *testing.T) {
+	f := newSignInFixture(t)
+	for name, change := range map[string]string{
+		"used":    "UPDATE invitations SET accepted_at = now()",
+		"revoked": "UPDATE invitations SET revoked_at = now()",
+		"expired": "UPDATE invitations SET expires_at = '2000-01-01'",
+	} {
+		f.exec(t, `UPDATE invitations SET accepted_at = NULL, revoked_at = NULL,
+			expires_at = now() + interval '14 days'`)
+		b := f.proved(t, name+"@example.com")
+		before := f.count(t, everyRow)
+		f.exec(t, change)
+		got, err := b.accept(t.Context(), "Someone")
+		if err != nil || got != authv1.Outcome_OUTCOME_NEEDS_INVITATION || f.count(t, everyRow) != before {
+			t.Errorf("%s: %v, %v", name, got, err)
+		}
+		if b.cookies[auth.InviteCookie] != "" || b.cookies[auth.SessionCookie] != "" {
+			t.Errorf("%s: cookies %v", name, b.cookies)
+		}
+	}
+}
+
+func TestSignIn_02AC24_AcceptanceChecksTheAddressAgain(t *testing.T) {
+	f := newSignInFixture(t)
+	// What happens to the address between the proof and the acceptance.
+	for name, tc := range map[string]struct {
+		// identity says whether an email identity appears too.
+		identity, disabled bool
+		want               authv1.Outcome
+	}{
+		"taken by google":   {false, false, authv1.Outcome_OUTCOME_USE_GOOGLE},
+		"disabled owner":    {false, true, authv1.Outcome_OUTCOME_FAILED},
+		"disabled identity": {true, true, authv1.Outcome_OUTCOME_FAILED},
+	} {
+		address := strings.ReplaceAll(name, " ", ".") + "@example.com"
+		b := f.proved(t, address)
+		f.exec(t, `WITH u AS (INSERT INTO users (disabled_at) VALUES (CASE WHEN $2 THEN now() END) RETURNING id),
+			a AS (INSERT INTO verified_addresses (address, user_id) SELECT $1, id FROM u)
+			INSERT INTO identities (user_id, provider, issuer, subject, verified_email)
+			SELECT id, 'email', 'urn:giftlist:email-otp', $1, $1 FROM u WHERE $3`, address, tc.disabled, tc.identity)
+		before := f.count(t, everyRow)
+		got, err := b.accept(t.Context(), "Someone")
+		if err != nil || got != tc.want || f.count(t, everyRow) != before || f.count(t, pendingInvitations) != 1 {
+			t.Errorf("%s: %v, %v", name, got, err)
+		}
+	}
+}
+
+func TestSignIn_02AC24_RejectingOnlyClearsTheCookies(t *testing.T) {
+	f := newSignInFixture(t)
+	stranger := f.invited(t)
+	if _, err := stranger.accept(t.Context(), "Someone"); connect.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Errorf("no session and no proof: err = %v", err)
+	}
+	b := f.proved(t, "new@example.com")
+	before := f.count(t, everyRow)
+	if _, err := send(t.Context(), b, f.client.RejectInvitation, &authv1.RejectInvitationRequest{}); err != nil {
+		t.Fatal(err)
+	}
+	if b.cookies[auth.InviteCookie] != "" || b.cookies[auth.PendingCookie] != "" {
+		t.Errorf("cookies = %v", b.cookies)
+	}
+	if f.count(t, everyRow) != before || f.count(t, pendingInvitations) != 1 {
+		t.Error("rejecting changed the database")
+	}
+}
+
+// The address gets its user while the acceptance is writing it: the acceptance
+// hits the unique constraint, tries again and joins that user.
+func TestSignIn_02AC24_AnAddressTakenMidAcceptanceGetsNoSecondUser(t *testing.T) {
+	f := newSignInFixture(t)
+	b := f.proved(t, "new@example.com")
+	users := f.count(t, "SELECT count(*) FROM users")
+
+	tx, err := f.owner.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	if _, err := tx.Exec(t.Context(), `WITH u AS (INSERT INTO users DEFAULT VALUES RETURNING id),
+		a AS (INSERT INTO verified_addresses (address, user_id) SELECT 'new@example.com', id FROM u)
+		INSERT INTO identities (user_id, provider, issuer, subject, verified_email)
+		SELECT id, 'email', 'urn:giftlist:email-otp', 'new@example.com', 'new@example.com' FROM u`); err != nil {
+		t.Fatal(err)
+	}
+
+	var outcome authv1.Outcome
+	done := make(chan error, 1)
+	go func() {
+		var err error
+		outcome, err = b.accept(t.Context(), "New")
+		done <- err
+	}()
+	// Commit only once the acceptance waits for this transaction.
+	for waiting := 0; waiting == 0; {
+		if err := tx.QueryRow(t.Context(), "SELECT count(*) FROM pg_locks WHERE NOT granted").Scan(&waiting); err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case err := <-done:
+			t.Fatalf("accepted without waiting: %v, %v", outcome, err)
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+	if err := tx.Commit(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := <-done; err != nil || outcome != authv1.Outcome_OUTCOME_SIGNED_IN {
+		t.Fatalf("accept: %v, %v", outcome, err)
+	}
+	if n := f.count(t, "SELECT count(*) FROM users"); n != users+1 {
+		t.Errorf("%d users, want only the one that took the address", n-users)
+	}
+	res, err := send(t.Context(), b, f.client.GetViewer, &authv1.GetViewerRequest{})
+	if err != nil || len(res.Msg.GetMemberships()) != 1 {
+		t.Errorf("viewer = %v, %v", res, err)
+	}
+}

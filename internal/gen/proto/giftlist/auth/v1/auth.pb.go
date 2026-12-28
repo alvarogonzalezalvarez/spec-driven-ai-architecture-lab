@@ -983,6 +983,168 @@ func (*SwitchFamilyResponse) Descriptor() ([]byte, []int) {
 	return file_giftlist_auth_v1_auth_proto_rawDescGZIP(), []int{13}
 }
 
+type AcceptInvitationRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The name the family will see: 1 to 80 characters, no control characters.
+	DisplayName   string `protobuf:"bytes,1,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AcceptInvitationRequest) Reset() {
+	*x = AcceptInvitationRequest{}
+	mi := &file_giftlist_auth_v1_auth_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AcceptInvitationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AcceptInvitationRequest) ProtoMessage() {}
+
+func (x *AcceptInvitationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_giftlist_auth_v1_auth_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AcceptInvitationRequest.ProtoReflect.Descriptor instead.
+func (*AcceptInvitationRequest) Descriptor() ([]byte, []int) {
+	return file_giftlist_auth_v1_auth_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *AcceptInvitationRequest) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
+	}
+	return ""
+}
+
+type AcceptInvitationResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// SIGNED_IN when the caller joined.
+	Outcome       Outcome `protobuf:"varint,1,opt,name=outcome,proto3,enum=giftlist.auth.v1.Outcome" json:"outcome,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AcceptInvitationResponse) Reset() {
+	*x = AcceptInvitationResponse{}
+	mi := &file_giftlist_auth_v1_auth_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AcceptInvitationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AcceptInvitationResponse) ProtoMessage() {}
+
+func (x *AcceptInvitationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_giftlist_auth_v1_auth_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AcceptInvitationResponse.ProtoReflect.Descriptor instead.
+func (*AcceptInvitationResponse) Descriptor() ([]byte, []int) {
+	return file_giftlist_auth_v1_auth_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *AcceptInvitationResponse) GetOutcome() Outcome {
+	if x != nil {
+		return x.Outcome
+	}
+	return Outcome_OUTCOME_UNSPECIFIED
+}
+
+type RejectInvitationRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RejectInvitationRequest) Reset() {
+	*x = RejectInvitationRequest{}
+	mi := &file_giftlist_auth_v1_auth_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RejectInvitationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RejectInvitationRequest) ProtoMessage() {}
+
+func (x *RejectInvitationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_giftlist_auth_v1_auth_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RejectInvitationRequest.ProtoReflect.Descriptor instead.
+func (*RejectInvitationRequest) Descriptor() ([]byte, []int) {
+	return file_giftlist_auth_v1_auth_proto_rawDescGZIP(), []int{16}
+}
+
+type RejectInvitationResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RejectInvitationResponse) Reset() {
+	*x = RejectInvitationResponse{}
+	mi := &file_giftlist_auth_v1_auth_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RejectInvitationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RejectInvitationResponse) ProtoMessage() {}
+
+func (x *RejectInvitationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_giftlist_auth_v1_auth_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RejectInvitationResponse.ProtoReflect.Descriptor instead.
+func (*RejectInvitationResponse) Descriptor() ([]byte, []int) {
+	return file_giftlist_auth_v1_auth_proto_rawDescGZIP(), []int{17}
+}
+
 var File_giftlist_auth_v1_auth_proto protoreflect.FileDescriptor
 
 const file_giftlist_auth_v1_auth_proto_rawDesc = "" +
@@ -1027,7 +1189,13 @@ const file_giftlist_auth_v1_auth_proto_rawDesc = "" +
 	"\x0fSignOutResponse:\x04\x88\xb5\x18\x02\"8\n" +
 	"\x13SwitchFamilyRequest\x12\x1b\n" +
 	"\tfamily_id\x18\x01 \x01(\tR\bfamilyId:\x04\x88\xb5\x18\x02\"\x1c\n" +
-	"\x14SwitchFamilyResponse:\x04\x88\xb5\x18\x02*=\n" +
+	"\x14SwitchFamilyResponse:\x04\x88\xb5\x18\x02\"B\n" +
+	"\x17AcceptInvitationRequest\x12!\n" +
+	"\fdisplay_name\x18\x01 \x01(\tR\vdisplayName:\x04\x88\xb5\x18\x01\"U\n" +
+	"\x18AcceptInvitationResponse\x123\n" +
+	"\aoutcome\x18\x01 \x01(\x0e2\x19.giftlist.auth.v1.OutcomeR\aoutcome:\x04\x88\xb5\x18\x01\"\x1f\n" +
+	"\x17RejectInvitationRequest:\x04\x88\xb5\x18\x01\" \n" +
+	"\x18RejectInvitationResponse:\x04\x88\xb5\x18\x01*=\n" +
 	"\x04Role\x12\x14\n" +
 	"\x10ROLE_UNSPECIFIED\x10\x00\x12\x0e\n" +
 	"\n" +
@@ -1055,11 +1223,13 @@ const file_giftlist_auth_v1_auth_proto_rawDesc = "" +
 	"\bProvider\x12\x18\n" +
 	"\x14PROVIDER_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fPROVIDER_GOOGLE\x10\x01\x12\x12\n" +
-	"\x0ePROVIDER_EMAIL\x10\x022\xee\x04\n" +
+	"\x0ePROVIDER_EMAIL\x10\x022\xd0\x06\n" +
 	"\vAuthService\x12o\n" +
 	"\x10GetSignInOptions\x12).giftlist.auth.v1.GetSignInOptionsRequest\x1a*.giftlist.auth.v1.GetSignInOptionsResponse\"\x04\xa0\xb5\x18\x01\x12i\n" +
 	"\x0eStartEmailCode\x12'.giftlist.auth.v1.StartEmailCodeRequest\x1a(.giftlist.auth.v1.StartEmailCodeResponse\"\x04\xa0\xb5\x18\x01\x12l\n" +
-	"\x0fVerifyEmailCode\x12(.giftlist.auth.v1.VerifyEmailCodeRequest\x1a).giftlist.auth.v1.VerifyEmailCodeResponse\"\x04\xa0\xb5\x18\x01\x12Z\n" +
+	"\x0fVerifyEmailCode\x12(.giftlist.auth.v1.VerifyEmailCodeRequest\x1a).giftlist.auth.v1.VerifyEmailCodeResponse\"\x04\xa0\xb5\x18\x01\x12o\n" +
+	"\x10AcceptInvitation\x12).giftlist.auth.v1.AcceptInvitationRequest\x1a*.giftlist.auth.v1.AcceptInvitationResponse\"\x04\xa0\xb5\x18\x01\x12o\n" +
+	"\x10RejectInvitation\x12).giftlist.auth.v1.RejectInvitationRequest\x1a*.giftlist.auth.v1.RejectInvitationResponse\"\x04\xa0\xb5\x18\x01\x12Z\n" +
 	"\tGetViewer\x12\".giftlist.auth.v1.GetViewerRequest\x1a#.giftlist.auth.v1.GetViewerResponse\"\x04\xa0\xb5\x18\x02\x12T\n" +
 	"\aSignOut\x12 .giftlist.auth.v1.SignOutRequest\x1a!.giftlist.auth.v1.SignOutResponse\"\x04\xa0\xb5\x18\x02\x12c\n" +
 	"\fSwitchFamily\x12%.giftlist.auth.v1.SwitchFamilyRequest\x1a&.giftlist.auth.v1.SwitchFamilyResponse\"\x04\xa0\xb5\x18\x02B\xf0\x01\n" +
@@ -1078,7 +1248,7 @@ func file_giftlist_auth_v1_auth_proto_rawDescGZIP() []byte {
 }
 
 var file_giftlist_auth_v1_auth_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_giftlist_auth_v1_auth_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_giftlist_auth_v1_auth_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
 var file_giftlist_auth_v1_auth_proto_goTypes = []any{
 	(Role)(0),                        // 0: giftlist.auth.v1.Role
 	(Outcome)(0),                     // 1: giftlist.auth.v1.Outcome
@@ -1099,34 +1269,43 @@ var file_giftlist_auth_v1_auth_proto_goTypes = []any{
 	(*SignOutResponse)(nil),          // 16: giftlist.auth.v1.SignOutResponse
 	(*SwitchFamilyRequest)(nil),      // 17: giftlist.auth.v1.SwitchFamilyRequest
 	(*SwitchFamilyResponse)(nil),     // 18: giftlist.auth.v1.SwitchFamilyResponse
-	(*timestamppb.Timestamp)(nil),    // 19: google.protobuf.Timestamp
+	(*AcceptInvitationRequest)(nil),  // 19: giftlist.auth.v1.AcceptInvitationRequest
+	(*AcceptInvitationResponse)(nil), // 20: giftlist.auth.v1.AcceptInvitationResponse
+	(*RejectInvitationRequest)(nil),  // 21: giftlist.auth.v1.RejectInvitationRequest
+	(*RejectInvitationResponse)(nil), // 22: giftlist.auth.v1.RejectInvitationResponse
+	(*timestamppb.Timestamp)(nil),    // 23: google.protobuf.Timestamp
 }
 var file_giftlist_auth_v1_auth_proto_depIdxs = []int32{
 	4,  // 0: giftlist.auth.v1.Identity.provider:type_name -> giftlist.auth.v1.Provider
 	0,  // 1: giftlist.auth.v1.Membership.role:type_name -> giftlist.auth.v1.Role
 	6,  // 2: giftlist.auth.v1.GetViewerResponse.memberships:type_name -> giftlist.auth.v1.Membership
-	19, // 3: giftlist.auth.v1.GetViewerResponse.fresh_until:type_name -> google.protobuf.Timestamp
+	23, // 3: giftlist.auth.v1.GetViewerResponse.fresh_until:type_name -> google.protobuf.Timestamp
 	5,  // 4: giftlist.auth.v1.GetViewerResponse.identities:type_name -> giftlist.auth.v1.Identity
 	3,  // 5: giftlist.auth.v1.GetSignInOptionsResponse.pending_step:type_name -> giftlist.auth.v1.PendingStep
 	2,  // 6: giftlist.auth.v1.StartEmailCodeRequest.locale:type_name -> giftlist.auth.v1.Locale
 	1,  // 7: giftlist.auth.v1.VerifyEmailCodeResponse.outcome:type_name -> giftlist.auth.v1.Outcome
-	9,  // 8: giftlist.auth.v1.AuthService.GetSignInOptions:input_type -> giftlist.auth.v1.GetSignInOptionsRequest
-	11, // 9: giftlist.auth.v1.AuthService.StartEmailCode:input_type -> giftlist.auth.v1.StartEmailCodeRequest
-	13, // 10: giftlist.auth.v1.AuthService.VerifyEmailCode:input_type -> giftlist.auth.v1.VerifyEmailCodeRequest
-	7,  // 11: giftlist.auth.v1.AuthService.GetViewer:input_type -> giftlist.auth.v1.GetViewerRequest
-	15, // 12: giftlist.auth.v1.AuthService.SignOut:input_type -> giftlist.auth.v1.SignOutRequest
-	17, // 13: giftlist.auth.v1.AuthService.SwitchFamily:input_type -> giftlist.auth.v1.SwitchFamilyRequest
-	10, // 14: giftlist.auth.v1.AuthService.GetSignInOptions:output_type -> giftlist.auth.v1.GetSignInOptionsResponse
-	12, // 15: giftlist.auth.v1.AuthService.StartEmailCode:output_type -> giftlist.auth.v1.StartEmailCodeResponse
-	14, // 16: giftlist.auth.v1.AuthService.VerifyEmailCode:output_type -> giftlist.auth.v1.VerifyEmailCodeResponse
-	8,  // 17: giftlist.auth.v1.AuthService.GetViewer:output_type -> giftlist.auth.v1.GetViewerResponse
-	16, // 18: giftlist.auth.v1.AuthService.SignOut:output_type -> giftlist.auth.v1.SignOutResponse
-	18, // 19: giftlist.auth.v1.AuthService.SwitchFamily:output_type -> giftlist.auth.v1.SwitchFamilyResponse
-	14, // [14:20] is the sub-list for method output_type
-	8,  // [8:14] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	1,  // 8: giftlist.auth.v1.AcceptInvitationResponse.outcome:type_name -> giftlist.auth.v1.Outcome
+	9,  // 9: giftlist.auth.v1.AuthService.GetSignInOptions:input_type -> giftlist.auth.v1.GetSignInOptionsRequest
+	11, // 10: giftlist.auth.v1.AuthService.StartEmailCode:input_type -> giftlist.auth.v1.StartEmailCodeRequest
+	13, // 11: giftlist.auth.v1.AuthService.VerifyEmailCode:input_type -> giftlist.auth.v1.VerifyEmailCodeRequest
+	19, // 12: giftlist.auth.v1.AuthService.AcceptInvitation:input_type -> giftlist.auth.v1.AcceptInvitationRequest
+	21, // 13: giftlist.auth.v1.AuthService.RejectInvitation:input_type -> giftlist.auth.v1.RejectInvitationRequest
+	7,  // 14: giftlist.auth.v1.AuthService.GetViewer:input_type -> giftlist.auth.v1.GetViewerRequest
+	15, // 15: giftlist.auth.v1.AuthService.SignOut:input_type -> giftlist.auth.v1.SignOutRequest
+	17, // 16: giftlist.auth.v1.AuthService.SwitchFamily:input_type -> giftlist.auth.v1.SwitchFamilyRequest
+	10, // 17: giftlist.auth.v1.AuthService.GetSignInOptions:output_type -> giftlist.auth.v1.GetSignInOptionsResponse
+	12, // 18: giftlist.auth.v1.AuthService.StartEmailCode:output_type -> giftlist.auth.v1.StartEmailCodeResponse
+	14, // 19: giftlist.auth.v1.AuthService.VerifyEmailCode:output_type -> giftlist.auth.v1.VerifyEmailCodeResponse
+	20, // 20: giftlist.auth.v1.AuthService.AcceptInvitation:output_type -> giftlist.auth.v1.AcceptInvitationResponse
+	22, // 21: giftlist.auth.v1.AuthService.RejectInvitation:output_type -> giftlist.auth.v1.RejectInvitationResponse
+	8,  // 22: giftlist.auth.v1.AuthService.GetViewer:output_type -> giftlist.auth.v1.GetViewerResponse
+	16, // 23: giftlist.auth.v1.AuthService.SignOut:output_type -> giftlist.auth.v1.SignOutResponse
+	18, // 24: giftlist.auth.v1.AuthService.SwitchFamily:output_type -> giftlist.auth.v1.SwitchFamilyResponse
+	17, // [17:25] is the sub-list for method output_type
+	9,  // [9:17] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_giftlist_auth_v1_auth_proto_init() }
@@ -1140,7 +1319,7 @@ func file_giftlist_auth_v1_auth_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_giftlist_auth_v1_auth_proto_rawDesc), len(file_giftlist_auth_v1_auth_proto_rawDesc)),
 			NumEnums:      5,
-			NumMessages:   14,
+			NumMessages:   18,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

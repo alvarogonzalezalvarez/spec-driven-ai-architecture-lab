@@ -88,6 +88,8 @@ type proof struct {
 	VerifiedAt int64 `json:"t"`
 }
 
+func (p proof) verifiedAt() time.Time { return time.Unix(p.VerifiedAt, 0) }
+
 func (s *SignIn) openProof(value string) (proof, bool) {
 	var p proof
 	data, err := s.sealer.Open(PendingCookie, value)
