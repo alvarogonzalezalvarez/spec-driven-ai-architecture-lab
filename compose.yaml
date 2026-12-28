@@ -72,11 +72,20 @@ services:
       # `serve` refuses them unless PUBLIC_BASE_URL is loopback (spec 02).
       COOKIE_KEY: ${COOKIE_KEY:-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=}
       CODE_HMAC_KEY: ${CODE_HMAC_KEY:-VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU=}
+      # Development mail goes to mailpit, which delivers nothing. Plain text is
+      # only accepted with a loopback PUBLIC_BASE_URL.
+      SMTP_ADDR: ${SMTP_ADDR:-mailpit:1025}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-giftlist@localhost}
+      SMTP_ALLOW_PLAINTEXT: ${SMTP_ALLOW_PLAINTEXT:-true}
     depends_on:
       db:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
+      mailpit:
+        condition: service_started
     ports:
       - "127.0.0.1:8080:8080"
     healthcheck:
@@ -90,6 +99,21 @@ services:
     # SIGKILL while the server drains (Docker's default of 10 s equals it).
     stop_grace_period: 15s
     read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  # Catches the development mail (spec 02, decision 14): read it on
+  # http://127.0.0.1:8025. Nothing is relayed and nothing is kept on disk.
+  mailpit:
+    # axllent/mailpit v1.35.1, index digest, from `docker buildx imagetools
+    # inspect axllent/mailpit:v1.35.1` on 2026-12-28.
+    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    ports:
+      - "127.0.0.1:8025:8025"
+    user: "65534:65534"
+    read_only: true
+    tmpfs:
+      - /tmp
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
 

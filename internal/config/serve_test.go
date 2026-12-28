@@ -19,6 +19,8 @@ func serveVars(overrides map[string]string) map[string]string {
 		"PUBLIC_BASE_URL": "https://gifts.example.com",
 		"COOKIE_KEY":      testKey,
 		"CODE_HMAC_KEY":   testKey,
+		"SMTP_ADDR":       "smtp.example.com:587",
+		"SMTP_FROM":       "Giftlist <no-reply@example.com>",
 	}
 	for k, v := range overrides {
 		vars[k] = v
@@ -117,5 +119,81 @@ func TestConfig_02AC11_PrintingNeverShowsTheKeys(t *testing.T) {
 	}
 	if out := cfg.String() + cfg.LogValue().String(); strings.Contains(out, testKey) {
 		t.Errorf("a key was printed: %s", out)
+	}
+}
+
+func TestConfig_02AC26_PlaintextMailIsOnlyForLoopback(t *testing.T) {
+	err := requireServe(t, serveVars(map[string]string{"SMTP_ALLOW_PLAINTEXT": "true"}))
+	if err == nil || !strings.Contains(err.Error(), "SMTP_ALLOW_PLAINTEXT") {
+		t.Errorf("plaintext on a public origin: err = %v, want a refusal naming SMTP_ALLOW_PLAINTEXT", err)
+	}
+	for name, overrides := range map[string]map[string]string{
+		"plaintext on loopback":       {"SMTP_ALLOW_PLAINTEXT": "true", "PUBLIC_BASE_URL": "http://localhost:8080"},
+		"STARTTLS on a public origin": {"SMTP_ALLOW_PLAINTEXT": "false"},
+	} {
+		if err := requireServe(t, serveVars(overrides)); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+func TestConfig_02AC26_MailSettingsAreNamedNotEchoed(t *testing.T) {
+	for name, tc := range map[string]struct {
+		variable string
+		vars     map[string]string
+	}{
+		"no address":       {"SMTP_ADDR", map[string]string{"SMTP_ADDR": ""}},
+		"no port":          {"SMTP_ADDR", map[string]string{"SMTP_ADDR": "s3cr3t.example.com"}},
+		"no host":          {"SMTP_ADDR", map[string]string{"SMTP_ADDR": ":587"}},
+		"port too high":    {"SMTP_ADDR", map[string]string{"SMTP_ADDR": "s3cr3t.example.com:65536"}},
+		"no sender":        {"SMTP_FROM", map[string]string{"SMTP_FROM": ""}},
+		"not an address":   {"SMTP_FROM", map[string]string{"SMTP_FROM": "s3cr3t"}},
+		"two addresses":    {"SMTP_FROM", map[string]string{"SMTP_FROM": "a@example.com, s3cr3t@example.com"}},
+		"user alone":       {"SMTP_PASSWORD", map[string]string{"SMTP_USERNAME": "s3cr3t"}},
+		"password alone":   {"SMTP_USERNAME", map[string]string{"SMTP_PASSWORD": "s3cr3t"}},
+		"not a boolean":    {"SMTP_ALLOW_PLAINTEXT", map[string]string{"SMTP_ALLOW_PLAINTEXT": "s3cr3t"}},
+		"not a CIDR":       {"TRUSTED_PROXY_CIDR", map[string]string{"TRUSTED_PROXY_CIDR": "s3cr3t"}},
+		"an IP, no prefix": {"TRUSTED_PROXY_CIDR", map[string]string{"TRUSTED_PROXY_CIDR": "10.0.0.1"}},
+	} {
+		err := requireServe(t, serveVars(tc.vars))
+		if err == nil || !strings.Contains(err.Error(), tc.variable) {
+			t.Errorf("%s: err = %v, want an error naming %s", name, err, tc.variable)
+			continue
+		}
+		if strings.Contains(err.Error(), "s3cr3t") {
+			t.Errorf("%s: the error echoes the value: %v", name, err)
+		}
+	}
+}
+
+func TestConfig_02AC21_TheTrustedProxyIsOptional(t *testing.T) {
+	for value, want := range map[string]string{
+		"": "invalid Prefix", "172.20.0.0/16": "172.20.0.0/16", "172.20.3.4/16": "172.20.0.0/16",
+		"fd00::/8": "fd00::/8",
+	} {
+		vars := serveVars(map[string]string{"TRUSTED_PROXY_CIDR": value})
+		cfg, err := config.Load(env(vars))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := cfg.RequireServe(); err != nil {
+			t.Errorf("%q: %v", value, err)
+		}
+		if got := cfg.TrustedProxy().String(); got != want {
+			t.Errorf("%q: trusted proxy = %s, want %s", value, got, want)
+		}
+	}
+}
+
+func TestConfig_02AC26_PrintingNeverShowsTheMailSettings(t *testing.T) {
+	cfg, err := config.Load(env(serveVars(map[string]string{
+		"SMTP_ADDR": "s3cr3t.example.com:587", "SMTP_USERNAME": "s3cr3t-user",
+		"SMTP_PASSWORD": "s3cr3t-password", "SMTP_FROM": "s3cr3t@example.com",
+	})))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out := cfg.String() + cfg.LogValue().String(); strings.Contains(out, "s3cr3t") {
+		t.Errorf("a mail setting was printed: %s", out)
 	}
 }

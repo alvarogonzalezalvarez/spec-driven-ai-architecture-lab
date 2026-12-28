@@ -33,6 +33,9 @@ func serveVars(vars map[string]string) map[string]string {
 	vars["PUBLIC_BASE_URL"] = "http://localhost:8080"
 	vars["COOKIE_KEY"] = base64.StdEncoding.EncodeToString(bytes.Repeat([]byte("c"), 32))
 	vars["CODE_HMAC_KEY"] = base64.StdEncoding.EncodeToString(bytes.Repeat([]byte("h"), 32))
+	// Nothing listens there: no test here sends mail.
+	vars["SMTP_ADDR"] = "127.0.0.1:1"
+	vars["SMTP_FROM"] = "no-reply@localhost"
 	return vars
 }
 

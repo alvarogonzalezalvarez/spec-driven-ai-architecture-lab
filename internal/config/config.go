@@ -11,6 +11,8 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/mail"
+	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
@@ -32,6 +34,18 @@ type Config struct {
 	// are secrets and are never printed.
 	CookieKey   string
 	CodeHMACKey string
+	// SMTPAddr is the host:port of the mail relay and SMTPFrom the sender of
+	// every email. Username and password are optional, and go together.
+	SMTPAddr     string
+	SMTPUsername string
+	SMTPPassword string
+	SMTPFrom     string
+	// SMTPAllowPlaintext is "true" only for local development; otherwise the
+	// relay must offer STARTTLS.
+	SMTPAllowPlaintext string
+	// TrustedProxyCIDR holds the peers whose CF-Connecting-IP is trusted; empty
+	// ignores the header.
+	TrustedProxyCIDR string
 	// LogLevel is the slog level.
 	LogLevel slog.Level
 }
@@ -59,6 +73,12 @@ func Load(getenv func(string) string) (Config, error) {
 		PublicBaseURL:      strings.TrimSuffix(getenv("PUBLIC_BASE_URL"), "/"),
 		CookieKey:          getenv("COOKIE_KEY"),
 		CodeHMACKey:        getenv("CODE_HMAC_KEY"),
+		SMTPAddr:           getenv("SMTP_ADDR"),
+		SMTPUsername:       getenv("SMTP_USERNAME"),
+		SMTPPassword:       getenv("SMTP_PASSWORD"),
+		SMTPFrom:           getenv("SMTP_FROM"),
+		SMTPAllowPlaintext: getenv("SMTP_ALLOW_PLAINTEXT"),
+		TrustedProxyCIDR:   getenv("TRUSTED_PROXY_CIDR"),
 	}
 	if cfg.HTTPAddr == "" {
 		cfg.HTTPAddr = defaultHTTPAddr
@@ -96,7 +116,59 @@ func (c Config) RequireServe() error {
 			return err
 		}
 	}
+	if err := c.checkMail(loopback); err != nil {
+		return err
+	}
+	if c.TrustedProxyCIDR != "" && !c.TrustedProxy().IsValid() {
+		return errors.New("TRUSTED_PROXY_CIDR must be a prefix, such as 172.20.0.0/16")
+	}
 	return nil
+}
+
+// checkMail validates the SMTP_* variables.
+func (c Config) checkMail(loopback bool) error {
+	if c.SMTPAddr == "" {
+		return errors.New("SMTP_ADDR is required")
+	}
+	host, port, err := net.SplitHostPort(c.SMTPAddr)
+	if n, portErr := strconv.Atoi(port); err != nil || portErr != nil || host == "" || n < 1 || n > 65535 {
+		return errors.New("SMTP_ADDR must be host:port")
+	}
+	if c.SMTPFrom == "" {
+		return errors.New("SMTP_FROM is required")
+	}
+	if _, err := mail.ParseAddress(c.SMTPFrom); err != nil {
+		return errors.New("SMTP_FROM must be one email address")
+	}
+	if c.SMTPUsername == "" && c.SMTPPassword != "" {
+		return errors.New("SMTP_USERNAME is required with SMTP_PASSWORD")
+	}
+	if c.SMTPPassword == "" && c.SMTPUsername != "" {
+		return errors.New("SMTP_PASSWORD is required with SMTP_USERNAME")
+	}
+	switch c.SMTPAllowPlaintext {
+	case "", "false":
+	case "true":
+		if !loopback {
+			return errors.New("SMTP_ALLOW_PLAINTEXT=true is only allowed with a loopback PUBLIC_BASE_URL")
+		}
+	default:
+		return errors.New("SMTP_ALLOW_PLAINTEXT must be true or false")
+	}
+	return nil
+}
+
+// AllowPlaintextMail reports whether mail may be sent without STARTTLS.
+func (c Config) AllowPlaintextMail() bool { return c.SMTPAllowPlaintext == "true" }
+
+// TrustedProxy is TRUSTED_PROXY_CIDR as a prefix; the zero value, which
+// contains no address, when it is empty or malformed.
+func (c Config) TrustedProxy() netip.Prefix {
+	prefix, err := netip.ParsePrefix(c.TrustedProxyCIDR)
+	if err != nil {
+		return netip.Prefix{}
+	}
+	return prefix.Masked()
 }
 
 // RequirePublicBaseURL checks PUBLIC_BASE_URL alone, for the commands that
@@ -159,13 +231,15 @@ func (c Config) RequireMigrate() error {
 	return nil
 }
 
-// String implements fmt.Stringer (%v, %+v, %s) and never includes the DSNs or
-// the keys.
+// String implements fmt.Stringer (%v, %+v, %s) and never includes the DSNs,
+// the keys or the mail settings.
 func (c Config) String() string {
 	return fmt.Sprintf("config{http_addr=%q log_level=%s database_url_set=%t migrate_database_url_set=%t "+
-		"public_base_url_set=%t cookie_key_set=%t code_hmac_key_set=%t}",
+		"public_base_url_set=%t cookie_key_set=%t code_hmac_key_set=%t smtp_addr_set=%t "+
+		"smtp_auth_set=%t smtp_from_set=%t smtp_allow_plaintext=%t trusted_proxy_set=%t}",
 		c.HTTPAddr, c.LogLevel, c.DatabaseURL != "", c.MigrateDatabaseURL != "",
-		c.PublicBaseURL != "", c.CookieKey != "", c.CodeHMACKey != "")
+		c.PublicBaseURL != "", c.CookieKey != "", c.CodeHMACKey != "", c.SMTPAddr != "",
+		c.SMTPPassword != "", c.SMTPFrom != "", c.AllowPlaintextMail(), c.TrustedProxyCIDR != "")
 }
 
 // GoString implements fmt.GoStringer (%#v) with the same redaction as String.
@@ -182,5 +256,10 @@ func (c Config) LogValue() slog.Value {
 		slog.Bool("public_base_url_set", c.PublicBaseURL != ""),
 		slog.Bool("cookie_key_set", c.CookieKey != ""),
 		slog.Bool("code_hmac_key_set", c.CodeHMACKey != ""),
+		slog.Bool("smtp_addr_set", c.SMTPAddr != ""),
+		slog.Bool("smtp_auth_set", c.SMTPPassword != ""),
+		slog.Bool("smtp_from_set", c.SMTPFrom != ""),
+		slog.Bool("smtp_allow_plaintext", c.AllowPlaintextMail()),
+		slog.Bool("trusted_proxy_set", c.TrustedProxyCIDR != ""),
 	)
 }
