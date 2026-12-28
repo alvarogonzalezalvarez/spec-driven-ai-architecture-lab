@@ -16,7 +16,33 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file giftlist/auth/v1/auth.proto.
  */
 export const file_giftlist_auth_v1_auth: GenFile = /*@__PURE__*/
-  fileDesc("ChtnaWZ0bGlzdC9hdXRoL3YxL2F1dGgucHJvdG8SEGdpZnRsaXN0LmF1dGgudjEiiQEKCk1lbWJlcnNoaXASEQoJZmFtaWx5X2lkGAEgASgJEhMKC2ZhbWlseV9uYW1lGAIgASgJEhEKCW1lbWJlcl9pZBgDIAEoCRIkCgRyb2xlGAQgASgOMhYuZ2lmdGxpc3QuYXV0aC52MS5Sb2xlEhQKDGRpc3BsYXlfbmFtZRgFIAEoCToEiLUYAiIYChBHZXRWaWV3ZXJSZXF1ZXN0OgSItRgCIpcBChFHZXRWaWV3ZXJSZXNwb25zZRIxCgttZW1iZXJzaGlwcxgBIAMoCzIcLmdpZnRsaXN0LmF1dGgudjEuTWVtYmVyc2hpcBIYChBhY3RpdmVfZmFtaWx5X2lkGAIgASgJEi8KC2ZyZXNoX3VudGlsGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcDoEiLUYAiIWCg5TaWduT3V0UmVxdWVzdDoEiLUYAiIXCg9TaWduT3V0UmVzcG9uc2U6BIi1GAIiLgoTU3dpdGNoRmFtaWx5UmVxdWVzdBIRCglmYW1pbHlfaWQYASABKAk6BIi1GAIiHAoUU3dpdGNoRmFtaWx5UmVzcG9uc2U6BIi1GAIqPQoEUm9sZRIUChBST0xFX1VOU1BFQ0lGSUVEEAASDgoKUk9MRV9BRE1JThABEg8KC1JPTEVfTUVNQkVSEAIypAIKC0F1dGhTZXJ2aWNlEloKCUdldFZpZXdlchIiLmdpZnRsaXN0LmF1dGgudjEuR2V0Vmlld2VyUmVxdWVzdBojLmdpZnRsaXN0LmF1dGgudjEuR2V0Vmlld2VyUmVzcG9uc2UiBKC1GAISVAoHU2lnbk91dBIgLmdpZnRsaXN0LmF1dGgudjEuU2lnbk91dFJlcXVlc3QaIS5naWZ0bGlzdC5hdXRoLnYxLlNpZ25PdXRSZXNwb25zZSIEoLUYAhJjCgxTd2l0Y2hGYW1pbHkSJS5naWZ0bGlzdC5hdXRoLnYxLlN3aXRjaEZhbWlseVJlcXVlc3QaJi5naWZ0bGlzdC5hdXRoLnYxLlN3aXRjaEZhbWlseVJlc3BvbnNlIgSgtRgCQvABChRjb20uZ2lmdGxpc3QuYXV0aC52MUIJQXV0aFByb3RvUAFaa2dpdGh1Yi5jb20vYWx2YXJvZ29uemFsZXphbHZhcmV6L3NwZWMtZHJpdmVuLWFpLWFyY2hpdGVjdHVyZS1sYWIvaW50ZXJuYWwvZ2VuL3Byb3RvL2dpZnRsaXN0L2F1dGgvdjE7YXV0aHYxogIDR0FYqgIQR2lmdGxpc3QuQXV0aC5WMcoCEEdpZnRsaXN0XEF1dGhcVjHiAhxHaWZ0bGlzdFxBdXRoXFYxXEdQQk1ldGFkYXRh6gISR2lmdGxpc3Q6OkF1dGg6OlYxYgZwcm90bzM", [file_giftlist_options_v1_audience, file_google_protobuf_timestamp]);
+  fileDesc("ChtnaWZ0bGlzdC9hdXRoL3YxL2F1dGgucHJvdG8SEGdpZnRsaXN0LmF1dGgudjEiTQoISWRlbnRpdHkSLAoIcHJvdmlkZXIYASABKA4yGi5naWZ0bGlzdC5hdXRoLnYxLlByb3ZpZGVyEg0KBWVtYWlsGAIgASgJOgSItRgCIokBCgpNZW1iZXJzaGlwEhEKCWZhbWlseV9pZBgBIAEoCRITCgtmYW1pbHlfbmFtZRgCIAEoCRIRCgltZW1iZXJfaWQYAyABKAkSJAoEcm9sZRgEIAEoDjIWLmdpZnRsaXN0LmF1dGgudjEuUm9sZRIUCgxkaXNwbGF5X25hbWUYBSABKAk6BIi1GAIiGAoQR2V0Vmlld2VyUmVxdWVzdDoEiLUYAiLYAQoRR2V0Vmlld2VyUmVzcG9uc2USMQoLbWVtYmVyc2hpcHMYASADKAsyHC5naWZ0bGlzdC5hdXRoLnYxLk1lbWJlcnNoaXASGAoQYWN0aXZlX2ZhbWlseV9pZBgCIAEoCRIvCgtmcmVzaF91bnRpbBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKaWRlbnRpdGllcxgEIAMoCzIaLmdpZnRsaXN0LmF1dGgudjEuSWRlbnRpdHkSDwoHYWRkcmVzcxgFIAEoCToEiLUYAiIfChdHZXRTaWduSW5PcHRpb25zUmVxdWVzdDoEiLUYASKnAQoYR2V0U2lnbkluT3B0aW9uc1Jlc3BvbnNlEhoKEmludml0YXRpb25fcGVuZGluZxgBIAEoCBIeChZpbnZpdGF0aW9uX2ZhbWlseV9uYW1lGAIgASgJEhQKDGNvZGVfYWRkcmVzcxgDIAEoCRIzCgxwZW5kaW5nX3N0ZXAYBCABKA4yHS5naWZ0bGlzdC5hdXRoLnYxLlBlbmRpbmdTdGVwOgSItRgBIlgKFVN0YXJ0RW1haWxDb2RlUmVxdWVzdBIPCgdhZGRyZXNzGAEgASgJEigKBmxvY2FsZRgCIAEoDjIYLmdpZnRsaXN0LmF1dGgudjEuTG9jYWxlOgSItRgBIh4KFlN0YXJ0RW1haWxDb2RlUmVzcG9uc2U6BIi1GAEiLAoWVmVyaWZ5RW1haWxDb2RlUmVxdWVzdBIMCgRjb2RlGAEgASgJOgSItRgBIksKF1ZlcmlmeUVtYWlsQ29kZVJlc3BvbnNlEioKB291dGNvbWUYASABKA4yGS5naWZ0bGlzdC5hdXRoLnYxLk91dGNvbWU6BIi1GAEiFgoOU2lnbk91dFJlcXVlc3Q6BIi1GAIiFwoPU2lnbk91dFJlc3BvbnNlOgSItRgCIi4KE1N3aXRjaEZhbWlseVJlcXVlc3QSEQoJZmFtaWx5X2lkGAEgASgJOgSItRgCIhwKFFN3aXRjaEZhbWlseVJlc3BvbnNlOgSItRgCKj0KBFJvbGUSFAoQUk9MRV9VTlNQRUNJRklFRBAAEg4KClJPTEVfQURNSU4QARIPCgtST0xFX01FTUJFUhACKokCCgdPdXRjb21lEhcKE09VVENPTUVfVU5TUEVDSUZJRUQQABISCg5PVVRDT01FX0ZBSUxFRBABEhUKEU9VVENPTUVfU0lHTkVEX0lOEAISGAoUT1VUQ09NRV9BU0tfT1BFUkFUT1IQAxIYChRPVVRDT01FX0NPTkZJUk1fTElOSxAEEhYKEk9VVENPTUVfVVNFX0dPT0dMRRAFEhwKGE9VVENPTUVfTkVFRFNfSU5WSVRBVElPThAGEhwKGE9VVENPTUVfRU1BSUxfVU5WRVJJRklFRBAHEhAKDE9VVENPTUVfSk9JThAIEiAKHE9VVENPTUVfQVNLX09QRVJBVE9SX09SX0NPREUQCSo+CgZMb2NhbGUSFgoSTE9DQUxFX1VOU1BFQ0lGSUVEEAASDQoJTE9DQUxFX0VTEAESDQoJTE9DQUxFX0VOEAIqYQoLUGVuZGluZ1N0ZXASHAoYUEVORElOR19TVEVQX1VOU1BFQ0lGSUVEEAASFQoRUEVORElOR19TVEVQX0pPSU4QARIdChlQRU5ESU5HX1NURVBfQ09ORklSTV9MSU5LEAIqTQoIUHJvdmlkZXISGAoUUFJPVklERVJfVU5TUEVDSUZJRUQQABITCg9QUk9WSURFUl9HT09HTEUQARISCg5QUk9WSURFUl9FTUFJTBACMu4ECgtBdXRoU2VydmljZRJvChBHZXRTaWduSW5PcHRpb25zEikuZ2lmdGxpc3QuYXV0aC52MS5HZXRTaWduSW5PcHRpb25zUmVxdWVzdBoqLmdpZnRsaXN0LmF1dGgudjEuR2V0U2lnbkluT3B0aW9uc1Jlc3BvbnNlIgSgtRgBEmkKDlN0YXJ0RW1haWxDb2RlEicuZ2lmdGxpc3QuYXV0aC52MS5TdGFydEVtYWlsQ29kZVJlcXVlc3QaKC5naWZ0bGlzdC5hdXRoLnYxLlN0YXJ0RW1haWxDb2RlUmVzcG9uc2UiBKC1GAESbAoPVmVyaWZ5RW1haWxDb2RlEiguZ2lmdGxpc3QuYXV0aC52MS5WZXJpZnlFbWFpbENvZGVSZXF1ZXN0GikuZ2lmdGxpc3QuYXV0aC52MS5WZXJpZnlFbWFpbENvZGVSZXNwb25zZSIEoLUYARJaCglHZXRWaWV3ZXISIi5naWZ0bGlzdC5hdXRoLnYxLkdldFZpZXdlclJlcXVlc3QaIy5naWZ0bGlzdC5hdXRoLnYxLkdldFZpZXdlclJlc3BvbnNlIgSgtRgCElQKB1NpZ25PdXQSIC5naWZ0bGlzdC5hdXRoLnYxLlNpZ25PdXRSZXF1ZXN0GiEuZ2lmdGxpc3QuYXV0aC52MS5TaWduT3V0UmVzcG9uc2UiBKC1GAISYwoMU3dpdGNoRmFtaWx5EiUuZ2lmdGxpc3QuYXV0aC52MS5Td2l0Y2hGYW1pbHlSZXF1ZXN0GiYuZ2lmdGxpc3QuYXV0aC52MS5Td2l0Y2hGYW1pbHlSZXNwb25zZSIEoLUYAkLwAQoUY29tLmdpZnRsaXN0LmF1dGgudjFCCUF1dGhQcm90b1ABWmtnaXRodWIuY29tL2FsdmFyb2dvbnphbGV6YWx2YXJlei9zcGVjLWRyaXZlbi1haS1hcmNoaXRlY3R1cmUtbGFiL2ludGVybmFsL2dlbi9wcm90by9naWZ0bGlzdC9hdXRoL3YxO2F1dGh2MaICA0dBWKoCEEdpZnRsaXN0LkF1dGguVjHKAhBHaWZ0bGlzdFxBdXRoXFYx4gIcR2lmdGxpc3RcQXV0aFxWMVxHUEJNZXRhZGF0YeoCEkdpZnRsaXN0OjpBdXRoOjpWMWIGcHJvdG8z", [file_giftlist_options_v1_audience, file_google_protobuf_timestamp]);
+
+/**
+ * Identity is one way the caller signs in.
+ *
+ * @generated from message giftlist.auth.v1.Identity
+ */
+export type Identity = Message<"giftlist.auth.v1.Identity"> & {
+  /**
+   * @generated from field: giftlist.auth.v1.Provider provider = 1;
+   */
+  provider: Provider;
+
+  /**
+   * The verified address of the identity; empty if it has none.
+   *
+   * @generated from field: string email = 2;
+   */
+  email: string;
+};
+
+/**
+ * Describes the message giftlist.auth.v1.Identity.
+ * Use `create(IdentitySchema)` to create a new message.
+ */
+export const IdentitySchema: GenMessage<Identity> = /*@__PURE__*/
+  messageDesc(file_giftlist_auth_v1_auth, 0);
 
 /**
  * Membership is one of the caller's own families.
@@ -57,7 +83,7 @@ export type Membership = Message<"giftlist.auth.v1.Membership"> & {
  * Use `create(MembershipSchema)` to create a new message.
  */
 export const MembershipSchema: GenMessage<Membership> = /*@__PURE__*/
-  messageDesc(file_giftlist_auth_v1_auth, 0);
+  messageDesc(file_giftlist_auth_v1_auth, 1);
 
 /**
  * @generated from message giftlist.auth.v1.GetViewerRequest
@@ -70,11 +96,9 @@ export type GetViewerRequest = Message<"giftlist.auth.v1.GetViewerRequest"> & {
  * Use `create(GetViewerRequestSchema)` to create a new message.
  */
 export const GetViewerRequestSchema: GenMessage<GetViewerRequest> = /*@__PURE__*/
-  messageDesc(file_giftlist_auth_v1_auth, 1);
+  messageDesc(file_giftlist_auth_v1_auth, 2);
 
 /**
- * The caller's identities and address are added with them (spec 02, slice B).
- *
  * @generated from message giftlist.auth.v1.GetViewerResponse
  */
 export type GetViewerResponse = Message<"giftlist.auth.v1.GetViewerResponse"> & {
@@ -96,6 +120,18 @@ export type GetViewerResponse = Message<"giftlist.auth.v1.GetViewerResponse"> & 
    * @generated from field: google.protobuf.Timestamp fresh_until = 3;
    */
   freshUntil?: Timestamp | undefined;
+
+  /**
+   * @generated from field: repeated giftlist.auth.v1.Identity identities = 4;
+   */
+  identities: Identity[];
+
+  /**
+   * The address of the email identity, else the one Google returned.
+   *
+   * @generated from field: string address = 5;
+   */
+  address: string;
 };
 
 /**
@@ -103,7 +139,130 @@ export type GetViewerResponse = Message<"giftlist.auth.v1.GetViewerResponse"> & 
  * Use `create(GetViewerResponseSchema)` to create a new message.
  */
 export const GetViewerResponseSchema: GenMessage<GetViewerResponse> = /*@__PURE__*/
-  messageDesc(file_giftlist_auth_v1_auth, 2);
+  messageDesc(file_giftlist_auth_v1_auth, 3);
+
+/**
+ * @generated from message giftlist.auth.v1.GetSignInOptionsRequest
+ */
+export type GetSignInOptionsRequest = Message<"giftlist.auth.v1.GetSignInOptionsRequest"> & {
+};
+
+/**
+ * Describes the message giftlist.auth.v1.GetSignInOptionsRequest.
+ * Use `create(GetSignInOptionsRequestSchema)` to create a new message.
+ */
+export const GetSignInOptionsRequestSchema: GenMessage<GetSignInOptionsRequest> = /*@__PURE__*/
+  messageDesc(file_giftlist_auth_v1_auth, 4);
+
+/**
+ * @generated from message giftlist.auth.v1.GetSignInOptionsResponse
+ */
+export type GetSignInOptionsResponse = Message<"giftlist.auth.v1.GetSignInOptionsResponse"> & {
+  /**
+   * The browser holds an invitation that can still be accepted.
+   *
+   * @generated from field: bool invitation_pending = 1;
+   */
+  invitationPending: boolean;
+
+  /**
+   * Only with a session or a verified proof.
+   *
+   * @generated from field: string invitation_family_name = 2;
+   */
+  invitationFamilyName: string;
+
+  /**
+   * The address a code was asked for, whether or not one was sent; empty if
+   * none is pending.
+   *
+   * @generated from field: string code_address = 3;
+   */
+  codeAddress: string;
+
+  /**
+   * @generated from field: giftlist.auth.v1.PendingStep pending_step = 4;
+   */
+  pendingStep: PendingStep;
+};
+
+/**
+ * Describes the message giftlist.auth.v1.GetSignInOptionsResponse.
+ * Use `create(GetSignInOptionsResponseSchema)` to create a new message.
+ */
+export const GetSignInOptionsResponseSchema: GenMessage<GetSignInOptionsResponse> = /*@__PURE__*/
+  messageDesc(file_giftlist_auth_v1_auth, 5);
+
+/**
+ * @generated from message giftlist.auth.v1.StartEmailCodeRequest
+ */
+export type StartEmailCodeRequest = Message<"giftlist.auth.v1.StartEmailCodeRequest"> & {
+  /**
+   * @generated from field: string address = 1;
+   */
+  address: string;
+
+  /**
+   * @generated from field: giftlist.auth.v1.Locale locale = 2;
+   */
+  locale: Locale;
+};
+
+/**
+ * Describes the message giftlist.auth.v1.StartEmailCodeRequest.
+ * Use `create(StartEmailCodeRequestSchema)` to create a new message.
+ */
+export const StartEmailCodeRequestSchema: GenMessage<StartEmailCodeRequest> = /*@__PURE__*/
+  messageDesc(file_giftlist_auth_v1_auth, 6);
+
+/**
+ * Empty on purpose: the answer is the same whether or not a code was sent.
+ *
+ * @generated from message giftlist.auth.v1.StartEmailCodeResponse
+ */
+export type StartEmailCodeResponse = Message<"giftlist.auth.v1.StartEmailCodeResponse"> & {
+};
+
+/**
+ * Describes the message giftlist.auth.v1.StartEmailCodeResponse.
+ * Use `create(StartEmailCodeResponseSchema)` to create a new message.
+ */
+export const StartEmailCodeResponseSchema: GenMessage<StartEmailCodeResponse> = /*@__PURE__*/
+  messageDesc(file_giftlist_auth_v1_auth, 7);
+
+/**
+ * @generated from message giftlist.auth.v1.VerifyEmailCodeRequest
+ */
+export type VerifyEmailCodeRequest = Message<"giftlist.auth.v1.VerifyEmailCodeRequest"> & {
+  /**
+   * @generated from field: string code = 1;
+   */
+  code: string;
+};
+
+/**
+ * Describes the message giftlist.auth.v1.VerifyEmailCodeRequest.
+ * Use `create(VerifyEmailCodeRequestSchema)` to create a new message.
+ */
+export const VerifyEmailCodeRequestSchema: GenMessage<VerifyEmailCodeRequest> = /*@__PURE__*/
+  messageDesc(file_giftlist_auth_v1_auth, 8);
+
+/**
+ * @generated from message giftlist.auth.v1.VerifyEmailCodeResponse
+ */
+export type VerifyEmailCodeResponse = Message<"giftlist.auth.v1.VerifyEmailCodeResponse"> & {
+  /**
+   * @generated from field: giftlist.auth.v1.Outcome outcome = 1;
+   */
+  outcome: Outcome;
+};
+
+/**
+ * Describes the message giftlist.auth.v1.VerifyEmailCodeResponse.
+ * Use `create(VerifyEmailCodeResponseSchema)` to create a new message.
+ */
+export const VerifyEmailCodeResponseSchema: GenMessage<VerifyEmailCodeResponse> = /*@__PURE__*/
+  messageDesc(file_giftlist_auth_v1_auth, 9);
 
 /**
  * @generated from message giftlist.auth.v1.SignOutRequest
@@ -116,7 +275,7 @@ export type SignOutRequest = Message<"giftlist.auth.v1.SignOutRequest"> & {
  * Use `create(SignOutRequestSchema)` to create a new message.
  */
 export const SignOutRequestSchema: GenMessage<SignOutRequest> = /*@__PURE__*/
-  messageDesc(file_giftlist_auth_v1_auth, 3);
+  messageDesc(file_giftlist_auth_v1_auth, 10);
 
 /**
  * @generated from message giftlist.auth.v1.SignOutResponse
@@ -129,7 +288,7 @@ export type SignOutResponse = Message<"giftlist.auth.v1.SignOutResponse"> & {
  * Use `create(SignOutResponseSchema)` to create a new message.
  */
 export const SignOutResponseSchema: GenMessage<SignOutResponse> = /*@__PURE__*/
-  messageDesc(file_giftlist_auth_v1_auth, 4);
+  messageDesc(file_giftlist_auth_v1_auth, 11);
 
 /**
  * @generated from message giftlist.auth.v1.SwitchFamilyRequest
@@ -148,7 +307,7 @@ export type SwitchFamilyRequest = Message<"giftlist.auth.v1.SwitchFamilyRequest"
  * Use `create(SwitchFamilyRequestSchema)` to create a new message.
  */
 export const SwitchFamilyRequestSchema: GenMessage<SwitchFamilyRequest> = /*@__PURE__*/
-  messageDesc(file_giftlist_auth_v1_auth, 5);
+  messageDesc(file_giftlist_auth_v1_auth, 12);
 
 /**
  * @generated from message giftlist.auth.v1.SwitchFamilyResponse
@@ -161,7 +320,7 @@ export type SwitchFamilyResponse = Message<"giftlist.auth.v1.SwitchFamilyRespons
  * Use `create(SwitchFamilyResponseSchema)` to create a new message.
  */
 export const SwitchFamilyResponseSchema: GenMessage<SwitchFamilyResponse> = /*@__PURE__*/
-  messageDesc(file_giftlist_auth_v1_auth, 6);
+  messageDesc(file_giftlist_auth_v1_auth, 13);
 
 /**
  * Role of a member in a family.
@@ -192,12 +351,190 @@ export const RoleSchema: GenEnum<Role> = /*@__PURE__*/
   enumDesc(file_giftlist_auth_v1_auth, 0);
 
 /**
- * AuthService is the caller's own session. Its methods are plain POSTs: no
+ * Outcome of a proof of who the caller is (spec 02, "Outcome of a proof"). The
+ * numbers are the rows of that table; the second value of row 3 comes last.
+ *
+ * @generated from enum giftlist.auth.v1.Outcome
+ */
+export enum Outcome {
+  /**
+   * @generated from enum value: OUTCOME_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: OUTCOME_FAILED = 1;
+   */
+  FAILED = 1,
+
+  /**
+   * @generated from enum value: OUTCOME_SIGNED_IN = 2;
+   */
+  SIGNED_IN = 2,
+
+  /**
+   * @generated from enum value: OUTCOME_ASK_OPERATOR = 3;
+   */
+  ASK_OPERATOR = 3,
+
+  /**
+   * @generated from enum value: OUTCOME_CONFIRM_LINK = 4;
+   */
+  CONFIRM_LINK = 4,
+
+  /**
+   * @generated from enum value: OUTCOME_USE_GOOGLE = 5;
+   */
+  USE_GOOGLE = 5,
+
+  /**
+   * @generated from enum value: OUTCOME_NEEDS_INVITATION = 6;
+   */
+  NEEDS_INVITATION = 6,
+
+  /**
+   * @generated from enum value: OUTCOME_EMAIL_UNVERIFIED = 7;
+   */
+  EMAIL_UNVERIFIED = 7,
+
+  /**
+   * @generated from enum value: OUTCOME_JOIN = 8;
+   */
+  JOIN = 8,
+
+  /**
+   * @generated from enum value: OUTCOME_ASK_OPERATOR_OR_CODE = 9;
+   */
+  ASK_OPERATOR_OR_CODE = 9,
+}
+
+/**
+ * Describes the enum giftlist.auth.v1.Outcome.
+ */
+export const OutcomeSchema: GenEnum<Outcome> = /*@__PURE__*/
+  enumDesc(file_giftlist_auth_v1_auth, 1);
+
+/**
+ * Language of an email. Unspecified is Spanish.
+ *
+ * @generated from enum giftlist.auth.v1.Locale
+ */
+export enum Locale {
+  /**
+   * @generated from enum value: LOCALE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: LOCALE_ES = 1;
+   */
+  ES = 1,
+
+  /**
+   * @generated from enum value: LOCALE_EN = 2;
+   */
+  EN = 2,
+}
+
+/**
+ * Describes the enum giftlist.auth.v1.Locale.
+ */
+export const LocaleSchema: GenEnum<Locale> = /*@__PURE__*/
+  enumDesc(file_giftlist_auth_v1_auth, 2);
+
+/**
+ * What a proof that was verified is still waiting for.
+ *
+ * @generated from enum giftlist.auth.v1.PendingStep
+ */
+export enum PendingStep {
+  /**
+   * @generated from enum value: PENDING_STEP_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: PENDING_STEP_JOIN = 1;
+   */
+  JOIN = 1,
+
+  /**
+   * @generated from enum value: PENDING_STEP_CONFIRM_LINK = 2;
+   */
+  CONFIRM_LINK = 2,
+}
+
+/**
+ * Describes the enum giftlist.auth.v1.PendingStep.
+ */
+export const PendingStepSchema: GenEnum<PendingStep> = /*@__PURE__*/
+  enumDesc(file_giftlist_auth_v1_auth, 3);
+
+/**
+ * Provider of an identity.
+ *
+ * @generated from enum giftlist.auth.v1.Provider
+ */
+export enum Provider {
+  /**
+   * @generated from enum value: PROVIDER_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: PROVIDER_GOOGLE = 1;
+   */
+  GOOGLE = 1,
+
+  /**
+   * @generated from enum value: PROVIDER_EMAIL = 2;
+   */
+  EMAIL = 2,
+}
+
+/**
+ * Describes the enum giftlist.auth.v1.Provider.
+ */
+export const ProviderSchema: GenEnum<Provider> = /*@__PURE__*/
+  enumDesc(file_giftlist_auth_v1_auth, 4);
+
+/**
+ * AuthService is signing in and the caller's own session. Its methods are plain POSTs: no
  * NO_SIDE_EFFECTS, so none is served as a cacheable GET (ADR-004).
  *
  * @generated from service giftlist.auth.v1.AuthService
  */
 export const AuthService: GenService<{
+  /**
+   * What the sign-in page can offer this browser.
+   *
+   * @generated from rpc giftlist.auth.v1.AuthService.GetSignInOptions
+   */
+  getSignInOptions: {
+    methodKind: "unary";
+    input: typeof GetSignInOptionsRequestSchema;
+    output: typeof GetSignInOptionsResponseSchema;
+  },
+  /**
+   * Emails a code, if the address may get one.
+   *
+   * @generated from rpc giftlist.auth.v1.AuthService.StartEmailCode
+   */
+  startEmailCode: {
+    methodKind: "unary";
+    input: typeof StartEmailCodeRequestSchema;
+    output: typeof StartEmailCodeResponseSchema;
+  },
+  /**
+   * Checks the code that this browser asked for.
+   *
+   * @generated from rpc giftlist.auth.v1.AuthService.VerifyEmailCode
+   */
+  verifyEmailCode: {
+    methodKind: "unary";
+    input: typeof VerifyEmailCodeRequestSchema;
+    output: typeof VerifyEmailCodeResponseSchema;
+  },
   /**
    * Who the session belongs to.
    *

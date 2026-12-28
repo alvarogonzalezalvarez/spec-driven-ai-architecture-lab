@@ -14,6 +14,51 @@ enum Role {
   ROLE_MEMBER = 2;
 }
 
+// Outcome of a proof of who the caller is (spec 02, "Outcome of a proof"). The
+// numbers are the rows of that table; the second value of row 3 comes last.
+enum Outcome {
+  OUTCOME_UNSPECIFIED = 0;
+  OUTCOME_FAILED = 1;
+  OUTCOME_SIGNED_IN = 2;
+  OUTCOME_ASK_OPERATOR = 3;
+  OUTCOME_CONFIRM_LINK = 4;
+  OUTCOME_USE_GOOGLE = 5;
+  OUTCOME_NEEDS_INVITATION = 6;
+  OUTCOME_EMAIL_UNVERIFIED = 7;
+  OUTCOME_JOIN = 8;
+  OUTCOME_ASK_OPERATOR_OR_CODE = 9;
+}
+
+// Language of an email. Unspecified is Spanish.
+enum Locale {
+  LOCALE_UNSPECIFIED = 0;
+  LOCALE_ES = 1;
+  LOCALE_EN = 2;
+}
+
+// What a proof that was verified is still waiting for.
+enum PendingStep {
+  PENDING_STEP_UNSPECIFIED = 0;
+  PENDING_STEP_JOIN = 1;
+  PENDING_STEP_CONFIRM_LINK = 2;
+}
+
+// Provider of an identity.
+enum Provider {
+  PROVIDER_UNSPECIFIED = 0;
+  PROVIDER_GOOGLE = 1;
+  PROVIDER_EMAIL = 2;
+}
+
+// Identity is one way the caller signs in.
+message Identity {
+  option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
+
+  Provider provider = 1;
+  // The verified address of the identity; empty if it has none.
+  string email = 2;
+}
+
 // Membership is one of the caller's own families.
 message Membership {
   option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
@@ -30,7 +75,6 @@ message GetViewerRequest {
   option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
 }
 
-// The caller's identities and address are added with them (spec 02, slice B).
 message GetViewerResponse {
   option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
 
@@ -39,6 +83,50 @@ message GetViewerResponse {
   string active_family_id = 2;
   // Until when the session counts as freshly verified; unset if it does not.
   google.protobuf.Timestamp fresh_until = 3;
+  repeated Identity identities = 4;
+  // The address of the email identity, else the one Google returned.
+  string address = 5;
+}
+
+message GetSignInOptionsRequest {
+  option (giftlist.options.v1.audience) = AUDIENCE_PUBLIC;
+}
+
+message GetSignInOptionsResponse {
+  option (giftlist.options.v1.audience) = AUDIENCE_PUBLIC;
+
+  // The browser holds an invitation that can still be accepted.
+  bool invitation_pending = 1;
+  // Only with a session or a verified proof.
+  string invitation_family_name = 2;
+  // The address a code was asked for, whether or not one was sent; empty if
+  // none is pending.
+  string code_address = 3;
+  PendingStep pending_step = 4;
+}
+
+message StartEmailCodeRequest {
+  option (giftlist.options.v1.audience) = AUDIENCE_PUBLIC;
+
+  string address = 1;
+  Locale locale = 2;
+}
+
+// Empty on purpose: the answer is the same whether or not a code was sent.
+message StartEmailCodeResponse {
+  option (giftlist.options.v1.audience) = AUDIENCE_PUBLIC;
+}
+
+message VerifyEmailCodeRequest {
+  option (giftlist.options.v1.audience) = AUDIENCE_PUBLIC;
+
+  string code = 1;
+}
+
+message VerifyEmailCodeResponse {
+  option (giftlist.options.v1.audience) = AUDIENCE_PUBLIC;
+
+  Outcome outcome = 1;
 }
 
 message SignOutRequest {
@@ -60,9 +148,21 @@ message SwitchFamilyResponse {
   option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
 }
 
-// AuthService is the caller's own session. Its methods are plain POSTs: no
+// AuthService is signing in and the caller's own session. Its methods are plain POSTs: no
 // NO_SIDE_EFFECTS, so none is served as a cacheable GET (ADR-004).
 service AuthService {
+  // What the sign-in page can offer this browser.
+  rpc GetSignInOptions(GetSignInOptionsRequest) returns (GetSignInOptionsResponse) {
+    option (giftlist.options.v1.access) = ACCESS_PUBLIC;
+  }
+  // Emails a code, if the address may get one.
+  rpc StartEmailCode(StartEmailCodeRequest) returns (StartEmailCodeResponse) {
+    option (giftlist.options.v1.access) = ACCESS_PUBLIC;
+  }
+  // Checks the code that this browser asked for.
+  rpc VerifyEmailCode(VerifyEmailCodeRequest) returns (VerifyEmailCodeResponse) {
+    option (giftlist.options.v1.access) = ACCESS_PUBLIC;
+  }
   // Who the session belongs to.
   rpc GetViewer(GetViewerRequest) returns (GetViewerResponse) {
     option (giftlist.options.v1.access) = ACCESS_SESSION;

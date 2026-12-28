@@ -257,6 +257,25 @@ func (s *Sessions) Memberships(ctx context.Context, v Viewer) ([]Membership, err
 	return out, nil
 }
 
+// Identity is one way a user signs in.
+type Identity struct {
+	Provider string
+	Email    string
+}
+
+// Identities lists the identities of the viewer.
+func (s *Sessions) Identities(ctx context.Context, v Viewer) ([]Identity, error) {
+	rows, err := sqlcgen.New(s.pool).ListIdentities(ctx, v.UserID)
+	if err != nil {
+		return nil, fmt.Errorf("list identities: %w", err)
+	}
+	out := make([]Identity, len(rows))
+	for i, r := range rows {
+		out[i] = Identity{Provider: r.Provider, Email: r.VerifiedEmail.String}
+	}
+	return out, nil
+}
+
 // ended logs the security event. It carries the user ID and no token.
 func (s *Sessions) ended(ctx context.Context, user pgtype.UUID, reason string, count int64) {
 	s.logger.InfoContext(ctx, "session ended", "user_id", user.String(), "reason", reason, "count", count)
