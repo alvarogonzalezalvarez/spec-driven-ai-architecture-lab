@@ -251,7 +251,7 @@ description = "Vite dev server with HMR, proxying the Connect routes (/giftlist.
 run = "pnpm --dir web dev"
 
 [tasks.dev]
-description = "Run db, migrate and app with Docker Compose (compose.yaml), building the image"
+description = "Run db, migrate, app and mailpit with Docker Compose (compose.yaml), building the image"
 # Runs outside the agent sandbox (sandbox.excludedCommands) after a prompt
 # (permissions.ask). Invoke it as the bare command `mise run dev`. Stop it with
 # Ctrl-C; the data volume stays: `docker compose down -v` removes it, which is

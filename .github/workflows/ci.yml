@@ -172,7 +172,7 @@ jobs:
             exit 1
           fi
 
-  # The production image (AC-17) and a Compose smoke test of db, migrate and app
+  # The production image (AC-17) and a Compose smoke test of db, migrate, app and mailpit
   # (AC-18 bound). Runs in parallel with lint and test. e2e is not run in CI.
   build:
     name: build
@@ -204,8 +204,8 @@ jobs:
         run: mise run build:image
 
       # Pulled first so that the 60 s below bound startup, not the download.
-      - name: Pull the database image
-        run: docker compose pull db
+      - name: Pull the database and mail images
+        run: docker compose pull db mailpit
 
       # No --build: app and migrate use the image built above (migrate has
       # pull_policy: never). Fresh volume, so db/init/01-roles.sql runs.

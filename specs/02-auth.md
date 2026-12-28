@@ -106,12 +106,12 @@ Added to the table of spec 01:
 | `COOKIE_KEY` | serve | 32 random bytes, base64 |
 | `CODE_HMAC_KEY` | serve | 32 random bytes, base64 |
 | `TRUSTED_PROXY_CIDR` | serve | Peers whose `CF-Connecting-IP` is trusted; empty (default) ignores the header |
-| `SMTP_ADDR`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` | serve | Mail relay (from slice B) |
+| `SMTP_ADDR`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` | serve | Mail relay (from slice B). Username and password are optional and go together |
 | `SMTP_ALLOW_PLAINTEXT` | serve | `true` only for local development; otherwise STARTTLS is required |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | serve | Optional: without both, Google sign-in is off (from slice C) |
 | `OIDC_ISSUER` | serve | Default `https://accounts.google.com`; only test profiles set it |
 
-- `serve` fails on a missing or invalid required value, naming the variable and no value.
+- `serve` fails on a missing required value or an invalid value, optional ones included, naming the variable and no value.
 - When `PUBLIC_BASE_URL` is not a loopback host, `serve` also refuses the development keys of `compose.yaml`, `SMTP_ALLOW_PLAINTEXT=true` and an `OIDC_ISSUER` other than Google's.
 - Google identities are always stored with the issuer `https://accounts.google.com` (ADR-003).
 - `compose.yaml` gets development-only defaults, labelled as such, so that `mise run dev` still works on a clean checkout (spec 01, AC-18).
@@ -239,9 +239,11 @@ Approved with the spec. 1–4 settle the gaps in ADR-003's follow-ups.
 11. **"5 per session" for fresh-login codes is read as per 24 h:** a lifetime limit would block a 90-day session for good.
 12. **Rate limits live in PostgreSQL**, so a restart does not reset them.
 13. **Interface and emails are in Spanish and English** (section 3, "Languages"). `AGENTS.md` records it as an exception to English-only repository text.
-14. **Development mail and identity provider:** [Mailpit](https://mailpit.axllent.org/) in `compose.yaml` from slice B, and `mock-oauth2-server` (version in ADR-003) under a test profile from slice D. Approving this spec approves these two infrastructure changes. The Mailpit version is chosen and verified in slice B. Go integration tests use an in-process SMTP sink.
+14. **Development mail and identity provider:** [Mailpit](https://mailpit.axllent.org/) in `compose.yaml` from slice B, and `mock-oauth2-server` (version in ADR-003) under a test profile from slice D. Approving this spec approves these two infrastructure changes. The first Mailpit version, chosen in slice B, was v1.35.1 (the [releases page](https://github.com/axllent/mailpit/releases) dated it 13 December, without a year; accessed 2026-12-28); `compose.yaml` holds the current pin. Go integration tests use an in-process SMTP sink.
 
 **Unverified, to check in the slice named:** browsers storing `Secure` `__Host-` cookies from `http://127.0.0.1` (D); one issuer URL that both the Playwright browser and the app container can reach (D); the email provider's daily quota against 170 (B).
+
+**Mail quota against 170 (slice B, accessed 2026-12-28):** the free plan of Resend allows [100 emails per day](https://resend.com/pricing), which is not enough. That of Brevo is said to allow 300 per day, **unverified**: seen only in a search result, and its help page answered 403. The provider is chosen before the manual verification of section 8, and justified in the commit body (ADR-003).
 
 ## 5. Acceptance Criteria
 
@@ -350,8 +352,8 @@ Test names carry the spec and AC, for example `TestSession_02AC04_IdleTimeout` a
 | AC-07, AC-08, AC-11 | unit, `httptest` | `internal/server` |
 | AC-10, AC-12 | unit and integration | `internal/config`, `cmd/app` |
 | AC-13, AC-14, AC-24, AC-25 | integration | `internal/auth`, `internal/server` |
-| AC-15, AC-16, AC-17, AC-18, AC-19, AC-20, AC-22, AC-23, AC-26, AC-27 | unit and integration, SMTP sink | `internal/auth`, `internal/mail` |
-| AC-21 | unit, table-driven | `internal/server` |
+| AC-15, AC-16, AC-17, AC-18, AC-19, AC-20, AC-22, AC-23, AC-26, AC-27 | unit and integration, SMTP sink | `internal/auth`, `internal/mail`, `internal/config` |
+| AC-21 | unit, table-driven | `internal/server`, `internal/config` |
 | AC-28, AC-29, AC-30, AC-31, AC-32, AC-33, AC-35, AC-41 | unit with an in-process provider; the real code path against `mock-oauth2-server` | `internal/auth` |
 | AC-34, AC-36, AC-37, AC-38, AC-39, AC-40 | integration | `internal/auth` |
 | AC-42, AC-43, AC-45, AC-46, AC-48 | Vitest | `web/` |
