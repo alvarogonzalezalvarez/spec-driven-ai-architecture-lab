@@ -8,6 +8,16 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type CodeSend struct {
+	ID        pgtype.UUID
+	Kind      string
+	Address   string
+	Client    string
+	UserID    pgtype.UUID
+	SessionID pgtype.UUID
+	SentAt    pgtype.Timestamptz
+}
+
 type Family struct {
 	ID        pgtype.UUID
 	Name      string
@@ -36,6 +46,16 @@ type Invitation struct {
 	AcceptedBy pgtype.UUID
 	RevokedAt  pgtype.Timestamptz
 	CodesSent  int32
+}
+
+type LoginCode struct {
+	FlowID    pgtype.UUID
+	Purpose   string
+	Address   string
+	Mac       []byte
+	SessionID pgtype.UUID
+	ExpiresAt pgtype.Timestamptz
+	Attempts  int32
 }
 
 type Membership struct {

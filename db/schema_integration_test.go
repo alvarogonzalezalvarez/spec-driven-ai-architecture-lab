@@ -34,6 +34,8 @@ var wantGrants = map[string][]string{
 		"DELETE", "INSERT", "SELECT", "UPDATE(fresh_at)", "UPDATE(last_seen_at)",
 		"UPDATE(membership_id)", "UPDATE(token_hash)",
 	},
+	"login_codes": {"DELETE", "INSERT", "SELECT", "UPDATE(attempts)"},
+	"code_sends":  {"DELETE", "INSERT", "SELECT"},
 	// goose's own bookkeeping: nothing for the runtime role.
 	"goose_db_version":        {},
 	"goose_db_version_id_seq": {},
