@@ -230,9 +230,10 @@ func (s *SignIn) googleProof(
 			outcome: authv1.Outcome_OUTCOME_SIGNED_IN, userID: identity.UserID, opened: opened, address: change,
 			cookies: []*http.Cookie{NewSessionCookie(opened.token, AbsoluteLifetime)},
 		}, nil
-	case owned:
-		// Rows 1, 3 and 4. Until linking exists, every one fails closed.
+	case owned && owner.DisabledAt.Valid:
 		return proofResult{outcome: authv1.Outcome_OUTCOME_FAILED, userID: owner.UserID}, nil
+	case owned:
+		return s.ownedByAnother(ctx, q, owner.UserID, login)
 	}
 
 	_, pending, stale, err := s.invitation(ctx, q, b)
@@ -246,7 +247,28 @@ func (s *SignIn) googleProof(
 		return proofResult{outcome: authv1.Outcome_OUTCOME_EMAIL_UNVERIFIED}, nil
 	}
 	cookie := s.proofCookie(proof{
-		Issuer: googleIssuer, Subject: login.Subject, Address: login.Address, Name: login.Name,
+		Step: stepJoin, Issuer: googleIssuer, Subject: login.Subject, Address: login.Address, Name: login.Name,
 	})
 	return proofResult{outcome: authv1.Outcome_OUTCOME_JOIN, cookies: []*http.Cookie{cookie}}, nil
+}
+
+// ownedByAnother is rows 3 and 4: an unknown Google account whose verified
+// address belongs to a user.
+func (s *SignIn) ownedByAnother(
+	ctx context.Context, q *sqlcgen.Queries, owner pgtype.UUID, login GoogleLogin,
+) (proofResult, error) {
+	hasGoogle, hasEmail, err := providersOf(ctx, q, owner)
+	if err != nil {
+		return proofResult{}, err
+	}
+	switch {
+	case hasGoogle && hasEmail:
+		return proofResult{outcome: authv1.Outcome_OUTCOME_ASK_OPERATOR_OR_CODE, userID: owner}, nil
+	case hasGoogle:
+		return proofResult{outcome: authv1.Outcome_OUTCOME_ASK_OPERATOR, userID: owner}, nil
+	}
+	cookie := s.proofCookie(proof{Step: stepLink, Issuer: googleIssuer, Subject: login.Subject, Address: login.Address})
+	return proofResult{
+		outcome: authv1.Outcome_OUTCOME_CONFIRM_LINK, userID: owner, cookies: []*http.Cookie{cookie},
+	}, nil
 }

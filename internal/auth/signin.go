@@ -25,6 +25,10 @@ const (
 
 	// pendingLifetime is how long a verified proof waits for the next step.
 	pendingLifetime = 30 * time.Minute
+
+	// The next step that a pending proof waits for.
+	stepJoin = "join" // accepting the invitation
+	stepLink = "link" // confirming a link with an emailed code
 )
 
 // CodeSender sends a code in the background (mail.Sender).
@@ -83,6 +87,7 @@ func browserOf(h http.Header) Browser {
 // proof is the content of __Host-pending: a verified proof that waits for the
 // next step.
 type proof struct {
+	Step    string `json:"k"`
 	Issuer  string `json:"i"`
 	Subject string `json:"s"`
 	Address string `json:"a"`
@@ -171,7 +176,7 @@ func (s *SignIn) Options(ctx context.Context, b Browser) (Options, []*http.Cooki
 	if err != nil {
 		return out, nil, err
 	}
-	_, proved := s.openProof(b.Pending)
+	pendingProof, proved := s.openProof(b.Pending)
 	row, pending, cookies, err := s.invitation(ctx, sqlcgen.New(s.pool), b)
 	if err != nil {
 		return out, nil, err
@@ -186,8 +191,12 @@ func (s *SignIn) Options(ctx context.Context, b Browser) (Options, []*http.Cooki
 		out.CodeAddress = flow.Address
 	}
 	// A session takes precedence over a pending proof.
+	switch {
+	case !proved || signedIn:
+	case pendingProof.Step == stepLink:
+		out.PendingStep = authv1.PendingStep_PENDING_STEP_CONFIRM_LINK
 	// Without an invitation that can still be accepted there is no next step.
-	if proved && pending && !signedIn {
+	case pendingProof.Step == stepJoin && pending:
 		out.PendingStep = authv1.PendingStep_PENDING_STEP_JOIN
 	}
 	return out, cookies, nil
@@ -199,6 +208,9 @@ func (s *SignIn) Options(ctx context.Context, b Browser) (Options, []*http.Cooki
 func (s *SignIn) VerifyCode(ctx context.Context, b Browser, code string) (authv1.Outcome, []*http.Cookie, error) {
 	var none authv1.Outcome
 	flow, ok := s.openFlow(b.OTP)
+	if ok && flow.Purpose == purposeLink {
+		return s.confirmLink(ctx, b, flow, code)
+	}
 	if !ok || flow.Purpose != purposeSignIn {
 		s.refusedCode(ctx)
 		return none, nil, ErrCode
@@ -298,7 +310,7 @@ func (s *SignIn) emailProof(
 		return proofResult{outcome: authv1.Outcome_OUTCOME_NEEDS_INVITATION, cookies: stale}, nil
 	}
 	cookie := s.proofCookie(proof{
-		Issuer: emailIssuer, Subject: address, Address: address, VerifiedAt: verifiedAt.Unix(),
+		Step: stepJoin, Issuer: emailIssuer, Subject: address, Address: address, VerifiedAt: verifiedAt.Unix(),
 	})
 	return proofResult{outcome: authv1.Outcome_OUTCOME_JOIN, cookies: []*http.Cookie{cookie}}, nil
 }

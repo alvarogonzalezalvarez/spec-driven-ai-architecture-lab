@@ -67,6 +67,8 @@ type signInFixture struct {
 	mails  *outbox
 	logs   *bytes.Buffer
 	idp    *fakeoidc.Provider
+	// clients counts the browsers that have a client address of their own.
+	clients int
 
 	mu  sync.Mutex
 	now time.Time

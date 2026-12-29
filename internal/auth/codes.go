@@ -28,6 +28,7 @@ const (
 	codeSpace       = 100_000_000 // 8 digits
 
 	purposeSignIn = "sign_in"
+	purposeLink   = "link"
 	flowIDBytes   = 16
 )
 
@@ -81,20 +82,31 @@ func (s *SignIn) mac(flow codeFlow, code string) []byte {
 	return h.Sum(nil)
 }
 
+// signsIn reports whether a code of this purpose belongs to signing in, so that
+// asking for another one replaces it.
+func signsIn(purpose string) bool { return purpose == purposeSignIn || purpose == purposeLink }
+
 // StartCode emails a sign-in code to address if it may get one: an address with
 // an email identity, or any address when the browser holds a pending
-// invitation. The cookie it returns, and everything else the caller can see, is
+// invitation. With a link waiting to be confirmed, address is ignored and the
+// code goes to the address of the proof. The cookie it returns, and everything else the caller can see, is
 // the same either way (spec 02, AC-20).
 func (s *SignIn) StartCode(ctx context.Context, b Browser, address string, language mail.Language) ([]*http.Cookie, error) {
-	address, err := normalizeAddress(address)
+	link, linking, err := s.linkProof(ctx, b)
 	if err != nil {
+		return nil, fmt.Errorf("start code: %w", err)
+	}
+	purpose := purposeSignIn
+	if linking {
+		purpose, address = purposeLink, link.Address
+	} else if address, err = normalizeAddress(address); err != nil {
 		return nil, err
 	}
 	code, err := newCode()
 	if err != nil {
 		return nil, err
 	}
-	flow := codeFlow{ID: make([]byte, flowIDBytes), Purpose: purposeSignIn, Address: address}
+	flow := codeFlow{ID: make([]byte, flowIDBytes), Purpose: purpose, Address: address}
 	_, _ = rand.Read(flow.ID) // never fails
 	previous, hasPrevious := s.openFlow(b.OTP)
 	invitation := s.inviteToken(b)
@@ -118,20 +130,28 @@ func (s *SignIn) StartCode(ctx context.Context, b Browser, address string, langu
 		}
 		// Set when the code would be sent because of the invitation.
 		var invited pgtype.UUID
-		identity, err := q.IdentityUser(ctx, sqlcgen.IdentityUserParams{Issuer: emailIssuer, Subject: address})
-		switch {
-		case err == nil:
-			send, userID = true, identity.UserID
-		case !errors.Is(err, pgx.ErrNoRows):
-			return fmt.Errorf("find identity: %w", err)
-		case invitation != "":
-			row, err := q.PendingInvitation(ctx, sqlcgen.PendingInvitationParams{
-				TokenHash: hashToken(invitation), Now: timestamp(now),
-			})
+		if linking {
+			owner, err := q.AddressOwner(ctx, address)
 			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-				return fmt.Errorf("find invitation: %w", err)
+				return fmt.Errorf("find address owner: %w", err)
 			}
-			send, invited = err == nil, row.ID
+			send, userID = err == nil && !owner.DisabledAt.Valid, owner.UserID
+		} else {
+			identity, err := q.IdentityUser(ctx, sqlcgen.IdentityUserParams{Issuer: emailIssuer, Subject: address})
+			switch {
+			case err == nil:
+				send, userID = true, identity.UserID
+			case !errors.Is(err, pgx.ErrNoRows):
+				return fmt.Errorf("find identity: %w", err)
+			case invitation != "":
+				row, err := q.PendingInvitation(ctx, sqlcgen.PendingInvitationParams{
+					TokenHash: hashToken(invitation), Now: timestamp(now),
+				})
+				if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+					return fmt.Errorf("find invitation: %w", err)
+				}
+				send, invited = err == nil, row.ID
+			}
 		}
 
 		// Only a code that would be sent is checked against the limits, so a
@@ -157,7 +177,7 @@ func (s *SignIn) StartCode(ctx context.Context, b Browser, address string, langu
 
 		if !send {
 			// A live code of this browser for the same address stays usable.
-			if hasPrevious && previous.Purpose == purposeSignIn && previous.Address == address {
+			if hasPrevious && previous.Purpose == purpose && previous.Address == address {
 				_, err := q.LiveLoginCodeAddress(ctx, sqlcgen.LiveLoginCodeAddressParams{
 					FlowID: previous.id(), Purpose: previous.Purpose, Now: timestamp(now), MaxAttempts: maxCodeAttempts,
 				})
@@ -170,7 +190,7 @@ func (s *SignIn) StartCode(ctx context.Context, b Browser, address string, langu
 			return nil
 		}
 		// Only the earlier code of this browser stops working.
-		if hasPrevious && previous.Purpose == purposeSignIn {
+		if hasPrevious && signsIn(previous.Purpose) {
 			if _, err := q.DeleteLoginCode(ctx, previous.id()); err != nil {
 				return fmt.Errorf("delete the earlier code: %w", err)
 			}
