@@ -15,7 +15,7 @@ import { useMoveOn } from "./useMoveOn";
 import { useSignInState } from "./useSignInState";
 import { Waiting } from "./Waiting";
 
-function JoinForm({
+export function JoinForm({
   family,
   suggestedName,
   signedIn,

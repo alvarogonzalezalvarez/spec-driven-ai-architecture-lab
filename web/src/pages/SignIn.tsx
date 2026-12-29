@@ -9,6 +9,7 @@ import { CancelStep } from "./CancelStep";
 import { EmailCode } from "./EmailCode";
 import { useSignInState } from "./useSignInState";
 import { Waiting } from "./Waiting";
+import { WebviewNotice } from "./WebviewNotice";
 
 const route = getRouteApi("/sign-in");
 
@@ -37,6 +38,9 @@ function GoogleButton({ returnTo }: { returnTo: string }) {
 function outcomeView(name: string | undefined, t: Messages) {
   const both = { google: true, email: true };
   switch (name) {
+    // Only the invitation page names this one.
+    case "invalid_invitation":
+      return { ...both, message: t.invalidInvitation };
     case "failed":
       return { ...both, message: t.outcomeFailed };
     case "ask_operator":
@@ -54,10 +58,15 @@ function outcomeView(name: string | undefined, t: Messages) {
   }
 }
 
-// Nothing is sent and nothing redirects until a button is pressed (AC-42).
 export function SignIn() {
-  const { t } = useI18n();
   const { outcome } = route.useSearch();
+  return <SignInContent outcome={outcome} />;
+}
+
+// Nothing is sent and nothing redirects until a button is pressed (AC-42). The
+// invitation page shows it too, so that a webview keeps its address.
+export function SignInContent({ outcome }: { outcome?: string }) {
+  const { t } = useI18n();
   const { options, viewer, failed, retry } = useSignInState();
   if (!options) {
     return <Waiting failed={failed} retry={retry} />;
@@ -69,9 +78,16 @@ export function SignIn() {
   if (options.pendingStep === PendingStep.JOIN) {
     return <Navigate to="/join" replace />;
   }
+  const webview = options.embeddedWebview && (
+    <WebviewNotice
+      link={options.openInBrowserUrl}
+      intentLink={options.androidIntentUrl}
+    />
+  );
   if (options.pendingStep === PendingStep.CONFIRM_LINK) {
     return (
       <div className="stack">
+        {webview}
         <p>{t.confirmLink}</p>
         <EmailCode codeAddress={options.codeAddress} linking />
         <CancelStep />
@@ -84,7 +100,12 @@ export function SignIn() {
   return (
     <div className="stack">
       <h2>{t.signInTitle}</h2>
-      {view.message && <p role="status">{view.message}</p>}
+      {view.message ? (
+        <p role="status">{view.message}</p>
+      ) : (
+        options.invitationPending && <p>{t.invited}</p>
+      )}
+      {webview}
       {google && (
         <GoogleButton returnTo={options.invitationPending ? "/join" : "/"} />
       )}

@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-router";
 import { Layout } from "./Layout";
 import { Home } from "./pages/Home";
+import { Invite } from "./pages/Invite";
 import { Join } from "./pages/Join";
 import { NotFound } from "./pages/NotFound";
 import { PageError } from "./pages/PageError";
@@ -37,7 +38,20 @@ const joinRoute = createRoute({
   component: Join,
 });
 
-const routeTree = rootRoute.addChildren([homeRoute, signInRoute, joinRoute]);
+// Whatever follows /invite/, like the server's route: the SPA never reads the
+// token.
+const inviteRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/invite/$",
+  component: Invite,
+});
+
+const routeTree = rootRoute.addChildren([
+  homeRoute,
+  signInRoute,
+  joinRoute,
+  inviteRoute,
+]);
 
 export function createAppRouter(history?: RouterHistory) {
   return createRouter({
