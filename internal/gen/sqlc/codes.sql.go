@@ -15,14 +15,16 @@ const countLoginCodeAttempt = `-- name: CountLoginCodeAttempt :one
 UPDATE login_codes SET attempts = attempts + 1
 WHERE flow_id = $1
   AND purpose = $2
-  AND expires_at > $3
-  AND attempts < $4::int
+  AND session_id IS NOT DISTINCT FROM $3::uuid
+  AND expires_at > $4
+  AND attempts < $5::int
 RETURNING address, mac
 `
 
 type CountLoginCodeAttemptParams struct {
 	FlowID      pgtype.UUID
 	Purpose     string
+	SessionID   pgtype.UUID
 	Now         pgtype.Timestamptz
 	MaxAttempts int32
 }
@@ -33,11 +35,12 @@ type CountLoginCodeAttemptRow struct {
 }
 
 // Counts the attempt before the code is compared. No row means there is nothing
-// left to try: unknown, expired or out of attempts.
+// left to try: unknown, of another session, expired or out of attempts.
 func (q *Queries) CountLoginCodeAttempt(ctx context.Context, arg CountLoginCodeAttemptParams) (CountLoginCodeAttemptRow, error) {
 	row := q.db.QueryRow(ctx, countLoginCodeAttempt,
 		arg.FlowID,
 		arg.Purpose,
+		arg.SessionID,
 		arg.Now,
 		arg.MaxAttempts,
 	)
@@ -78,7 +81,7 @@ type CountSignInSendsRow struct {
 }
 
 // The sends of the sign-in budget in each window of ADR-003, "Send limits".
-// Rows older than 24 hours are deleted before this runs.
+// Rows older than 24 hours count in no window.
 func (q *Queries) CountSignInSends(ctx context.Context, arg CountSignInSendsParams) (CountSignInSendsRow, error) {
 	row := q.db.QueryRow(ctx, countSignInSends,
 		arg.SinceDay,
@@ -100,9 +103,14 @@ func (q *Queries) CountSignInSends(ctx context.Context, arg CountSignInSendsPara
 }
 
 const deleteExpiredLoginCodes = `-- name: DeleteExpiredLoginCodes :exec
-DELETE FROM login_codes WHERE expires_at <= $1
+DELETE FROM login_codes WHERE flow_id IN (
+    SELECT c.flow_id FROM login_codes c WHERE c.expires_at <= $1
+    FOR UPDATE SKIP LOCKED
+)
 `
 
+// Skips the codes that another transaction holds: a send must not wait for a
+// session that is ending, or for a verification. The next send deletes them.
 func (q *Queries) DeleteExpiredLoginCodes(ctx context.Context, now pgtype.Timestamptz) error {
 	_, err := q.db.Exec(ctx, deleteExpiredLoginCodes, now)
 	return err
@@ -192,22 +200,26 @@ const liveLoginCodeAddress = `-- name: LiveLoginCodeAddress :one
 SELECT address FROM login_codes
 WHERE flow_id = $1
   AND purpose = $2
-  AND expires_at > $3
-  AND attempts < $4::int
+  AND session_id IS NOT DISTINCT FROM $3::uuid
+  AND expires_at > $4
+  AND attempts < $5::int
 `
 
 type LiveLoginCodeAddressParams struct {
 	FlowID      pgtype.UUID
 	Purpose     string
+	SessionID   pgtype.UUID
 	Now         pgtype.Timestamptz
 	MaxAttempts int32
 }
 
-// The address of a code that can still be verified.
+// The address of a code that can still be verified. A code bound to a session is
+// only found for that session, any other only without one.
 func (q *Queries) LiveLoginCodeAddress(ctx context.Context, arg LiveLoginCodeAddressParams) (string, error) {
 	row := q.db.QueryRow(ctx, liveLoginCodeAddress,
 		arg.FlowID,
 		arg.Purpose,
+		arg.SessionID,
 		arg.Now,
 		arg.MaxAttempts,
 	)

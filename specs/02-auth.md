@@ -134,7 +134,7 @@ One or more goose migrations. IDs default to `uuidv7()`. Each migration grants `
 
 - Every address is stored trimmed and lowercased.
 - Deleting a user cascades to memberships, identities, addresses and sessions; invitations stay, with the reference cleared. Later specs must say what happens to the data they add.
-- Rows of `code_sends` older than 24 h and expired codes are deleted when the next code is requested.
+- Rows of `code_sends` older than 24 h and expired codes are deleted when the next code is requested; a code that another transaction holds is left for a later request.
 - None of these tables has row-level security (decision 10).
 
 ### Email

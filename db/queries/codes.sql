@@ -8,7 +8,12 @@
 SELECT pg_advisory_xact_lock(1, 1);
 
 -- name: DeleteExpiredLoginCodes :exec
-DELETE FROM login_codes WHERE expires_at <= sqlc.arg(now);
+-- Skips the codes that another transaction holds: a send must not wait for a
+-- session that is ending, or for a verification. The next send deletes them.
+DELETE FROM login_codes WHERE flow_id IN (
+    SELECT c.flow_id FROM login_codes c WHERE c.expires_at <= sqlc.arg(now)
+    FOR UPDATE SKIP LOCKED
+);
 
 -- name: DeleteOldCodeSends :exec
 DELETE FROM code_sends WHERE sent_at <= sqlc.arg(before);
@@ -21,19 +26,22 @@ VALUES (
 );
 
 -- name: LiveLoginCodeAddress :one
--- The address of a code that can still be verified.
+-- The address of a code that can still be verified. A code bound to a session is
+-- only found for that session, any other only without one.
 SELECT address FROM login_codes
 WHERE flow_id = sqlc.arg(flow_id)
   AND purpose = sqlc.arg(purpose)
+  AND session_id IS NOT DISTINCT FROM sqlc.narg(session_id)::uuid
   AND expires_at > sqlc.arg(now)
   AND attempts < sqlc.arg(max_attempts)::int;
 
 -- name: CountLoginCodeAttempt :one
 -- Counts the attempt before the code is compared. No row means there is nothing
--- left to try: unknown, expired or out of attempts.
+-- left to try: unknown, of another session, expired or out of attempts.
 UPDATE login_codes SET attempts = attempts + 1
 WHERE flow_id = sqlc.arg(flow_id)
   AND purpose = sqlc.arg(purpose)
+  AND session_id IS NOT DISTINCT FROM sqlc.narg(session_id)::uuid
   AND expires_at > sqlc.arg(now)
   AND attempts < sqlc.arg(max_attempts)::int
 RETURNING address, mac;
@@ -44,7 +52,7 @@ DELETE FROM login_codes WHERE flow_id = $1;
 
 -- name: CountSignInSends :one
 -- The sends of the sign-in budget in each window of ADR-003, "Send limits".
--- Rows older than 24 hours are deleted before this runs.
+-- Rows older than 24 hours count in no window.
 SELECT
     count(*) FILTER (WHERE sent_at > sqlc.arg(since_day)) AS total_day,
     count(*) FILTER (WHERE sent_at > sqlc.arg(since_day) AND address = sqlc.arg(address)) AS address_day,

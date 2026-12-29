@@ -1058,3 +1058,57 @@ func TestSignIn_02AC24_AFailedSessionKeepsTheInvitation(t *testing.T) {
 		t.Errorf("accepting again: %v, %v", got, err)
 	}
 }
+
+// boundCode stores a fresh-login code of the only session, already expired.
+func (f *signInFixture) boundCode(t *testing.T) {
+	t.Helper()
+	b := f.browser()
+	if _, err := b.verify(t.Context(), b.askCode(t, "ann@example.com")); err != nil {
+		t.Fatalf("sign in: %v", err)
+	}
+	f.exec(t, `INSERT INTO login_codes (flow_id, purpose, address, mac, session_id, expires_at)
+		SELECT uuidv7(), 'fresh', 'ann@example.com', sha256(''), id, $1 FROM sessions`,
+		f.clock().Add(-time.Minute))
+}
+
+const boundCodes = "SELECT count(*) FROM login_codes WHERE purpose = 'fresh'"
+
+func TestSignIn_02AC19_OldSendsAndExpiredCodesAreDeletedOnTheNextRequest(t *testing.T) {
+	f := newSignInFixture(t)
+	f.boundCode(t)
+	f.advance(25 * time.Hour)
+
+	// Also by a request that gets no code.
+	f.browser().ask(t, "nobody@example.com")
+
+	if n := f.count(t, boundCodes); n != 0 {
+		t.Errorf("%d expired codes", n)
+	}
+	if n := f.count(t, "SELECT count(*) FROM code_sends"); n != 0 {
+		t.Errorf("%d old sends", n)
+	}
+}
+
+// Ending a session holds its codes until it commits, and whoever ends it may be
+// waiting for what a send holds.
+func TestSignIn_02AC16_AnExpiredCodeThatIsHeldIsLeftForALaterSend(t *testing.T) {
+	f := newSignInFixture(t)
+	f.boundCode(t)
+	tx, err := f.owner.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(t.Context(), "SELECT 1 FROM login_codes WHERE purpose = 'fresh' FOR UPDATE"); err != nil {
+		t.Fatal(err)
+	}
+
+	// A wait would end in Unavailable when the request times out.
+	f.browser().askCode(t, "ann@example.com")
+
+	if err := tx.Rollback(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if n := f.count(t, boundCodes); n != 1 {
+		t.Errorf("%d codes, want the held one left for the next send", n)
+	}
+}
