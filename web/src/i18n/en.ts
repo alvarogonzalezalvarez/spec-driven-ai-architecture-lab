@@ -44,6 +44,17 @@ export const en: Messages = {
   alreadyMember: "You are already in this family.",
   continue: "Continue",
   pendingInvitation: "You have an invitation waiting",
+  invited: "You have an invitation. Sign in to join the family.",
+  invalidInvitation:
+    "We could not open the invitation: it may no longer work, or something failed for a moment. Open the link again shortly. If you are already in the family, sign in here.",
+  webview:
+    "You are in another app's browser, where signing in with Google is not possible.",
+  openInBrowser: "Open in browser",
+  openInBrowserHelp:
+    "Open the menu of this app and choose to open in the browser, or copy the link and paste it there.",
+  browserLink: "Link for the browser",
+  copyLink: "Copy link",
+  copied: "Link copied.",
   notFound: "This page does not exist.",
   backHome: "Back to the start",
 };

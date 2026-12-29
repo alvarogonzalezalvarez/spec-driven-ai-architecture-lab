@@ -44,6 +44,17 @@ export const es = {
   alreadyMember: "Ya formas parte de esta familia.",
   continue: "Continuar",
   pendingInvitation: "Tienes una invitación pendiente",
+  invited: "Tienes una invitación. Entra para unirte a la familia.",
+  invalidInvitation:
+    "No hemos podido abrir la invitación: puede que ya no sirva o que haya sido un fallo pasajero. Vuelve a abrir el enlace dentro de un momento. Si ya eres de la familia, entra aquí.",
+  webview:
+    "Estás en el navegador de otra aplicación, donde no se puede entrar con Google.",
+  openInBrowser: "Abrir en el navegador",
+  openInBrowserHelp:
+    "Abre el menú de esta aplicación y elige abrir en el navegador, o copia el enlace y pégalo en él.",
+  browserLink: "Enlace para el navegador",
+  copyLink: "Copiar enlace",
+  copied: "Enlace copiado.",
   notFound: "Esta página no existe.",
   backHome: "Volver al inicio",
 };
