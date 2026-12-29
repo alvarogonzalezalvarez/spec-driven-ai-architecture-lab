@@ -296,6 +296,40 @@ func TestSession_02AC05_ConcurrentLoginsKeepTheLimit(t *testing.T) {
 	}
 }
 
+// Two browsers, each holding the other user's expired session, sign in at once.
+// Each ends its previous session and then cleans up the expired ones of its
+// user, which includes the row the other has just deleted.
+func TestSession_02AC05_CrossedLoginsDoNotDeadlock(t *testing.T) {
+	f := newFixture(t)
+	ann, bob := f.member(), f.member()
+	annToken := f.login(auth.NewSession{UserID: ann})
+	bobToken := f.login(auth.NewSession{UserID: bob})
+	f.advance(31 * day) // both idle out
+	// Holds each login between its two deletions, so that they overlap.
+	for _, sql := range []string{
+		`CREATE FUNCTION slow_delete() RETURNS trigger LANGUAGE plpgsql
+			AS 'BEGIN PERFORM pg_sleep(0.3); RETURN NULL; END'`,
+		"CREATE TRIGGER slow_delete AFTER DELETE ON sessions FOR EACH STATEMENT EXECUTE FUNCTION slow_delete()",
+	} {
+		if _, err := f.owner.Exec(t.Context(), sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var wg sync.WaitGroup
+	for _, in := range []auth.NewSession{
+		{UserID: bob, Previous: annToken},
+		{UserID: ann, Previous: bobToken},
+	} {
+		wg.Go(func() {
+			if _, _, err := f.sessions.Create(t.Context(), in); err != nil {
+				t.Errorf("Create: %v", err)
+			}
+		})
+	}
+	wg.Wait()
+}
+
 func TestSession_02AC06_SignOutEndsTheSession(t *testing.T) {
 	f := newFixture(t)
 	user := f.member()
