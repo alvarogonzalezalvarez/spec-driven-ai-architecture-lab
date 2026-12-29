@@ -176,8 +176,10 @@ func (s *SignIn) StartCode(ctx context.Context, b Browser, address string, langu
 		}
 
 		if !send {
-			// A live code of this browser for the same address stays usable.
-			if hasPrevious && previous.Purpose == purpose && previous.Address == address {
+			// A live code of this browser for the same address stays usable, with
+			// its own purpose: a sign-in code asked for before a link came to
+			// wait still only signs in.
+			if hasPrevious && signsIn(previous.Purpose) && previous.Address == address {
 				_, err := q.LiveLoginCodeAddress(ctx, sqlcgen.LiveLoginCodeAddressParams{
 					FlowID: previous.id(), Purpose: previous.Purpose, Now: timestamp(now), MaxAttempts: maxCodeAttempts,
 				})
