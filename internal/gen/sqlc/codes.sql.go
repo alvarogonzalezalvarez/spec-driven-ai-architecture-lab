@@ -11,6 +11,35 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countAddEmailSends = `-- name: CountAddEmailSends :one
+SELECT
+    count(*) AS total_day,
+    count(*) FILTER (WHERE user_id = $1::uuid) AS user_day,
+    count(*) FILTER (WHERE address = $2) AS address_day
+FROM code_sends
+WHERE kind = 'add_email' AND sent_at > $3
+`
+
+type CountAddEmailSendsParams struct {
+	UserID   pgtype.UUID
+	Address  string
+	SinceDay pgtype.Timestamptz
+}
+
+type CountAddEmailSendsRow struct {
+	TotalDay   int64
+	UserDay    int64
+	AddressDay int64
+}
+
+// The sends of the add-email budget in the last 24 hours.
+func (q *Queries) CountAddEmailSends(ctx context.Context, arg CountAddEmailSendsParams) (CountAddEmailSendsRow, error) {
+	row := q.db.QueryRow(ctx, countAddEmailSends, arg.UserID, arg.Address, arg.SinceDay)
+	var i CountAddEmailSendsRow
+	err := row.Scan(&i.TotalDay, &i.UserDay, &i.AddressDay)
+	return i, err
+}
+
 const countFreshSends = `-- name: CountFreshSends :one
 SELECT
     count(*) AS total_day,

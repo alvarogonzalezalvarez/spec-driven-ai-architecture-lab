@@ -311,7 +311,8 @@ func (s *SignIn) emailProof(
 		return failed(owner.UserID), nil
 	case known:
 		opened, err := s.sessions.open(ctx, q, NewSession{
-			UserID: identity.UserID, FreshAt: verifiedAt, UserAgent: b.UserAgent, Previous: b.Session,
+			UserID: identity.UserID, Issuer: emailIssuer, Subject: address,
+			FreshAt: verifiedAt, UserAgent: b.UserAgent, Previous: b.Session,
 		})
 		if errors.Is(err, ErrNoSession) {
 			return failed(identity.UserID), nil

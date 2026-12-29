@@ -29,8 +29,14 @@ const (
 	maxFreshPerUser    = 20
 	maxFreshCodesADay  = 50
 
-	sendSignIn = "sign_in"
-	sendFresh  = "fresh"
+	// So do add-email codes.
+	maxAddEmailPerUser    = 5
+	maxAddEmailPerAddress = 3
+	maxAddEmailCodesADay  = 20
+
+	sendSignIn   = "sign_in"
+	sendFresh    = "fresh"
+	sendAddEmail = "add_email"
 
 	limitGlobal     = "global per day"
 	limitInvitation = "per invitation"
@@ -99,6 +105,27 @@ func reachedFreshLimit(ctx context.Context, q *sqlcgen.Queries, v Viewer, now ti
 		return "per user, day", nil
 	case sent.SessionDay >= maxFreshPerSession:
 		return "per session, day", nil
+	}
+	return "", nil
+}
+
+// reachedAddEmailLimit is reachedLimit for an add-email code.
+func reachedAddEmailLimit(
+	ctx context.Context, q *sqlcgen.Queries, user pgtype.UUID, address string, now time.Time,
+) (string, error) {
+	sent, err := q.CountAddEmailSends(ctx, sqlcgen.CountAddEmailSendsParams{
+		UserID: user, Address: address, SinceDay: timestamp(now.Add(-day)),
+	})
+	if err != nil {
+		return "", fmt.Errorf("count sends: %w", err)
+	}
+	switch {
+	case sent.TotalDay >= maxAddEmailCodesADay:
+		return limitGlobal, nil
+	case sent.UserDay >= maxAddEmailPerUser:
+		return "per user, day", nil
+	case sent.AddressDay >= maxAddEmailPerAddress:
+		return "per address, day", nil
 	}
 	return "", nil
 }

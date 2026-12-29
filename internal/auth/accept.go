@@ -125,11 +125,12 @@ func (s *SignIn) Accept(ctx context.Context, b Browser, displayName string) (aut
 			// In the same transaction: an acceptance never commits without the
 			// session that it promises.
 			opened, err = s.sessions.open(ctx, q, NewSession{
-				UserID: done.userID, MembershipID: done.membershipID, UserAgent: b.UserAgent,
+				UserID: done.userID, Issuer: pending.Issuer, Subject: pending.Subject,
+				MembershipID: done.membershipID, UserAgent: b.UserAgent,
 				Previous: b.Session, FreshAt: pending.verifiedAt(),
 			})
 			if errors.Is(err, ErrNoSession) {
-				// Disabled since its identity was looked up.
+				// Disabled, or without that identity, since it was looked up.
 				return refusal{authv1.Outcome_OUTCOME_FAILED, done.userID}
 			}
 			return err
