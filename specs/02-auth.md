@@ -46,11 +46,12 @@ In the two services below, messages of `SESSION`, `FRESH` and `ADMIN` methods ar
 
 | RPC | Access | Purpose |
 |---|---|---|
-| `GetSignInOptions` | PUBLIC | Whether Google is configured; whether the browser is an embedded webview (and then the "open in browser" link); whether an invitation is pending, and its family name only with a session or a verified proof; the address of a pending code; the pending step (`JOIN` or `CONFIRM_LINK`), if any |
-| `StartGoogleLogin` | PUBLIC | Sets `__Host-oidc`, returns the authorization URL |
+| `GetSignInOptions` | PUBLIC | Whether Google is configured; whether the browser is an embedded webview (and then the "open in browser" links, section 3); the name Google gave, only while the pending step is `JOIN`; whether an invitation is pending, and its family name only with a session or a verified proof; the address of a pending code; the pending step (`JOIN` or `CONFIRM_LINK`), if any |
+| `StartGoogleLogin` | PUBLIC | Sets `__Host-oidc`, returns the authorization URL, which always asks Google for its account chooser (`prompt=select_account`) |
 | `StartEmailCode` | PUBLIC | Sign-in code, or the code that confirms a link at sign-in (sent to the address of the pending proof, not to one in the request). Sets `__Host-otp` |
 | `VerifyEmailCode` | PUBLIC | Returns an `Outcome` (section 3, "Outcome of a proof") |
 | `AcceptInvitation`, `RejectInvitation` | PUBLIC | Accepting needs `__Host-invite` and either a session or a `__Host-pending` proof, and takes the display name the person types (trimmed, 1–80 characters, no control characters). It returns an `Outcome`: `SIGNED_IN` when they joined |
+| `CancelPendingStep` | PUBLIC | "Use another account": deletes `__Host-pending` and `__Host-otp` and keeps the invitation |
 | `GetViewer` | SESSION | Own memberships, active family, identities, address, freshness |
 | `SignOut`, `SwitchFamily` | SESSION | |
 | `StartFreshLogin`, `VerifyFreshLogin` | SESSION | |
@@ -81,8 +82,8 @@ All are `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/` with the `__Host-` prefix
 
 Clearing:
 - `__Host-invite`: on acceptance, on rejection and when found invalid or expired.
-- `__Host-otp`: when its code is verified.
-- `__Host-pending`: on acceptance, rejection or linking, and whenever a session is created. A Google callback of a flow of the browser replaces or deletes it, and so do an acceptance of a Google proof that ends in `FAILED` and a refused link.
+- `__Host-otp`: when its code is verified, and by `CancelPendingStep`.
+- `__Host-pending`: on acceptance, rejection or linking, by `CancelPendingStep`, and whenever a session is created. A Google callback of a flow of the browser replaces or deletes it, and so do an acceptance of a Google proof that ends in `FAILED` and a refused link.
 - `SignOut` clears all three.
 - A session takes precedence over a pending proof. `RejectInvitation` only clears cookies: the invitation stays usable.
 
@@ -159,6 +160,7 @@ A Google callback or a verified code is a **proof**. The first rule that matches
 - For a known identity, row 1 looks only at its own user: the sign-in of a user whose Google address became that of a disabled user still succeeds ("Google changes a known user's address", below).
 - Each Google callback of a flow of the browser replaces `__Host-pending` or deletes it, so that an old proof does not outlive what the person did next.
 - The address rules (3–5) come before the invitation rule, so an existing member is not told to get an invitation. This reveals nothing to a stranger: whoever gets there has proved the address.
+- `CancelPendingStep` drops a link or a join that waits, so that a person who chose the wrong account can start again without losing the invitation. It writes nothing in the database.
 - A link that waits to be confirmed, like a join, is ignored when there is a session. Verifying its code needs the pending proof, the code's flow and the code to be of one address, and looks again: if by then the address has no owner, or the owner is disabled or has a Google identity, or the `subject` is taken, the outcome is `FAILED`, the code is consumed, nothing else is written and `__Host-pending` is deleted.
 - Acceptance consumes the invitation, creates the rows and opens the session in one transaction. It re-checks the invitation, the identity and the address, so a change since the proof cannot create a second user for an address.
 - The re-check can end in `USE_GOOGLE` or `FAILED` (a Google proof whose address is now someone else's gets `FAILED`, and `__Host-pending` is deleted); without a pending invitation the answer is `NEEDS_INVITATION`. None of the three writes anything.
@@ -210,6 +212,8 @@ The rows are the values of one enum, `Outcome`: `FAILED` (1), `SIGNED_IN` (2), `
 ### Embedded webviews
 - Detected by the server from `User-Agent`: `; wv)`, `FBAN/`, `FBAV/`, `Instagram`, `Line/`, `WhatsApp`, or iPhone/iPad without `Safari/`. A heuristic; the manual matrix (section 8) judges it.
 - The Google button is hidden, the token stays in the address bar, and the page offers "open in browser" (Android `intent://`, iOS instructions), a link to copy and the email code.
+- The link is `PUBLIC_BASE_URL` followed by `/invite/{token}` when the browser holds a pending invitation, with the token read from `__Host-invite`, else by `/`. The server returns it only to a webview; to one whose `User-Agent` also contains `Android` it returns its `intent://` form too.
+- The `intent://` form is the link with `intent` as its scheme, followed by `#Intent;scheme={scheme of the link};action=android.intent.action.VIEW;S.browser_fallback_url={the link, percent-encoded};end`. It names no package, so Android picks the default browser.
 
 ### Languages
 - The interface and the emails exist in Spanish and English. The SPA takes the browser's preferred language if it is one of them, else Spanish; a switch on every page changes it, and the choice is kept on the device (`localStorage`).
@@ -309,6 +313,8 @@ Approved with the spec. 1–4 settle the gaps in ADR-003's follow-ups.
 - **AC-46** Given each outcome of the outcome table, when the SPA receives it, then it shows that outcome's page with the next action.
 - **AC-47** Given the test stack, when Playwright joins with an invitation, reloads and signs out, by each pathway, then every step succeeds.
 - **AC-48** Given a browser that prefers English or Spanish, when the SPA first loads, then it uses that language, else Spanish; and when the user switches, then every page changes, the choice survives a reload and code requests carry it.
+- **AC-65** Given a link or a join that waits, when the person chooses to use another account, then `__Host-pending` and `__Host-otp` are deleted, the database is unchanged and a pending invitation stays usable; and every Google sign-in asks for the account chooser.
+- **AC-66** Given a browser that is not a webview, when `GetSignInOptions` answers, then it holds no "open in browser" link; given a webview, then the links have the form of section 3 ("Embedded webviews"); and the name Google gave is returned only while the pending step is `JOIN`.
 
 The health status of spec 01 (AC-16, AC-19) stays on `/`.
 
@@ -365,6 +371,8 @@ Test names carry the spec and AC, for example `TestSession_02AC04_IdleTimeout` a
 | AC-34, AC-36, AC-37, AC-38, AC-39, AC-40 | integration | `internal/server` |
 | AC-42, AC-43, AC-45, AC-46, AC-48 | Vitest | `web/` |
 | AC-44 | unit (Go, the `User-Agent` list) and Vitest | `internal/auth`, `web/` |
+| AC-66 | integration | `internal/server` |
+| AC-65 | unit (the authorization request); integration; Vitest for the UI | `internal/auth`, `internal/server`, `web/` |
 | AC-47 | e2e | `web/e2e` (`mise run e2e`, local only) |
 | AC-49, AC-50, AC-51, AC-52, AC-53, AC-54, AC-55, AC-56, AC-57, AC-58 | integration; Vitest for the UI | `internal/auth`, `web/` |
 | AC-59, AC-60, AC-64 | integration; Vitest for the UI | `internal/family`, `web/` |
