@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -48,16 +50,18 @@ type SignIn struct {
 	invites  *Invites
 	logger   *slog.Logger
 	now      func() time.Time
+	// baseURL is PUBLIC_BASE_URL, without a trailing slash.
+	baseURL string
 }
 
 // NewSignIn returns the pathways. key is CODE_HMAC_KEY; google is nil when
-// Google sign-in is off.
+// Google sign-in is off; baseURL is PUBLIC_BASE_URL.
 func NewSignIn(
-	pool *pgxpool.Pool, sealer *Sealer, key []byte, mailer CodeSender, google *Google,
+	baseURL string, pool *pgxpool.Pool, sealer *Sealer, key []byte, mailer CodeSender, google *Google,
 	sessions *Sessions, invites *Invites, logger *slog.Logger, now func() time.Time,
 ) *SignIn {
 	return &SignIn{
-		pool: pool, sealer: sealer, key: key, mailer: mailer, google: google,
+		baseURL: baseURL, pool: pool, sealer: sealer, key: key, mailer: mailer, google: google,
 		sessions: sessions, invites: invites, logger: logger, now: now,
 	}
 }
@@ -167,6 +171,12 @@ type Options struct {
 	FamilyName  string
 	CodeAddress string
 	PendingStep authv1.PendingStep
+	// The links out of a webview; both empty for a real browser.
+	EmbeddedWebview  bool
+	OpenInBrowserURL string
+	AndroidIntentURL string
+	// SuggestedName is only set while the pending step is JOIN.
+	SuggestedName string
 }
 
 // Options answers GetSignInOptions.
@@ -198,6 +208,18 @@ func (s *SignIn) Options(ctx context.Context, b Browser) (Options, []*http.Cooki
 	// Without an invitation that can still be accepted there is no next step.
 	case pendingProof.Step == stepJoin && pending:
 		out.PendingStep = authv1.PendingStep_PENDING_STEP_JOIN
+		out.SuggestedName = pendingProof.Name
+	}
+	if embeddedWebview(b.UserAgent) {
+		out.EmbeddedWebview = true
+		// The token leaves its cookie only for this link (ADR-003).
+		out.OpenInBrowserURL = s.baseURL + "/"
+		if pending {
+			out.OpenInBrowserURL += "invite/" + url.PathEscape(s.inviteToken(b))
+		}
+		if strings.Contains(b.UserAgent, "Android") {
+			out.AndroidIntentURL = androidIntent(out.OpenInBrowserURL)
+		}
 	}
 	return out, cookies, nil
 }

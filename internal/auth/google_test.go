@@ -71,7 +71,7 @@ func claim(name string, value any) func(*googleFixture, *string, url.Values) {
 	return func(f *googleFixture, _ *string, _ url.Values) { f.idp.Claims = map[string]any{name: value} }
 }
 
-func TestGoogle_02AC35_AFlowProvesTheSubjectAndTheVerifiedAddress(t *testing.T) {
+func TestGoogle_02AC35_02AC65_AFlowProvesTheSubjectAndTheVerifiedAddress(t *testing.T) {
 	f := newGoogleFixture(t)
 	authURL, cookie, err := f.google.Start(t.Context(), "/account?tab=1")
 	if err != nil {
@@ -82,7 +82,7 @@ func TestGoogle_02AC35_AFlowProvesTheSubjectAndTheVerifiedAddress(t *testing.T) 
 		t.Fatal(err)
 	}
 	q := u.Query()
-	if q.Get("scope") != "openid email profile" || q.Has("access_type") || q.Has("prompt") ||
+	if q.Get("scope") != "openid email profile" || q.Has("access_type") || q.Get("prompt") != "select_account" ||
 		q.Get("redirect_uri") != redirectURL || q.Get("nonce") == "" || q.Get("state") == "" {
 		t.Errorf("authorization request = %v", q)
 	}
@@ -290,7 +290,7 @@ func TestGoogle_02AC28_AFlowOfAnotherPurposeSignsNobodyIn(t *testing.T) {
 func TestGoogle_02AC31_WithoutAClientGoogleSignInIsOff(t *testing.T) {
 	logger := slog.New(slog.DiscardHandler)
 	sealer := newGoogleFixture(t).google.sealer
-	signIn := NewSignIn(nil, sealer, nil, nil, nil, nil, nil, logger, time.Now)
+	signIn := NewSignIn("", nil, sealer, nil, nil, nil, nil, nil, logger, time.Now)
 
 	if _, _, err := signIn.StartGoogle(t.Context(), "/"); !errors.Is(err, ErrGoogleOff) {
 		t.Errorf("start: %v", err)

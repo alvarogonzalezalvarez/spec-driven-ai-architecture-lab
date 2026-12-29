@@ -119,7 +119,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger, stder
 			RedirectURL: cfg.PublicBaseURL + auth.GoogleCallbackPath,
 		}, sealer, time.Now)
 	}
-	signIn := auth.NewSignIn(pool, sealer, cfg.CodeHMACKeyBytes(), sender, google, sessions, invites, logger, time.Now)
+	signIn := auth.NewSignIn(cfg.PublicBaseURL, pool, sealer, cfg.CodeHMACKeyBytes(), sender, google, sessions, invites, logger, time.Now)
 	handler := server.NewHandler(server.Deps{
 		Health:   health.NewService(pinger, logger),
 		Auth:     auth.NewService(sessions, signIn, logger),

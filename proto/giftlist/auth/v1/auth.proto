@@ -105,6 +105,23 @@ message GetSignInOptionsResponse {
   PendingStep pending_step = 4;
   // Signing in with Google is configured.
   bool google_enabled = 5;
+  // The browser is embedded in another app, where Google is not offered.
+  bool embedded_webview = 6;
+  // Only to a webview: the link to open in a real browser, which carries the
+  // pending invitation, if any.
+  string open_in_browser_url = 7;
+  // Only to an Android webview: the same link as an intent:// URL.
+  string android_intent_url = 8;
+  // The name Google gave, only while the pending step is JOIN.
+  string suggested_name = 9;
+}
+
+message CancelPendingStepRequest {
+  option (giftlist.options.v1.audience) = AUDIENCE_PUBLIC;
+}
+
+message CancelPendingStepResponse {
+  option (giftlist.options.v1.audience) = AUDIENCE_PUBLIC;
 }
 
 message StartGoogleLoginRequest {
@@ -212,6 +229,11 @@ service AuthService {
   }
   // Forgets the invitation in this browser. It stays usable.
   rpc RejectInvitation(RejectInvitationRequest) returns (RejectInvitationResponse) {
+    option (giftlist.options.v1.access) = ACCESS_PUBLIC;
+  }
+  // "Use another account": drops the proof and the code that this browser
+  // holds. It keeps the invitation.
+  rpc CancelPendingStep(CancelPendingStepRequest) returns (CancelPendingStepResponse) {
     option (giftlist.options.v1.access) = ACCESS_PUBLIC;
   }
   // Who the session belongs to.
