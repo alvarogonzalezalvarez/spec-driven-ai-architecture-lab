@@ -27,10 +27,6 @@ Engineering work that is known but not yet done. This file only points: each ite
   Source: `followAddress` in [`internal/auth/googlesignin.go`](../internal/auth/googlesignin.go).
   Why: it updates a user's address under that lock, and a writer without it can interleave.
   Trigger: slices E and F of spec 02.
-- **TanStack Router.** Add it at the version that the ADR-002 version policy gives at that time.
-  Source: the slice B implementation decisions of [spec 01](../specs/01-walking-skeleton.md) (TanStack Router not added); [ADR-002](adr/002-technology-stack.md).
-  Why: slice B has one page and uses TanStack Query only.
-  Trigger: slice D of [spec 02](../specs/02-auth.md), the first with more than one page.
 
 ## Deployment and operations
 

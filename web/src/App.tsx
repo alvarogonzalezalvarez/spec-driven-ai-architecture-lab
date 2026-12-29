@@ -1,58 +1,38 @@
 import type { Transport } from "@connectrpc/connect";
-import { TransportProvider, useQuery } from "@connectrpc/connect-query";
+import { TransportProvider } from "@connectrpc/connect-query";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { type RouterHistory, RouterProvider } from "@tanstack/react-router";
 import { useState } from "react";
-import {
-  HealthService,
-  ServingStatus,
-} from "./gen/giftlist/health/v1/health_pb";
+import { I18nProvider } from "./i18n";
+import { LeaveContext } from "./leave";
+import { createAppRouter } from "./router";
 
-// An explicit switch instead of the generated enum's reverse mapping, so the
-// text on the page does not depend on how the enum is emitted.
-function label(status: ServingStatus): string {
-  switch (status) {
-    case ServingStatus.SERVING:
-      return "SERVING";
-    case ServingStatus.NOT_SERVING:
-      return "NOT_SERVING";
-    default:
-      return "UNKNOWN";
-  }
+type Props = {
+  transport: Transport;
+  // The browser's own when absent.
+  history?: RouterHistory;
+  queryClient?: QueryClient;
+  leave?: () => void;
+};
+
+// retry is off on purpose: the health indicator must show a failure immediately,
+// and a refused session must not be asked again with backoff.
+function newQueryClient() {
+  return new QueryClient({ defaultOptions: { queries: { retry: false } } });
 }
 
-function HealthStatus() {
-  const { data, isPending, isError } = useQuery(HealthService.method.check);
-  if (isPending) {
-    return <p>Checking…</p>;
-  }
-  if (isError) {
-    // The error detail is not rendered: the page shows that the check failed,
-    // not why.
-    return <p>Health check failed</p>;
-  }
-  return (
-    <>
-      <p>Service: {label(data.status)}</p>
-      <p>Database: {label(data.database)}</p>
-    </>
-  );
-}
-
-export function App({ transport }: { transport: Transport }) {
-  // One client per mounted App, so nothing is cached across mounts. retry is
-  // off on purpose: the health indicator must show a failure immediately, not
-  // after the default retries with backoff.
-  const [queryClient] = useState(
-    () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
-  );
-  return (
+export function App({ transport, history, queryClient, leave }: Props) {
+  // One client and router per mounted App, so nothing is cached across mounts.
+  const [client] = useState(() => queryClient ?? newQueryClient());
+  const [router] = useState(() => createAppRouter(history));
+  const content = (
     <TransportProvider transport={transport}>
-      <QueryClientProvider client={queryClient}>
-        <main>
-          <h1>Giftlist</h1>
-          <HealthStatus />
-        </main>
+      <QueryClientProvider client={client}>
+        <I18nProvider>
+          <RouterProvider router={router} />
+        </I18nProvider>
       </QueryClientProvider>
     </TransportProvider>
   );
+  return leave ? <LeaveContext value={leave}>{content}</LeaveContext> : content;
 }
