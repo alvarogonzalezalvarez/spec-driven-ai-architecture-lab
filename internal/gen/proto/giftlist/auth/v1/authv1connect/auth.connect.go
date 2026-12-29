@@ -38,6 +38,9 @@ const (
 	// AuthServiceGetSignInOptionsProcedure is the fully-qualified name of the AuthService's
 	// GetSignInOptions RPC.
 	AuthServiceGetSignInOptionsProcedure = "/giftlist.auth.v1.AuthService/GetSignInOptions"
+	// AuthServiceStartGoogleLoginProcedure is the fully-qualified name of the AuthService's
+	// StartGoogleLogin RPC.
+	AuthServiceStartGoogleLoginProcedure = "/giftlist.auth.v1.AuthService/StartGoogleLogin"
 	// AuthServiceStartEmailCodeProcedure is the fully-qualified name of the AuthService's
 	// StartEmailCode RPC.
 	AuthServiceStartEmailCodeProcedure = "/giftlist.auth.v1.AuthService/StartEmailCode"
@@ -63,6 +66,8 @@ const (
 type AuthServiceClient interface {
 	// What the sign-in page can offer this browser.
 	GetSignInOptions(context.Context, *connect.Request[v1.GetSignInOptionsRequest]) (*connect.Response[v1.GetSignInOptionsResponse], error)
+	// Begins signing in with Google; fails with FailedPrecondition if it is off.
+	StartGoogleLogin(context.Context, *connect.Request[v1.StartGoogleLoginRequest]) (*connect.Response[v1.StartGoogleLoginResponse], error)
 	// Emails a code, if the address may get one.
 	StartEmailCode(context.Context, *connect.Request[v1.StartEmailCodeRequest]) (*connect.Response[v1.StartEmailCodeResponse], error)
 	// Checks the code that this browser asked for.
@@ -95,6 +100,12 @@ func NewAuthServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			httpClient,
 			baseURL+AuthServiceGetSignInOptionsProcedure,
 			connect.WithSchema(authServiceMethods.ByName("GetSignInOptions")),
+			connect.WithClientOptions(opts...),
+		),
+		startGoogleLogin: connect.NewClient[v1.StartGoogleLoginRequest, v1.StartGoogleLoginResponse](
+			httpClient,
+			baseURL+AuthServiceStartGoogleLoginProcedure,
+			connect.WithSchema(authServiceMethods.ByName("StartGoogleLogin")),
 			connect.WithClientOptions(opts...),
 		),
 		startEmailCode: connect.NewClient[v1.StartEmailCodeRequest, v1.StartEmailCodeResponse](
@@ -145,6 +156,7 @@ func NewAuthServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 // authServiceClient implements AuthServiceClient.
 type authServiceClient struct {
 	getSignInOptions *connect.Client[v1.GetSignInOptionsRequest, v1.GetSignInOptionsResponse]
+	startGoogleLogin *connect.Client[v1.StartGoogleLoginRequest, v1.StartGoogleLoginResponse]
 	startEmailCode   *connect.Client[v1.StartEmailCodeRequest, v1.StartEmailCodeResponse]
 	verifyEmailCode  *connect.Client[v1.VerifyEmailCodeRequest, v1.VerifyEmailCodeResponse]
 	acceptInvitation *connect.Client[v1.AcceptInvitationRequest, v1.AcceptInvitationResponse]
@@ -157,6 +169,11 @@ type authServiceClient struct {
 // GetSignInOptions calls giftlist.auth.v1.AuthService.GetSignInOptions.
 func (c *authServiceClient) GetSignInOptions(ctx context.Context, req *connect.Request[v1.GetSignInOptionsRequest]) (*connect.Response[v1.GetSignInOptionsResponse], error) {
 	return c.getSignInOptions.CallUnary(ctx, req)
+}
+
+// StartGoogleLogin calls giftlist.auth.v1.AuthService.StartGoogleLogin.
+func (c *authServiceClient) StartGoogleLogin(ctx context.Context, req *connect.Request[v1.StartGoogleLoginRequest]) (*connect.Response[v1.StartGoogleLoginResponse], error) {
+	return c.startGoogleLogin.CallUnary(ctx, req)
 }
 
 // StartEmailCode calls giftlist.auth.v1.AuthService.StartEmailCode.
@@ -198,6 +215,8 @@ func (c *authServiceClient) SwitchFamily(ctx context.Context, req *connect.Reque
 type AuthServiceHandler interface {
 	// What the sign-in page can offer this browser.
 	GetSignInOptions(context.Context, *connect.Request[v1.GetSignInOptionsRequest]) (*connect.Response[v1.GetSignInOptionsResponse], error)
+	// Begins signing in with Google; fails with FailedPrecondition if it is off.
+	StartGoogleLogin(context.Context, *connect.Request[v1.StartGoogleLoginRequest]) (*connect.Response[v1.StartGoogleLoginResponse], error)
 	// Emails a code, if the address may get one.
 	StartEmailCode(context.Context, *connect.Request[v1.StartEmailCodeRequest]) (*connect.Response[v1.StartEmailCodeResponse], error)
 	// Checks the code that this browser asked for.
@@ -226,6 +245,12 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 		AuthServiceGetSignInOptionsProcedure,
 		svc.GetSignInOptions,
 		connect.WithSchema(authServiceMethods.ByName("GetSignInOptions")),
+		connect.WithHandlerOptions(opts...),
+	)
+	authServiceStartGoogleLoginHandler := connect.NewUnaryHandler(
+		AuthServiceStartGoogleLoginProcedure,
+		svc.StartGoogleLogin,
+		connect.WithSchema(authServiceMethods.ByName("StartGoogleLogin")),
 		connect.WithHandlerOptions(opts...),
 	)
 	authServiceStartEmailCodeHandler := connect.NewUnaryHandler(
@@ -274,6 +299,8 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 		switch r.URL.Path {
 		case AuthServiceGetSignInOptionsProcedure:
 			authServiceGetSignInOptionsHandler.ServeHTTP(w, r)
+		case AuthServiceStartGoogleLoginProcedure:
+			authServiceStartGoogleLoginHandler.ServeHTTP(w, r)
 		case AuthServiceStartEmailCodeProcedure:
 			authServiceStartEmailCodeHandler.ServeHTTP(w, r)
 		case AuthServiceVerifyEmailCodeProcedure:
@@ -299,6 +326,10 @@ type UnimplementedAuthServiceHandler struct{}
 
 func (UnimplementedAuthServiceHandler) GetSignInOptions(context.Context, *connect.Request[v1.GetSignInOptionsRequest]) (*connect.Response[v1.GetSignInOptionsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("giftlist.auth.v1.AuthService.GetSignInOptions is not implemented"))
+}
+
+func (UnimplementedAuthServiceHandler) StartGoogleLogin(context.Context, *connect.Request[v1.StartGoogleLoginRequest]) (*connect.Response[v1.StartGoogleLoginResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("giftlist.auth.v1.AuthService.StartGoogleLogin is not implemented"))
 }
 
 func (UnimplementedAuthServiceHandler) StartEmailCode(context.Context, *connect.Request[v1.StartEmailCodeRequest]) (*connect.Response[v1.StartEmailCodeResponse], error) {

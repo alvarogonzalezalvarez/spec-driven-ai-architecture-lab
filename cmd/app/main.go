@@ -112,12 +112,20 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger, stder
 	}
 	sessions := auth.NewSessions(pool, logger, time.Now)
 	invites := auth.NewInvites(pool, sealer, logger, time.Now)
-	signIn := auth.NewSignIn(pool, sealer, cfg.CodeHMACKeyBytes(), sender, sessions, invites, logger, time.Now)
+	var google *auth.Google
+	if cfg.GoogleEnabled() {
+		google = auth.NewGoogle(auth.GoogleConfig{
+			ClientID: cfg.GoogleClientID, ClientSecret: cfg.GoogleClientSecret, Issuer: cfg.OIDCIssuer,
+			RedirectURL: cfg.PublicBaseURL + auth.GoogleCallbackPath,
+		}, sealer, time.Now)
+	}
+	signIn := auth.NewSignIn(pool, sealer, cfg.CodeHMACKeyBytes(), sender, google, sessions, invites, logger, time.Now)
 	handler := server.NewHandler(server.Deps{
 		Health:   health.NewService(pinger, logger),
 		Auth:     auth.NewService(sessions, signIn, logger),
 		Sessions: sessions,
 		Invites:  invites,
+		Google:   signIn,
 		Logger:   logger,
 		Static:   web.Dist(),
 

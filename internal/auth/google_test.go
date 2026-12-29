@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"log/slog"
+	"net/http"
 	"net/url"
 	"strings"
 	"testing"
@@ -283,4 +285,22 @@ func TestGoogle_02AC28_AFlowOfAnotherPurposeSignsNobodyIn(t *testing.T) {
 	refusedFlow(t, "no purpose", "another purpose", func(f *googleFixture, c *string, q url.Values) {
 		*c = f.google.flowCookie(oidcFlow{State: q.Get("state")}).Value
 	})
+}
+
+func TestGoogle_02AC31_WithoutAClientGoogleSignInIsOff(t *testing.T) {
+	logger := slog.New(slog.DiscardHandler)
+	sealer := newGoogleFixture(t).google.sealer
+	signIn := NewSignIn(nil, sealer, nil, nil, nil, nil, nil, logger, time.Now)
+
+	if _, _, err := signIn.StartGoogle(t.Context(), "/"); !errors.Is(err, ErrGoogleOff) {
+		t.Errorf("start: %v", err)
+	}
+	options, _, err := signIn.Options(t.Context(), Browser{})
+	if err != nil || options.GoogleEnabled {
+		t.Errorf("options = %+v, %v", options, err)
+	}
+	location, cookies := signIn.GoogleCallback(t.Context(), http.Header{}, url.Values{"code": {"c"}})
+	if location != "/sign-in?outcome=failed" || len(cookies) != 1 || cookies[0].Name != OIDCCookie {
+		t.Errorf("callback to %q with %v", location, cookies)
+	}
 }

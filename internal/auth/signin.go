@@ -32,25 +32,28 @@ type CodeSender interface {
 	SendCode(mail.Code)
 }
 
-// SignIn is the sign-in pathways of spec 02: the emailed code for now.
+// SignIn is the sign-in pathways of spec 02: the emailed code and Google.
 type SignIn struct {
-	pool     *pgxpool.Pool
-	sealer   *Sealer
-	key      []byte
-	mailer   CodeSender
+	pool   *pgxpool.Pool
+	sealer *Sealer
+	key    []byte
+	mailer CodeSender
+	// google is nil when Google sign-in is off.
+	google   *Google
 	sessions *Sessions
 	invites  *Invites
 	logger   *slog.Logger
 	now      func() time.Time
 }
 
-// NewSignIn returns the pathways. key is CODE_HMAC_KEY.
+// NewSignIn returns the pathways. key is CODE_HMAC_KEY; google is nil when
+// Google sign-in is off.
 func NewSignIn(
-	pool *pgxpool.Pool, sealer *Sealer, key []byte, mailer CodeSender,
+	pool *pgxpool.Pool, sealer *Sealer, key []byte, mailer CodeSender, google *Google,
 	sessions *Sessions, invites *Invites, logger *slog.Logger, now func() time.Time,
 ) *SignIn {
 	return &SignIn{
-		pool: pool, sealer: sealer, key: key, mailer: mailer,
+		pool: pool, sealer: sealer, key: key, mailer: mailer, google: google,
 		sessions: sessions, invites: invites, logger: logger, now: now,
 	}
 }
@@ -58,8 +61,8 @@ func NewSignIn(
 // Browser is what a request brings: the values of its sign-in cookies, empty
 // when absent, and its User-Agent.
 type Browser struct {
-	Session, Invite, OTP, Pending string
-	UserAgent                     string
+	Session, Invite, OTP, Pending, OIDC string
+	UserAgent                           string
 }
 
 func browserOf(h http.Header) Browser {
@@ -73,7 +76,7 @@ func browserOf(h http.Header) Browser {
 	}
 	return Browser{
 		Session: value(SessionCookie), Invite: value(InviteCookie), OTP: value(OTPCookie),
-		Pending: value(PendingCookie), UserAgent: r.UserAgent(),
+		Pending: value(PendingCookie), OIDC: value(OIDCCookie), UserAgent: r.UserAgent(),
 	}
 }
 
@@ -84,11 +87,18 @@ type proof struct {
 	Subject string `json:"s"`
 	Address string `json:"a"`
 	Name    string `json:"n,omitempty"`
-	// VerifiedAt is when the code was verified, in Unix seconds.
-	VerifiedAt int64 `json:"t"`
+	// VerifiedAt is when a code was verified, in Unix seconds; zero for Google.
+	VerifiedAt int64 `json:"t,omitempty"`
 }
 
-func (p proof) verifiedAt() time.Time { return time.Unix(p.VerifiedAt, 0) }
+// verifiedAt is zero when no code was verified, so that the session is not
+// fresh.
+func (p proof) verifiedAt() time.Time {
+	if p.VerifiedAt == 0 {
+		return time.Time{}
+	}
+	return time.Unix(p.VerifiedAt, 0)
+}
 
 func (s *SignIn) openProof(value string) (proof, bool) {
 	var p proof
@@ -146,6 +156,7 @@ func (s *SignIn) session(ctx context.Context, b Browser) (Viewer, bool, error) {
 
 // Options is what the sign-in page can offer a browser.
 type Options struct {
+	GoogleEnabled     bool
 	InvitationPending bool
 	// FamilyName is only set with a session or a verified proof.
 	FamilyName  string
@@ -155,7 +166,7 @@ type Options struct {
 
 // Options answers GetSignInOptions.
 func (s *SignIn) Options(ctx context.Context, b Browser) (Options, []*http.Cookie, error) {
-	var out Options
+	out := Options{GoogleEnabled: s.google != nil}
 	_, signedIn, err := s.session(ctx, b)
 	if err != nil {
 		return out, nil, err

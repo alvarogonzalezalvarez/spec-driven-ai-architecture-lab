@@ -148,8 +148,28 @@ func (s *Service) GetSignInOptions(
 		InvitationPending:    options.InvitationPending,
 		InvitationFamilyName: options.FamilyName,
 		CodeAddress:          options.CodeAddress,
+		GoogleEnabled:        options.GoogleEnabled,
 		PendingStep:          options.PendingStep,
 	}, cookies), nil
+}
+
+// StartGoogleLogin begins signing in with Google and sends the flow cookie.
+func (s *Service) StartGoogleLogin(
+	ctx context.Context,
+	req *connect.Request[authv1.StartGoogleLoginRequest],
+) (*connect.Response[authv1.StartGoogleLoginResponse], error) {
+	location, cookie, err := s.signIn.StartGoogle(ctx, req.Msg.GetReturnTo())
+	switch {
+	case errors.Is(err, ErrGoogleOff):
+		return nil, connect.NewError(connect.CodeFailedPrecondition, ErrGoogleOff)
+	case errors.Is(err, ErrGoogleUnavailable):
+		s.logger.WarnContext(ctx, "sign-in failed", "pathway", providerGoogle, "cause", err.Error())
+		return nil, connect.NewError(connect.CodeUnavailable, ErrGoogleUnavailable)
+	case err != nil:
+		return nil, s.fail(ctx, "start google login", err)
+	}
+	return withCookies(&authv1.StartGoogleLoginResponse{AuthorizationUrl: location},
+		[]*http.Cookie{cookie}), nil
 }
 
 // StartEmailCode emails a code if the address may get one. The answer does not
@@ -229,7 +249,7 @@ func provider(p string) authv1.Provider {
 	switch p {
 	case providerEmail:
 		return authv1.Provider_PROVIDER_EMAIL
-	case "google":
+	case providerGoogle:
 		return authv1.Provider_PROVIDER_GOOGLE
 	default:
 		return authv1.Provider_PROVIDER_UNSPECIFIED
