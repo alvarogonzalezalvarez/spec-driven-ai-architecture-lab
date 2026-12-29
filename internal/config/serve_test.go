@@ -198,3 +198,67 @@ func TestConfig_02AC26_PrintingNeverShowsTheMailSettings(t *testing.T) {
 		t.Errorf("a mail setting was printed: %s", out)
 	}
 }
+
+func TestConfig_02AC31_AnotherIssuerIsOnlyForLoopback(t *testing.T) {
+	const mock = "http://mock-oauth2:8080/default"
+	err := requireServe(t, serveVars(map[string]string{"OIDC_ISSUER": mock}))
+	if err == nil || !strings.Contains(err.Error(), "OIDC_ISSUER") || strings.Contains(err.Error(), "mock-oauth2") {
+		t.Errorf("another issuer on a public origin: err = %v, want a refusal naming OIDC_ISSUER", err)
+	}
+	local := map[string]string{"OIDC_ISSUER": mock, "PUBLIC_BASE_URL": "http://localhost:8080"}
+	if err := requireServe(t, serveVars(local)); err != nil {
+		t.Errorf("another issuer on loopback: %v", err)
+	}
+	for _, issuer := range []string{"", "https://accounts.google.com"} {
+		if err := requireServe(t, serveVars(map[string]string{"OIDC_ISSUER": issuer})); err != nil {
+			t.Errorf("%q on a public origin: %v", issuer, err)
+		}
+	}
+}
+
+func TestConfig_GoogleSettingsAreNamedNotEchoed(t *testing.T) {
+	const local = "http://localhost:8080"
+	for name, tc := range map[string]struct {
+		variable string
+		vars     map[string]string
+	}{
+		"secret alone":    {"GOOGLE_CLIENT_ID", map[string]string{"GOOGLE_CLIENT_SECRET": "s3cr3t"}},
+		"ID alone":        {"GOOGLE_CLIENT_SECRET", map[string]string{"GOOGLE_CLIENT_ID": "s3cr3t"}},
+		"no scheme":       {"OIDC_ISSUER", map[string]string{"OIDC_ISSUER": "s3cr3t", "PUBLIC_BASE_URL": local}},
+		"another scheme":  {"OIDC_ISSUER", map[string]string{"OIDC_ISSUER": "ftp://s3cr3t", "PUBLIC_BASE_URL": local}},
+		"no host":         {"OIDC_ISSUER", map[string]string{"OIDC_ISSUER": "https:///s3cr3t", "PUBLIC_BASE_URL": local}},
+		"user in the URL": {"OIDC_ISSUER", map[string]string{"OIDC_ISSUER": "http://s3cr3t@idp", "PUBLIC_BASE_URL": local}},
+		"a query":         {"OIDC_ISSUER", map[string]string{"OIDC_ISSUER": "http://idp?s3cr3t", "PUBLIC_BASE_URL": local}},
+		"a fragment":      {"OIDC_ISSUER", map[string]string{"OIDC_ISSUER": "http://idp#s3cr3t", "PUBLIC_BASE_URL": local}},
+		"an empty port":   {"OIDC_ISSUER", map[string]string{"OIDC_ISSUER": "http://s3cr3t:", "PUBLIC_BASE_URL": local}},
+		"port too high":   {"OIDC_ISSUER", map[string]string{"OIDC_ISSUER": "http://s3cr3t:99999", "PUBLIC_BASE_URL": local}},
+	} {
+		err := requireServe(t, serveVars(tc.vars))
+		if err == nil || !strings.Contains(err.Error(), tc.variable) {
+			t.Errorf("%s: err = %v, want an error naming %s", name, err, tc.variable)
+			continue
+		}
+		if strings.Contains(err.Error(), "s3cr3t") {
+			t.Errorf("%s: the error echoes the value: %v", name, err)
+		}
+	}
+}
+
+func TestConfig_GoogleIsOffWithoutItsSettingsAndTheyAreNeverPrinted(t *testing.T) {
+	off, err := config.Load(env(serveVars(nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	on, err := config.Load(env(serveVars(map[string]string{
+		"GOOGLE_CLIENT_ID": "s3cr3t-id", "GOOGLE_CLIENT_SECRET": "s3cr3t-secret",
+	})))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if off.GoogleEnabled() || !on.GoogleEnabled() || off.OIDCIssuer != config.GoogleIssuer {
+		t.Errorf("enabled = %t and %t, default issuer = %q", off.GoogleEnabled(), on.GoogleEnabled(), off.OIDCIssuer)
+	}
+	if out := on.String() + on.LogValue().String(); strings.Contains(out, "s3cr3t") {
+		t.Errorf("a Google setting was printed: %s", out)
+	}
+}

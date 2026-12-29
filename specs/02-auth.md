@@ -108,7 +108,7 @@ Added to the table of spec 01:
 | `TRUSTED_PROXY_CIDR` | serve | Peers whose `CF-Connecting-IP` is trusted; empty (default) ignores the header |
 | `SMTP_ADDR`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` | serve | Mail relay (from slice B). Username and password are optional and go together |
 | `SMTP_ALLOW_PLAINTEXT` | serve | `true` only for local development; otherwise STARTTLS is required |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | serve | Optional: without both, Google sign-in is off (from slice C) |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | serve | Optional: without both, Google sign-in is off; `serve` refuses one without the other (from slice C) |
 | `OIDC_ISSUER` | serve | Default `https://accounts.google.com`; only test profiles set it |
 
 - `serve` fails on a missing required value or an invalid value, optional ones included, naming the variable and no value.

@@ -82,6 +82,10 @@ services:
       # The peers whose CF-Connecting-IP is trusted, such as a tunnel connector;
       # empty ignores the header.
       TRUSTED_PROXY_CIDR: ${TRUSTED_PROXY_CIDR:-}
+      # A Google OAuth client; without both, Google sign-in is off. There is no
+      # default: pass a throwaway test client only, never a production secret.
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
     depends_on:
       db:
         condition: service_healthy
