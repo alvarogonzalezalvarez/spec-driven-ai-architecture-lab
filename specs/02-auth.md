@@ -82,7 +82,7 @@ All are `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/` with the `__Host-` prefix
 Clearing:
 - `__Host-invite`: on acceptance, on rejection and when found invalid or expired.
 - `__Host-otp`: when its code is verified.
-- `__Host-pending`: on acceptance, rejection or linking, and whenever a session is created. A Google callback of a flow of the browser replaces or deletes it, and so does a refused acceptance of a Google proof.
+- `__Host-pending`: on acceptance, rejection or linking, and whenever a session is created. A Google callback of a flow of the browser replaces or deletes it, and so do a refused acceptance of a Google proof and a refused link.
 - `SignOut` clears all three.
 - A session takes precedence over a pending proof. `RejectInvitation` only clears cookies: the invitation stays usable.
 
@@ -159,6 +159,7 @@ A Google callback or a verified code is a **proof**. The first rule that matches
 - For a known identity, row 1 looks only at its own user: the sign-in of a user whose Google address became that of a disabled user still succeeds ("Google changes a known user's address", below).
 - Each Google callback of a flow of the browser replaces `__Host-pending` or deletes it, so that an old proof does not outlive what the person did next.
 - The address rules (3–5) come before the invitation rule, so an existing member is not told to get an invitation. This reveals nothing to a stranger: whoever gets there has proved the address.
+- A link that waits to be confirmed, like a join, is ignored when there is a session. Verifying its code needs the pending proof, the code's flow and the code to be of one address, and looks again: if by then the address has no owner, or the owner is disabled or has a Google identity, or the `subject` is taken, the outcome is `FAILED`, the code is consumed, nothing else is written and `__Host-pending` is deleted.
 - Acceptance consumes the invitation, creates the rows and opens the session in one transaction. It re-checks the invitation, the identity and the address, so a change since the proof cannot create a second user for an address.
 - The re-check can end in `USE_GOOGLE` or `FAILED` (a Google proof whose address is now someone else's gets `FAILED`, and `__Host-pending` is deleted); without a pending invitation the answer is `NEEDS_INVITATION`. None of the three writes anything.
 - A user who is already a member of the family is told so (`AlreadyExists`), and the invitation is not consumed.

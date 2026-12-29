@@ -71,6 +71,8 @@ func (s *SignIn) Accept(ctx context.Context, b Browser, displayName string) (aut
 		return none, nil, err
 	}
 	pending, proved := s.openProof(b.Pending)
+	// A proof that waits for a link to be confirmed joins nobody.
+	proved = proved && pending.Step == stepJoin
 	if !signedIn && !proved {
 		return none, nil, ErrNoProof
 	}

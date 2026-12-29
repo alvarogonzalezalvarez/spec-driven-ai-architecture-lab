@@ -265,19 +265,28 @@ func TestGoogle_02AC31_AnUnreachableProviderLeavesEmailSignInWorking(t *testing.
 	}
 }
 
-// Until linking exists, an unknown Google account with the address of a user
-// gets nothing: rows 1, 3 and 4 fail closed.
+// An unknown Google account with the address of a user gets no session and
+// writes nothing: rows 1, 3 and 4.
 func TestGoogle_02AC36_TheAddressOfAUserGivesNoAccess(t *testing.T) {
 	f := newSignInFixture(t)
 	before := f.count(t, everyRow)
-	for _, email := range []string{"ann@example.com", "gil@example.com", "dee@example.com"} {
+	for email, tc := range map[string]struct {
+		want  string
+		proof bool
+	}{
+		"ann@example.com": {want: "confirm_link", proof: true},
+		"gil@example.com": {want: "ask_operator"},
+		"dee@example.com": {want: "failed"},
+		"dan@example.com": {want: "failed"},
+	} {
 		for _, invited := range []bool{false, true} {
 			b := f.browser()
 			if invited {
 				b = f.invited(t)
 			}
 			got := b.google(t, person{sub: "stranger", email: email})
-			if got != outcomePage("failed") || b.cookies[auth.SessionCookie] != "" || b.cookies[auth.PendingCookie] != "" {
+			if got != outcomePage(tc.want) || b.cookies[auth.SessionCookie] != "" ||
+				(b.cookies[auth.PendingCookie] != "") != tc.proof {
 				t.Errorf("%s, invited %t: %q, cookies %v", email, invited, got, b.cookies)
 			}
 		}
@@ -523,5 +532,275 @@ func TestGoogle_02AC38_AnAddressTakenMidSignInIsNotStored(t *testing.T) {
 	}
 	if n := f.count(t, "SELECT count(*) FROM sessions"); n != 1 {
 		t.Errorf("%d sessions, want the one of the second try", n)
+	}
+}
+
+// annAtGoogle is a Google account, unknown to the app, of the address of ann's
+// email identity.
+var annAtGoogle = person{sub: "sub-ann", email: "Ann@Example.com"}
+
+const (
+	googleIdentities = "SELECT count(*) FROM identities WHERE provider = 'google'"
+	sessionCount     = "SELECT count(*) FROM sessions"
+)
+
+// newClient is a browser of a client of its own, so that the send limits of one
+// do not reach the others.
+func (f *signInFixture) newClient() *browser {
+	f.clients++
+	b := f.browser()
+	b.ip = fmt.Sprintf("192.0.2.%d", f.clients)
+	return b
+}
+
+// linking is a browser that waits to confirm the link of annAtGoogle, with the
+// code that was mailed for it.
+func (f *signInFixture) linking(t *testing.T) (*browser, string) {
+	t.Helper()
+	b := f.newClient()
+	if got := b.google(t, annAtGoogle); got != outcomePage("confirm_link") {
+		t.Fatalf("sent to %q", got)
+	}
+	return b, b.askCode(t, "")
+}
+
+func TestGoogle_02AC36_AnOwnerWithBothIdentitiesMayStillUseACode(t *testing.T) {
+	f := newSignInFixture(t)
+	f.exec(t, `INSERT INTO identities (user_id, provider, issuer, subject, verified_email)
+		SELECT user_id, 'google', 'https://accounts.google.com', 'ann-google', 'ann@example.com'
+		FROM identities WHERE subject = 'ann@example.com'`)
+	b := f.browser()
+	if got := b.google(t, annAtGoogle); got != outcomePage("ask_operator_or_code") || b.cookies[auth.PendingCookie] != "" {
+		t.Errorf("sent to %q, cookies %v", got, b.cookies)
+	}
+}
+
+func TestGoogle_02AC37_AConfirmedLinkSignsInWithBoth(t *testing.T) {
+	f := newSignInFixture(t)
+	before := f.count(t, googleIdentities)
+	b := f.browser()
+	b.google(t, annAtGoogle)
+	if o := b.options(t); o.GetPendingStep() != authv1.PendingStep_PENDING_STEP_CONFIRM_LINK {
+		t.Errorf("options = %v", o)
+	}
+	// The address of the request is not looked at.
+	code := b.askCode(t, "someone.else@example.com")
+	if mails := f.mails.sent(); mails[len(mails)-1].To != "ann@example.com" {
+		t.Errorf("mailed to %q", mails[len(mails)-1].To)
+	}
+	if f.count(t, googleIdentities) != before || f.count(t, sessionCount) != 0 {
+		t.Error("linked before the code was verified")
+	}
+	got, err := b.verify(t.Context(), code)
+	if err != nil || got != authv1.Outcome_OUTCOME_SIGNED_IN {
+		t.Fatalf("verify: %v, %v", got, err)
+	}
+	if b.cookies[auth.PendingCookie] != "" || b.cookies[auth.OTPCookie] != "" {
+		t.Errorf("cookies = %v", b.cookies)
+	}
+	v := b.viewer(t)
+	if len(v.GetIdentities()) != 2 || v.GetFreshUntil() == nil {
+		t.Errorf("viewer = %v", v)
+	}
+	if !strings.Contains(f.logs.String(), "google linked") || strings.Contains(f.logs.String(), "@example.com") {
+		t.Errorf("logs = %s", f.logs.String())
+	}
+	if to := f.browser().google(t, annAtGoogle); to != "/" {
+		t.Errorf("the next Google sign-in went to %q", to)
+	}
+}
+
+func TestGoogle_02AC37_NothingElseLinks(t *testing.T) {
+	f := newSignInFixture(t)
+	f.exec(t, `WITH u AS (INSERT INTO users DEFAULT VALUES RETURNING id),
+		a AS (INSERT INTO verified_addresses (address, user_id) SELECT 'bob@example.com', id FROM u),
+		m AS (INSERT INTO memberships (user_id, family_id, role, display_name)
+			SELECT u.id, f.id, 'member', 'Bob' FROM u, families f)
+		INSERT INTO identities (user_id, provider, issuer, subject, verified_email)
+		SELECT id, 'email', 'urn:giftlist:email-otp', 'bob@example.com', 'bob@example.com' FROM u`)
+	before := f.count(t, everyRow)
+
+	for name, attempt := range map[string]func() (*browser, string){
+		"a wrong code": func() (*browser, string) {
+			b, code := f.linking(t)
+			return b, wrong(code)
+		},
+		"a sign-in code": func() (*browser, string) {
+			signIn := f.newClient().askCode(t, "ann@example.com")
+			b, code := f.linking(t)
+			if signIn == code {
+				signIn = wrong(code)
+			}
+			return b, signIn
+		},
+		"a session": func() (*browser, string) {
+			b, code := f.linking(t)
+			other := f.newClient()
+			other.google(t, gil)
+			f.exec(t, "UPDATE sessions SET user_agent = 'other'")
+			b.cookies[auth.SessionCookie] = other.cookies[auth.SessionCookie]
+			return b, code
+		},
+		"no proof": func() (*browser, string) {
+			b, code := f.linking(t)
+			delete(b.cookies, auth.PendingCookie)
+			return b, code
+		},
+		"a proof of another address": func() (*browser, string) {
+			b, code := f.linking(t)
+			if got := b.google(t, person{sub: "sub-bob", email: "bob@example.com"}); got != outcomePage("confirm_link") {
+				t.Fatalf("the second proof: %q", got)
+			}
+			return b, code
+		},
+	} {
+		b, code := attempt()
+		sessions := f.count(t, sessionCount)
+		_, err := b.verify(t.Context(), code)
+		refused(t, name, err)
+		if f.count(t, everyRow) != before || f.count(t, sessionCount) != sessions {
+			t.Fatalf("%s: something was written", name)
+		}
+	}
+
+	// Without the code there is nothing to accept either.
+	f.exec(t, "DELETE FROM sessions")
+	b := f.invited(t)
+	b.google(t, annAtGoogle)
+	if _, err := b.accept(t.Context(), "Ann"); connect.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Errorf("accept with a link proof: %v", err)
+	}
+	if f.count(t, everyRow) != before || f.count(t, sessionCount) != 0 {
+		t.Error("accepting wrote something")
+	}
+}
+
+func TestGoogle_02AC37_AChangeSinceTheProofIsRefused(t *testing.T) {
+	for name, change := range map[string]string{
+		"owner disabled": `UPDATE users SET disabled_at = now() WHERE id =
+			(SELECT user_id FROM identities WHERE subject = 'ann@example.com')`,
+		"owner linked": `INSERT INTO identities (user_id, provider, issuer, subject, verified_email)
+			SELECT user_id, 'google', 'https://accounts.google.com', 'another', NULL
+			FROM identities WHERE subject = 'ann@example.com'`,
+		"address released": `DELETE FROM identities WHERE subject = 'ann@example.com';
+			DELETE FROM verified_addresses WHERE address = 'ann@example.com'`,
+		"subject taken": `UPDATE identities SET subject = 'sub-ann' WHERE subject = 'gil@example.com'`,
+	} {
+		f := newSignInFixture(t)
+		b, code := f.linking(t)
+		f.exec(t, change)
+		before := f.count(t, everyRow)
+		got, err := b.verify(t.Context(), code)
+		if err != nil || got != authv1.Outcome_OUTCOME_FAILED {
+			t.Errorf("%s: %v, %v", name, got, err)
+		}
+		if f.count(t, everyRow) != before || f.count(t, sessionCount) != 0 || b.cookies[auth.PendingCookie] != "" {
+			t.Errorf("%s: something stayed: %v", name, b.cookies)
+		}
+		if f.count(t, "SELECT count(*) FROM login_codes") != 0 {
+			t.Errorf("%s: the code is still there", name)
+		}
+	}
+}
+
+func TestGoogle_02AC37_ALinkCodeUsesTheSignInBudgetOnly(t *testing.T) {
+	f := newSignInFixture(t)
+	b := f.invited(t)
+	b.google(t, annAtGoogle)
+	b.askCode(t, "")
+	b.askCode(t, "")
+	for query, want := range map[string]int{
+		"SELECT count(*) FROM code_sends WHERE kind = 'sign_in' AND address = 'ann@example.com'": 2,
+		"SELECT count(*) FROM login_codes WHERE purpose = 'link'":                                1,
+		"SELECT codes_sent FROM invitations":                                                     0,
+	} {
+		if got := f.count(t, query); got != want {
+			t.Errorf("%s = %d, want %d", query, got, want)
+		}
+	}
+}
+
+// A session takes precedence over a pending link.
+func TestGoogle_02AC37_ASignedInBrowserAsksForItsOwnAddress(t *testing.T) {
+	f := newSignInFixture(t)
+	b := f.browser()
+	if got := b.google(t, gil); got != "/" {
+		t.Fatalf("sent to %q", got)
+	}
+	b.google(t, annAtGoogle)
+	b.askCode(t, "ann@example.com")
+	if n := f.count(t, "SELECT count(*) FROM login_codes WHERE purpose = 'sign_in'"); n != 1 {
+		t.Errorf("%d sign-in codes", n)
+	}
+}
+
+// A sign-in code asked for before the link proof is of its own flow: it signs
+// in by email and links nothing.
+func TestGoogle_02AC37_ASignInCodeLinksNothing(t *testing.T) {
+	f := newSignInFixture(t)
+	before := f.count(t, googleIdentities)
+	b := f.browser()
+	code := b.askCode(t, "ann@example.com")
+	if got := b.google(t, annAtGoogle); got != outcomePage("confirm_link") {
+		t.Fatalf("sent to %q", got)
+	}
+	got, err := b.verify(t.Context(), code)
+	if err != nil || got != authv1.Outcome_OUTCOME_SIGNED_IN || f.count(t, googleIdentities) != before {
+		t.Errorf("verify: %v, %v; %d Google identities", got, err, f.count(t, googleIdentities))
+	}
+}
+
+func TestGoogle_02AC37_ADisabledOwnerIsSentNoCode(t *testing.T) {
+	f := newSignInFixture(t)
+	b, _ := f.linking(t)
+	f.exec(t, `UPDATE users SET disabled_at = now() WHERE id =
+		(SELECT user_id FROM identities WHERE subject = 'ann@example.com')`)
+	sends := f.count(t, "SELECT count(*) FROM code_sends")
+	if b.sends(t, "") || f.count(t, "SELECT count(*) FROM code_sends") != sends || b.cookies[auth.OTPCookie] == "" {
+		t.Errorf("a code was sent or counted; cookies %v", b.cookies)
+	}
+}
+
+// The subject is taken while the link is being written: it hits the unique
+// constraint, tries again and refuses.
+func TestGoogle_02AC37_ASubjectTakenMidLinkIsRefused(t *testing.T) {
+	f := newSignInFixture(t)
+	b, code := f.linking(t)
+
+	tx, err := f.owner.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	if _, err := tx.Exec(t.Context(), `WITH u AS (INSERT INTO users DEFAULT VALUES RETURNING id)
+		INSERT INTO identities (user_id, provider, issuer, subject)
+		SELECT id, 'google', 'https://accounts.google.com', 'sub-ann' FROM u`); err != nil {
+		t.Fatal(err)
+	}
+
+	var outcome authv1.Outcome
+	done := make(chan error, 1)
+	go func() {
+		var err error
+		outcome, err = b.verify(t.Context(), code)
+		done <- err
+	}()
+	// Commit only once the link waits for this transaction.
+	for waiting := 0; waiting == 0; {
+		if err := tx.QueryRow(t.Context(), "SELECT count(*) FROM pg_locks WHERE NOT granted").Scan(&waiting); err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case err := <-done:
+			t.Fatalf("verified without waiting: %v, %v", outcome, err)
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+	if err := tx.Commit(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := <-done; err != nil || outcome != authv1.Outcome_OUTCOME_FAILED || f.count(t, sessionCount) != 0 {
+		t.Errorf("verify: %v, %v", outcome, err)
 	}
 }
