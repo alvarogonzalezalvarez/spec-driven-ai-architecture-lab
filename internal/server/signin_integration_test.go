@@ -115,6 +115,15 @@ func newSignInFixture(t *testing.T) *signInFixture {
 // provider.
 func newSignInFixtureAt(t *testing.T, issuer string) *signInFixture {
 	t.Helper()
+	return newSignInFixtureWith(t, issuer, fakeoidc.New)
+}
+
+// newSignInFixtureWith is the fixture with the Google pathway of issuer. fake
+// stands in for the provider; nil means a real one listens there.
+func newSignInFixtureWith(
+	t *testing.T, issuer string, fake func(*testing.T, string, func() time.Time) *fakeoidc.Provider,
+) *signInFixture {
+	t.Helper()
 	d := testdb.Start(t)
 	if err := migrate.Run(t.Context(), d.OwnerDSN(), "up", io.Discard); err != nil {
 		t.Fatalf("migrate up: %v", err)
@@ -155,10 +164,14 @@ func newSignInFixtureAt(t *testing.T, issuer string) *signInFixture {
 	logger := slog.New(slog.NewJSONHandler(f.logs, nil))
 	sessions := auth.NewSessions(pool, logger, f.clock)
 	invites := auth.NewInvites(pool, sealer, logger, f.clock)
-	f.idp = fakeoidc.New(t, issuer, f.clock)
+	var providerClient *http.Client
+	if fake != nil {
+		f.idp = fake(t, issuer, f.clock)
+		providerClient = f.idp.Client()
+	}
 	google := auth.NewGoogle(auth.GoogleConfig{
 		ClientID: fakeoidc.ClientID, ClientSecret: fakeoidc.ClientSecret, Issuer: issuer,
-		RedirectURL: "https://app.example.test" + auth.GoogleCallbackPath, HTTPClient: f.idp.Client(),
+		RedirectURL: "https://app.example.test" + auth.GoogleCallbackPath, HTTPClient: providerClient,
 	}, sealer, f.clock)
 	signIn := auth.NewSignIn(pool, sealer, []byte(codeKey), f.mails, google, sessions, invites, logger, f.clock)
 	ts := httptest.NewServer(server.NewHandler(server.Deps{
