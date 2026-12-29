@@ -55,7 +55,7 @@ func viewer(ctx context.Context) (Viewer, error) {
 // GetViewer returns the caller's families and the freshness of the session.
 func (s *Service) GetViewer(
 	ctx context.Context,
-	_ *connect.Request[authv1.GetViewerRequest],
+	req *connect.Request[authv1.GetViewerRequest],
 ) (*connect.Response[authv1.GetViewerResponse], error) {
 	v, err := viewer(ctx)
 	if err != nil {
@@ -69,13 +69,9 @@ func (s *Service) GetViewer(
 	if err != nil {
 		return nil, s.fail(ctx, "list identities", err)
 	}
-	res := &authv1.GetViewerResponse{ActiveFamilyId: v.FamilyID.String()}
+	res := &authv1.GetViewerResponse{ActiveFamilyId: v.FamilyID.String(), Address: freshAddress(identities)}
 	for _, i := range identities {
 		res.Identities = append(res.Identities, &authv1.Identity{Provider: provider(i.Provider), Email: i.Email})
-		// The email identity's address wins over Google's.
-		if i.Email != "" && (res.Address == "" || i.Provider == providerEmail) {
-			res.Address = i.Email
-		}
 	}
 	for _, m := range memberships {
 		res.Memberships = append(res.Memberships, &authv1.Membership{
@@ -89,6 +85,8 @@ func (s *Service) GetViewer(
 	if until, fresh := v.FreshUntil(s.now()); fresh {
 		res.FreshUntil = timestamppb.New(until)
 	}
+	purpose, address := s.signIn.PendingCode(v, browserOf(req.Header()))
+	res.PendingCodePurpose, res.PendingCodeAddress = codePurpose(purpose), address
 	return connect.NewResponse(res), nil
 }
 
@@ -133,6 +131,48 @@ func (s *Service) SwitchFamily(
 	res := connect.NewResponse(&authv1.SwitchFamilyResponse{})
 	setCookie(res.Header(), NewSessionCookie(token, left))
 	return res, nil
+}
+
+// StartFreshLogin emails a code to the viewer's own address.
+func (s *Service) StartFreshLogin(
+	ctx context.Context,
+	req *connect.Request[authv1.StartFreshLoginRequest],
+) (*connect.Response[authv1.StartFreshLoginResponse], error) {
+	v, err := viewer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	cookies, err := s.signIn.StartFresh(ctx, v, browserOf(req.Header()), language(req.Msg.GetLocale()))
+	switch {
+	case errors.Is(err, ErrNoAddress):
+		return nil, connect.NewError(connect.CodeFailedPrecondition, ErrNoAddress)
+	case errors.Is(err, ErrNoSession):
+		return nil, connect.NewError(connect.CodeUnauthenticated, errSignIn)
+	case err != nil:
+		return nil, s.fail(ctx, "start fresh login", err)
+	}
+	return withCookies(&authv1.StartFreshLoginResponse{}, cookies), nil
+}
+
+// VerifyFreshLogin checks that code and makes the session fresh.
+func (s *Service) VerifyFreshLogin(
+	ctx context.Context,
+	req *connect.Request[authv1.VerifyFreshLoginRequest],
+) (*connect.Response[authv1.VerifyFreshLoginResponse], error) {
+	v, err := viewer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	cookies, err := s.signIn.VerifyFresh(ctx, v, browserOf(req.Header()), req.Msg.GetCode())
+	switch {
+	case errors.Is(err, ErrCode):
+		return nil, connect.NewError(connect.CodeInvalidArgument, ErrCode)
+	case errors.Is(err, ErrNoSession):
+		return nil, connect.NewError(connect.CodeUnauthenticated, errSignIn)
+	case err != nil:
+		return nil, s.fail(ctx, "verify fresh login", err)
+	}
+	return withCookies(&authv1.VerifyFreshLoginResponse{}, cookies), nil
 }
 
 // GetSignInOptions says what the sign-in page can offer this browser.
@@ -183,11 +223,7 @@ func (s *Service) StartEmailCode(
 	req *connect.Request[authv1.StartEmailCodeRequest],
 ) (*connect.Response[authv1.StartEmailCodeResponse], error) {
 	defer holdAnswer(ctx, time.Now())
-	language := mail.Spanish
-	if req.Msg.GetLocale() == authv1.Locale_LOCALE_EN {
-		language = mail.English
-	}
-	cookies, err := s.signIn.StartCode(ctx, browserOf(req.Header()), req.Msg.GetAddress(), language)
+	cookies, err := s.signIn.StartCode(ctx, browserOf(req.Header()), req.Msg.GetAddress(), language(req.Msg.GetLocale()))
 	switch {
 	case errors.Is(err, ErrAddress):
 		return nil, connect.NewError(connect.CodeInvalidArgument, ErrAddress)
@@ -249,6 +285,25 @@ func (s *Service) CancelPendingStep(
 ) (*connect.Response[authv1.CancelPendingStepResponse], error) {
 	return withCookies(&authv1.CancelPendingStepResponse{},
 		[]*http.Cookie{ClearCookie(PendingCookie), ClearCookie(OTPCookie)}), nil
+}
+
+// language is the language of an email.
+func language(l authv1.Locale) mail.Language {
+	if l == authv1.Locale_LOCALE_EN {
+		return mail.English
+	}
+	return mail.Spanish
+}
+
+func codePurpose(p string) authv1.CodePurpose {
+	switch p {
+	case purposeFresh:
+		return authv1.CodePurpose_CODE_PURPOSE_FRESH_LOGIN
+	case purposeAddEmail:
+		return authv1.CodePurpose_CODE_PURPOSE_ADD_EMAIL
+	default:
+		return authv1.CodePurpose_CODE_PURPOSE_UNSPECIFIED
+	}
 }
 
 func withCookies[T any](msg *T, cookies []*http.Cookie) *connect.Response[T] {

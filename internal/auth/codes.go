@@ -30,7 +30,10 @@ const (
 
 	purposeSignIn = "sign_in"
 	purposeLink   = "link"
-	flowIDBytes   = 16
+	// The codes of a session, bound to it.
+	purposeFresh    = "fresh"
+	purposeAddEmail = "add_email"
+	flowIDBytes     = 16
 )
 
 // ErrCode is every way a verification can fail: it never says which.
@@ -276,7 +279,7 @@ func (s *SignIn) issueCode(
 		return nil, err
 	}
 	if decision.limit != "" {
-		s.logLimit(ctx, decision.limit, decision.userID)
+		s.logLimit(ctx, decision.kind, decision.limit, decision.userID)
 	}
 	// After the commit, in the background: the response does not wait.
 	if decision.send {

@@ -11,6 +11,35 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countFreshSends = `-- name: CountFreshSends :one
+SELECT
+    count(*) AS total_day,
+    count(*) FILTER (WHERE user_id = $1::uuid) AS user_day,
+    count(*) FILTER (WHERE session_id = $2::uuid) AS session_day
+FROM code_sends
+WHERE kind = 'fresh' AND sent_at > $3
+`
+
+type CountFreshSendsParams struct {
+	UserID    pgtype.UUID
+	SessionID pgtype.UUID
+	SinceDay  pgtype.Timestamptz
+}
+
+type CountFreshSendsRow struct {
+	TotalDay   int64
+	UserDay    int64
+	SessionDay int64
+}
+
+// The sends of the fresh-login budget in the last 24 hours.
+func (q *Queries) CountFreshSends(ctx context.Context, arg CountFreshSendsParams) (CountFreshSendsRow, error) {
+	row := q.db.QueryRow(ctx, countFreshSends, arg.UserID, arg.SessionID, arg.SinceDay)
+	var i CountFreshSendsRow
+	err := row.Scan(&i.TotalDay, &i.UserDay, &i.SessionDay)
+	return i, err
+}
+
 const countLoginCodeAttempt = `-- name: CountLoginCodeAttempt :one
 UPDATE login_codes SET attempts = attempts + 1
 WHERE flow_id = $1

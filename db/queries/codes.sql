@@ -65,6 +65,15 @@ SELECT
 FROM code_sends
 WHERE kind = 'sign_in';
 
+-- name: CountFreshSends :one
+-- The sends of the fresh-login budget in the last 24 hours.
+SELECT
+    count(*) AS total_day,
+    count(*) FILTER (WHERE user_id = sqlc.arg(user_id)::uuid) AS user_day,
+    count(*) FILTER (WHERE session_id = sqlc.arg(session_id)::uuid) AS session_day
+FROM code_sends
+WHERE kind = 'fresh' AND sent_at > sqlc.arg(since_day);
+
 -- name: InsertCodeSend :exec
 INSERT INTO code_sends (kind, address, client, user_id, session_id, sent_at)
 VALUES (

@@ -280,6 +280,53 @@ func (s *Sessions) SwitchFamily(ctx context.Context, v Viewer, familyID string) 
 	return token, v.CreatedAt.Add(AbsoluteLifetime).Sub(s.now()), nil
 }
 
+// change runs fn and gives the viewer's session a new token, in one
+// transaction: under the user's lock and with the session row held, so that what
+// fn verifies or writes and the new ID commit together, and a session that ends
+// meanwhile changes nothing. freshAt, unless zero, becomes the time of the
+// session's last verified code. It returns the token and the remaining
+// lifetime.
+func (s *Sessions) change(
+	ctx context.Context, v Viewer, freshAt time.Time, fn func(*sqlcgen.Queries) error,
+) (string, time.Duration, error) {
+	token, hash := newToken()
+	err := s.inTx(ctx, func(q *sqlcgen.Queries) error {
+		if err := q.LockUserSessions(ctx, v.UserID); err != nil {
+			return fmt.Errorf("lock sessions: %w", err)
+		}
+		if err := lockSession(ctx, q, v); err != nil {
+			return err
+		}
+		if err := fn(q); err != nil {
+			return err
+		}
+		if _, err := q.RotateSession(ctx, sqlcgen.RotateSessionParams{
+			NewTokenHash: hash, MembershipID: v.MemberID, FreshAt: timestamp(freshAt),
+			ID: v.SessionID, OldTokenHash: v.tokenHash,
+		}); err != nil {
+			return fmt.Errorf("rotate session: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return "", 0, err
+	}
+	return token, v.CreatedAt.Add(AbsoluteLifetime).Sub(s.now()), nil
+}
+
+// lockSession holds the viewer's session until commit. ErrNoSession: it ended,
+// or got a new ID, since the request was authenticated.
+func lockSession(ctx context.Context, q *sqlcgen.Queries, v Viewer) error {
+	_, err := q.LockSession(ctx, sqlcgen.LockSessionParams{ID: v.SessionID, TokenHash: v.tokenHash})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNoSession
+	}
+	if err != nil {
+		return fmt.Errorf("lock session: %w", err)
+	}
+	return nil
+}
+
 // Membership is one family of a user.
 type Membership struct {
 	MemberID    pgtype.UUID
@@ -317,11 +364,15 @@ func (s *Sessions) Identities(ctx context.Context, v Viewer) ([]Identity, error)
 	if err != nil {
 		return nil, fmt.Errorf("list identities: %w", err)
 	}
+	return identitiesOf(rows), nil
+}
+
+func identitiesOf(rows []sqlcgen.ListIdentitiesRow) []Identity {
 	out := make([]Identity, len(rows))
 	for i, r := range rows {
 		out[i] = Identity{Provider: r.Provider, Email: r.VerifiedEmail.String}
 	}
-	return out, nil
+	return out
 }
 
 // ended logs the security event. It carries the user ID and no token.

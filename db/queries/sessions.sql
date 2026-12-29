@@ -73,11 +73,19 @@ RETURNING s.id, s.user_id, s.membership_id, m.family_id, m.role, s.created_at, s
 SELECT id FROM memberships
 WHERE user_id = sqlc.arg(user_id) AND family_id = sqlc.arg(family_id);
 
+-- name: LockSession :one
+-- Holds the session of a request until commit: it can neither end nor get a new
+-- ID meanwhile. Taken before its codes, which ending it deletes.
+SELECT id FROM sessions
+WHERE id = sqlc.arg(id) AND token_hash = sqlc.arg(token_hash)
+FOR UPDATE;
+
 -- name: RotateSession :execrows
 -- A new ID for the same session: created_at, and so the absolute lifetime,
--- stays.
+-- stays. A NULL fresh_at leaves it as it is.
 UPDATE sessions
-SET token_hash = sqlc.arg(new_token_hash), membership_id = sqlc.arg(membership_id)
+SET token_hash = sqlc.arg(new_token_hash), membership_id = sqlc.arg(membership_id),
+    fresh_at = coalesce(sqlc.narg(fresh_at), fresh_at)
 WHERE id = sqlc.arg(id) AND token_hash = sqlc.arg(old_token_hash);
 
 -- name: ListMemberships :many
