@@ -1,10 +1,12 @@
 import { useQuery } from "@connectrpc/connect-query";
+import { Link } from "@tanstack/react-router";
+import { AuthService } from "../gen/giftlist/auth/v1/auth_pb";
 import {
   HealthService,
   ServingStatus,
 } from "../gen/giftlist/health/v1/health_pb";
 import { useI18n } from "../i18n";
-import { useViewer } from "../session";
+import { useSession, useViewer } from "../session";
 
 // An explicit switch instead of the generated enum's reverse mapping, so the
 // text on the page does not depend on how the enum is emitted.
@@ -55,10 +57,33 @@ function Membership() {
   );
 }
 
+// The way in without a session, and to an invitation that waits.
+function Actions() {
+  const { t } = useI18n();
+  const { viewer, isPending } = useSession();
+  const options = useQuery(AuthService.method.getSignInOptions);
+  if (isPending) {
+    return null;
+  }
+  if (!viewer) {
+    return (
+      <p>
+        <Link to="/sign-in">{t.signIn}</Link>
+      </p>
+    );
+  }
+  return options.data?.invitationPending ? (
+    <p>
+      <Link to="/join">{t.pendingInvitation}</Link>
+    </p>
+  ) : null;
+}
+
 export function Home() {
   return (
     <>
       <Membership />
+      <Actions />
       <footer>
         <HealthStatus />
       </footer>

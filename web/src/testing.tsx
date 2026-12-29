@@ -59,13 +59,14 @@ export function renderAt(
     defaultOptions: { queries: { retry: false } },
   });
   const leave = vi.fn();
+  const assign = vi.fn();
   render(
     <App
       transport={transport}
       history={history}
       queryClient={queryClient}
-      leave={leave}
+      browser={{ leave, assign }}
     />,
   );
-  return { history, queryClient, leave };
+  return { history, queryClient, leave, assign };
 }

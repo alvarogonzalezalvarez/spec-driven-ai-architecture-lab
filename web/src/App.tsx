@@ -3,8 +3,8 @@ import { TransportProvider } from "@connectrpc/connect-query";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type RouterHistory, RouterProvider } from "@tanstack/react-router";
 import { useState } from "react";
+import { type Browser, BrowserContext } from "./browser";
 import { I18nProvider } from "./i18n";
-import { LeaveContext } from "./leave";
 import { createAppRouter } from "./router";
 
 type Props = {
@@ -12,7 +12,7 @@ type Props = {
   // The browser's own when absent.
   history?: RouterHistory;
   queryClient?: QueryClient;
-  leave?: () => void;
+  browser?: Browser;
 };
 
 // retry is off on purpose: the health indicator must show a failure immediately,
@@ -21,7 +21,7 @@ function newQueryClient() {
   return new QueryClient({ defaultOptions: { queries: { retry: false } } });
 }
 
-export function App({ transport, history, queryClient, leave }: Props) {
+export function App({ transport, history, queryClient, browser }: Props) {
   // One client and router per mounted App, so nothing is cached across mounts.
   const [client] = useState(() => queryClient ?? newQueryClient());
   const [router] = useState(() => createAppRouter(history));
@@ -34,5 +34,9 @@ export function App({ transport, history, queryClient, leave }: Props) {
       </QueryClientProvider>
     </TransportProvider>
   );
-  return leave ? <LeaveContext value={leave}>{content}</LeaveContext> : content;
+  return browser ? (
+    <BrowserContext value={browser}>{content}</BrowserContext>
+  ) : (
+    content
+  );
 }

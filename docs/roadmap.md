@@ -19,10 +19,6 @@ Engineering work that is known but not yet done. This file only points: each ite
   Source: [spec 02](../specs/02-auth.md), section 6; [ADR-003](adr/003-authentication-and-sessions.md), Follow-ups.
   Why: ADR-003 is Accepted and nothing implements it yet.
   Trigger: slice A of spec 02.
-- **A way out of a pending link in the sign-in page.** While a link waits to be confirmed, `StartEmailCode` ignores the typed address, so someone who chose the wrong Google account needs a way to drop it.
-  Source: [spec 02](../specs/02-auth.md), section 2 (`StartEmailCode`) and section 3 ("Outcome of a proof").
-  Why: without a session, only another Google sign-in, rejecting the invitation or waiting 30 minutes drops it.
-  Trigger: slice D of spec 02.
 - **Take the per-user lock in every writer of identities and addresses.**
   Source: `followAddress` in [`internal/auth/googlesignin.go`](../internal/auth/googlesignin.go).
   Why: it updates a user's address under that lock, and a writer without it can interleave.

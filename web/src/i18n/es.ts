@@ -7,6 +7,43 @@ export const es = {
   greeting: (name: string) => `Hola, ${name}`,
   family: (name: string) => `Familia: ${name}`,
   pageFailed: "Algo ha fallado. Recarga la página.",
+  signIn: "Entrar",
+  signInTitle: "Entra en Giftlist",
+  google: "Continuar con Google",
+  email: "Correo electrónico",
+  sendCode: "Enviarme un código",
+  codeSent: (address: string) =>
+    `Si ${address} puede recibir un código, lo hemos enviado. Caduca en 10 minutos.`,
+  code: "Código de 8 dígitos",
+  verify: "Comprobar el código",
+  resend: "Enviar otro código",
+  otherEmail: "Usar otro correo",
+  otherAccount: "Usar otra cuenta",
+  invalidAddress: "Esa dirección de correo no es válida.",
+  invalidCode: "El código no es válido o ha caducado.",
+  requestFailed: "No se ha podido completar. Inténtalo de nuevo.",
+  retry: "Reintentar",
+  loading: "Cargando…",
+  outcomeFailed: "No se ha podido iniciar sesión.",
+  outcomeAskOperator:
+    "Esta dirección ya está unida a otra cuenta de Google. Pide ayuda a quien administra la aplicación.",
+  outcomeAskOperatorOrCode:
+    "Esta dirección ya está unida a otra cuenta de Google. Puedes entrar con un código por correo o pedir ayuda a quien administra la aplicación.",
+  outcomeUseGoogle: "Esta dirección entra con Google.",
+  outcomeNeedsInvitation:
+    "Necesitas una invitación. Pídesela a quien administra tu familia.",
+  outcomeEmailUnverified:
+    "Google no ha verificado esa dirección. Entra con un código por correo.",
+  confirmLink:
+    "Ya tienes una cuenta con la dirección de tu cuenta de Google. Confirma con un código por correo para unirlas.",
+  joinTitle: (family: string) => `Únete a la familia ${family}`,
+  displayName: "Tu nombre en la familia",
+  accept: "Unirme",
+  reject: "No unirme",
+  invalidName: "El nombre debe tener entre 1 y 80 caracteres.",
+  alreadyMember: "Ya formas parte de esta familia.",
+  continue: "Continuar",
+  pendingInvitation: "Tienes una invitación pendiente",
   notFound: "Esta página no existe.",
   backHome: "Volver al inicio",
 };
