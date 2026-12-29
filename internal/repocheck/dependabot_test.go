@@ -87,6 +87,7 @@ func TestRepo_AC22_DependabotUpdates(t *testing.T) {
 		}},
 		{ecosystem: "docker-compose", directory: "/", ignore: []dependabotIgnore{
 			{Name: "postgres", UpdateTypes: []string{major}},
+			{Name: "navikt/mock-oauth2-server", UpdateTypes: []string{major}},
 		}},
 	}
 
