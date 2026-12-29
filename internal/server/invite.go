@@ -4,7 +4,9 @@ import (
 	"context"
 	"io/fs"
 	"net/http"
+	"net/url"
 	"path"
+	"slices"
 	"strings"
 )
 
@@ -15,20 +17,32 @@ const invitePattern = "GET /invite/{token...}"
 // inviteHeaders sets the headers of the invite page on the responses that
 // ServeMux writes itself for a path under /invite/: it answers "/invite//x" and
 // "/invite/x/." with a redirect whose Location carries the token, before any
-// handler runs. The path is cleaned both as sent, where "%2F" does not split a
-// segment, and decoded, where "%69nvite" is "invite".
+// handler runs.
 func inviteHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if underInvite(r.URL.EscapedPath()) || underInvite(r.URL.Path) {
+		if slices.ContainsFunc(cleanedPaths(r.URL), underInvite) {
 			setInviteHeaders(w.Header())
 		}
 		next.ServeHTTP(w, r)
 	})
 }
 
-func underInvite(p string) bool {
-	clean := path.Clean(p)
+func underInvite(clean string) bool {
 	return clean == "/invite" || strings.HasPrefix(clean, "/invite/")
+}
+
+// cleanedPaths are the ways a request's path can name a route once ServeMux has
+// cleaned it: as sent, where "%2F" does not split a segment; decoded, where
+// "%69nvite" is "invite"; and cleaned as sent and then decoded, which is what
+// the target of its redirect reads as.
+func cleanedPaths(u *url.URL) []string {
+	sent := path.Clean(u.EscapedPath())
+	out := []string{sent, path.Clean(u.Path)}
+	if decoded, err := url.PathUnescape(sent); err == nil {
+		// Cleaned again: a segment can decode to "..".
+		out = append(out, decoded, path.Clean(decoded))
+	}
+	return out
 }
 
 // setInviteHeaders: the URL carries the token, so Referer must never repeat it.
