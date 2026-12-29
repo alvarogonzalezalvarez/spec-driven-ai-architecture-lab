@@ -150,6 +150,10 @@ func (s *Service) GetSignInOptions(
 		CodeAddress:          options.CodeAddress,
 		GoogleEnabled:        options.GoogleEnabled,
 		PendingStep:          options.PendingStep,
+		EmbeddedWebview:      options.EmbeddedWebview,
+		OpenInBrowserUrl:     options.OpenInBrowserURL,
+		AndroidIntentUrl:     options.AndroidIntentURL,
+		SuggestedName:        options.SuggestedName,
 	}, cookies), nil
 }
 
@@ -235,6 +239,16 @@ func (s *Service) RejectInvitation(
 ) (*connect.Response[authv1.RejectInvitationResponse], error) {
 	return withCookies(&authv1.RejectInvitationResponse{},
 		[]*http.Cookie{ClearCookie(InviteCookie), ClearCookie(PendingCookie)}), nil
+}
+
+// CancelPendingStep drops the proof and the code of this browser, so that
+// another account can be used. The invitation stays.
+func (s *Service) CancelPendingStep(
+	context.Context,
+	*connect.Request[authv1.CancelPendingStepRequest],
+) (*connect.Response[authv1.CancelPendingStepResponse], error) {
+	return withCookies(&authv1.CancelPendingStepResponse{},
+		[]*http.Cookie{ClearCookie(PendingCookie), ClearCookie(OTPCookie)}), nil
 }
 
 func withCookies[T any](msg *T, cookies []*http.Cookie) *connect.Response[T] {

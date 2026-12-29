@@ -62,8 +62,9 @@ func TestAccess_02AC39_NothingGivesASessionWithoutAProof(t *testing.T) {
 	// as it can.
 	answers := map[string]int{
 		"AcceptInvitation": http.StatusUnauthorized, "Check": http.StatusOK,
-		"GetSignInOptions": http.StatusOK, "RejectInvitation": http.StatusOK,
-		"StartEmailCode": http.StatusOK, "StartGoogleLogin": http.StatusOK,
+		"CancelPendingStep": http.StatusOK, "GetSignInOptions": http.StatusOK,
+		"RejectInvitation": http.StatusOK,
+		"StartEmailCode":   http.StatusOK, "StartGoogleLogin": http.StatusOK,
 		"VerifyEmailCode": http.StatusBadRequest,
 	}
 	var public []string

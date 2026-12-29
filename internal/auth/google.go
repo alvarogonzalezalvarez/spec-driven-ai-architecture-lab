@@ -123,7 +123,9 @@ func (g *Google) Start(ctx context.Context, returnTo string) (string, *http.Cook
 	}
 	cookie := g.flowCookie(flow)
 	config := g.oauth(provider)
-	return config.AuthCodeURL(flow.State, oidc.Nonce(flow.Nonce), oauth2.S256ChallengeOption(flow.Verifier)), cookie, nil
+	return config.AuthCodeURL(flow.State, oidc.Nonce(flow.Nonce), oauth2.S256ChallengeOption(flow.Verifier),
+		// So that "use another account" does not sign the same one in again.
+		oauth2.SetAuthURLParam("prompt", "select_account")), cookie, nil
 }
 
 func (g *Google) flowCookie(flow oidcFlow) *http.Cookie {

@@ -53,6 +53,9 @@ const (
 	// AuthServiceRejectInvitationProcedure is the fully-qualified name of the AuthService's
 	// RejectInvitation RPC.
 	AuthServiceRejectInvitationProcedure = "/giftlist.auth.v1.AuthService/RejectInvitation"
+	// AuthServiceCancelPendingStepProcedure is the fully-qualified name of the AuthService's
+	// CancelPendingStep RPC.
+	AuthServiceCancelPendingStepProcedure = "/giftlist.auth.v1.AuthService/CancelPendingStep"
 	// AuthServiceGetViewerProcedure is the fully-qualified name of the AuthService's GetViewer RPC.
 	AuthServiceGetViewerProcedure = "/giftlist.auth.v1.AuthService/GetViewer"
 	// AuthServiceSignOutProcedure is the fully-qualified name of the AuthService's SignOut RPC.
@@ -77,6 +80,9 @@ type AuthServiceClient interface {
 	AcceptInvitation(context.Context, *connect.Request[v1.AcceptInvitationRequest]) (*connect.Response[v1.AcceptInvitationResponse], error)
 	// Forgets the invitation in this browser. It stays usable.
 	RejectInvitation(context.Context, *connect.Request[v1.RejectInvitationRequest]) (*connect.Response[v1.RejectInvitationResponse], error)
+	// "Use another account": drops the proof and the code that this browser
+	// holds. It keeps the invitation.
+	CancelPendingStep(context.Context, *connect.Request[v1.CancelPendingStepRequest]) (*connect.Response[v1.CancelPendingStepResponse], error)
 	// Who the session belongs to.
 	GetViewer(context.Context, *connect.Request[v1.GetViewerRequest]) (*connect.Response[v1.GetViewerResponse], error)
 	// Ends the session and clears the sign-in cookies.
@@ -132,6 +138,12 @@ func NewAuthServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(authServiceMethods.ByName("RejectInvitation")),
 			connect.WithClientOptions(opts...),
 		),
+		cancelPendingStep: connect.NewClient[v1.CancelPendingStepRequest, v1.CancelPendingStepResponse](
+			httpClient,
+			baseURL+AuthServiceCancelPendingStepProcedure,
+			connect.WithSchema(authServiceMethods.ByName("CancelPendingStep")),
+			connect.WithClientOptions(opts...),
+		),
 		getViewer: connect.NewClient[v1.GetViewerRequest, v1.GetViewerResponse](
 			httpClient,
 			baseURL+AuthServiceGetViewerProcedure,
@@ -155,15 +167,16 @@ func NewAuthServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 
 // authServiceClient implements AuthServiceClient.
 type authServiceClient struct {
-	getSignInOptions *connect.Client[v1.GetSignInOptionsRequest, v1.GetSignInOptionsResponse]
-	startGoogleLogin *connect.Client[v1.StartGoogleLoginRequest, v1.StartGoogleLoginResponse]
-	startEmailCode   *connect.Client[v1.StartEmailCodeRequest, v1.StartEmailCodeResponse]
-	verifyEmailCode  *connect.Client[v1.VerifyEmailCodeRequest, v1.VerifyEmailCodeResponse]
-	acceptInvitation *connect.Client[v1.AcceptInvitationRequest, v1.AcceptInvitationResponse]
-	rejectInvitation *connect.Client[v1.RejectInvitationRequest, v1.RejectInvitationResponse]
-	getViewer        *connect.Client[v1.GetViewerRequest, v1.GetViewerResponse]
-	signOut          *connect.Client[v1.SignOutRequest, v1.SignOutResponse]
-	switchFamily     *connect.Client[v1.SwitchFamilyRequest, v1.SwitchFamilyResponse]
+	getSignInOptions  *connect.Client[v1.GetSignInOptionsRequest, v1.GetSignInOptionsResponse]
+	startGoogleLogin  *connect.Client[v1.StartGoogleLoginRequest, v1.StartGoogleLoginResponse]
+	startEmailCode    *connect.Client[v1.StartEmailCodeRequest, v1.StartEmailCodeResponse]
+	verifyEmailCode   *connect.Client[v1.VerifyEmailCodeRequest, v1.VerifyEmailCodeResponse]
+	acceptInvitation  *connect.Client[v1.AcceptInvitationRequest, v1.AcceptInvitationResponse]
+	rejectInvitation  *connect.Client[v1.RejectInvitationRequest, v1.RejectInvitationResponse]
+	cancelPendingStep *connect.Client[v1.CancelPendingStepRequest, v1.CancelPendingStepResponse]
+	getViewer         *connect.Client[v1.GetViewerRequest, v1.GetViewerResponse]
+	signOut           *connect.Client[v1.SignOutRequest, v1.SignOutResponse]
+	switchFamily      *connect.Client[v1.SwitchFamilyRequest, v1.SwitchFamilyResponse]
 }
 
 // GetSignInOptions calls giftlist.auth.v1.AuthService.GetSignInOptions.
@@ -196,6 +209,11 @@ func (c *authServiceClient) RejectInvitation(ctx context.Context, req *connect.R
 	return c.rejectInvitation.CallUnary(ctx, req)
 }
 
+// CancelPendingStep calls giftlist.auth.v1.AuthService.CancelPendingStep.
+func (c *authServiceClient) CancelPendingStep(ctx context.Context, req *connect.Request[v1.CancelPendingStepRequest]) (*connect.Response[v1.CancelPendingStepResponse], error) {
+	return c.cancelPendingStep.CallUnary(ctx, req)
+}
+
 // GetViewer calls giftlist.auth.v1.AuthService.GetViewer.
 func (c *authServiceClient) GetViewer(ctx context.Context, req *connect.Request[v1.GetViewerRequest]) (*connect.Response[v1.GetViewerResponse], error) {
 	return c.getViewer.CallUnary(ctx, req)
@@ -226,6 +244,9 @@ type AuthServiceHandler interface {
 	AcceptInvitation(context.Context, *connect.Request[v1.AcceptInvitationRequest]) (*connect.Response[v1.AcceptInvitationResponse], error)
 	// Forgets the invitation in this browser. It stays usable.
 	RejectInvitation(context.Context, *connect.Request[v1.RejectInvitationRequest]) (*connect.Response[v1.RejectInvitationResponse], error)
+	// "Use another account": drops the proof and the code that this browser
+	// holds. It keeps the invitation.
+	CancelPendingStep(context.Context, *connect.Request[v1.CancelPendingStepRequest]) (*connect.Response[v1.CancelPendingStepResponse], error)
 	// Who the session belongs to.
 	GetViewer(context.Context, *connect.Request[v1.GetViewerRequest]) (*connect.Response[v1.GetViewerResponse], error)
 	// Ends the session and clears the sign-in cookies.
@@ -277,6 +298,12 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(authServiceMethods.ByName("RejectInvitation")),
 		connect.WithHandlerOptions(opts...),
 	)
+	authServiceCancelPendingStepHandler := connect.NewUnaryHandler(
+		AuthServiceCancelPendingStepProcedure,
+		svc.CancelPendingStep,
+		connect.WithSchema(authServiceMethods.ByName("CancelPendingStep")),
+		connect.WithHandlerOptions(opts...),
+	)
 	authServiceGetViewerHandler := connect.NewUnaryHandler(
 		AuthServiceGetViewerProcedure,
 		svc.GetViewer,
@@ -309,6 +336,8 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 			authServiceAcceptInvitationHandler.ServeHTTP(w, r)
 		case AuthServiceRejectInvitationProcedure:
 			authServiceRejectInvitationHandler.ServeHTTP(w, r)
+		case AuthServiceCancelPendingStepProcedure:
+			authServiceCancelPendingStepHandler.ServeHTTP(w, r)
 		case AuthServiceGetViewerProcedure:
 			authServiceGetViewerHandler.ServeHTTP(w, r)
 		case AuthServiceSignOutProcedure:
@@ -346,6 +375,10 @@ func (UnimplementedAuthServiceHandler) AcceptInvitation(context.Context, *connec
 
 func (UnimplementedAuthServiceHandler) RejectInvitation(context.Context, *connect.Request[v1.RejectInvitationRequest]) (*connect.Response[v1.RejectInvitationResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("giftlist.auth.v1.AuthService.RejectInvitation is not implemented"))
+}
+
+func (UnimplementedAuthServiceHandler) CancelPendingStep(context.Context, *connect.Request[v1.CancelPendingStepRequest]) (*connect.Response[v1.CancelPendingStepResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("giftlist.auth.v1.AuthService.CancelPendingStep is not implemented"))
 }
 
 func (UnimplementedAuthServiceHandler) GetViewer(context.Context, *connect.Request[v1.GetViewerRequest]) (*connect.Response[v1.GetViewerResponse], error) {

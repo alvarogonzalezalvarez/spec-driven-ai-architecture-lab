@@ -106,6 +106,9 @@ func (f *signInFixture) count(t *testing.T, sql string) int {
 // the stored issuer cannot be a copy of the configured one.
 const testIssuer = "https://idp.example.test"
 
+// appURL is the public origin of the fixture.
+const appURL = "https://app.example.test"
+
 func newSignInFixture(t *testing.T) *signInFixture {
 	t.Helper()
 	return newSignInFixtureAt(t, testIssuer)
@@ -171,9 +174,9 @@ func newSignInFixtureWith(
 	}
 	google := auth.NewGoogle(auth.GoogleConfig{
 		ClientID: fakeoidc.ClientID, ClientSecret: fakeoidc.ClientSecret, Issuer: issuer,
-		RedirectURL: "https://app.example.test" + auth.GoogleCallbackPath, HTTPClient: providerClient,
+		RedirectURL: appURL + auth.GoogleCallbackPath, HTTPClient: providerClient,
 	}, sealer, f.clock)
-	signIn := auth.NewSignIn(pool, sealer, []byte(codeKey), f.mails, google, sessions, invites, logger, f.clock)
+	signIn := auth.NewSignIn(appURL, pool, sealer, []byte(codeKey), f.mails, google, sessions, invites, logger, f.clock)
 	ts := httptest.NewServer(server.NewHandler(server.Deps{
 		Health: okService(), Auth: auth.NewService(sessions, signIn, logger), Sessions: sessions,
 		Invites: invites, Google: signIn, Logger: logger, Static: spaFS(),
@@ -192,6 +195,8 @@ type browser struct {
 	cookies map[string]string
 	// ip is the client that the limits see; empty is the test's own.
 	ip string
+	// userAgent is sent with the calls when set.
+	userAgent string
 }
 
 func (f *signInFixture) browser() *browser { return &browser{f: f, cookies: map[string]string{}} }
@@ -234,6 +239,9 @@ func send[Req, Res any](
 	req.Header().Set("Origin", b.f.url)
 	if b.ip != "" {
 		req.Header().Set("CF-Connecting-IP", b.ip)
+	}
+	if b.userAgent != "" {
+		req.Header().Set("User-Agent", b.userAgent)
 	}
 	var pairs []string
 	for name, value := range b.cookies {
