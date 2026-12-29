@@ -1,5 +1,5 @@
-// Package auth implements the authentication of spec 02: sessions for now,
-// sign-in pathways in later slices.
+// Package auth implements the authentication of spec 02: sessions, invitations
+// and the email-code pathway; Google in slice C.
 package auth
 
 import (

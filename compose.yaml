@@ -79,6 +79,9 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM: ${SMTP_FROM:-giftlist@localhost}
       SMTP_ALLOW_PLAINTEXT: ${SMTP_ALLOW_PLAINTEXT:-true}
+      # The peers whose CF-Connecting-IP is trusted, such as a tunnel connector;
+      # empty ignores the header.
+      TRUSTED_PROXY_CIDR: ${TRUSTED_PROXY_CIDR:-}
     depends_on:
       db:
         condition: service_healthy
