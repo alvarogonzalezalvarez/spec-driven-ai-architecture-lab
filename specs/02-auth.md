@@ -46,13 +46,13 @@ In the two services below, messages of `SESSION`, `FRESH` and `ADMIN` methods ar
 
 | RPC | Access | Purpose |
 |---|---|---|
-| `GetSignInOptions` | PUBLIC | Whether Google is configured; whether the browser is an embedded webview (and then the "open in browser" links, section 3); the name Google gave, only while the pending step is `JOIN`; whether an invitation is pending, and its family name only with a session or a verified proof; the address of a pending code; the pending step (`JOIN` or `CONFIRM_LINK`), if any |
+| `GetSignInOptions` | PUBLIC | Whether Google is configured; whether the browser is an embedded webview (and then the "open in browser" links, section 3); the name Google gave, only while the pending step is `JOIN`; whether an invitation is pending, and its family name only with a session or a verified proof; the address of a pending sign-in or link code; the pending step (`JOIN` or `CONFIRM_LINK`), if any |
 | `StartGoogleLogin` | PUBLIC | Sets `__Host-oidc`, returns the authorization URL, which always asks Google for its account chooser (`prompt=select_account`) |
 | `StartEmailCode` | PUBLIC | Sign-in code, or the code that confirms a link at sign-in (sent to the address of the pending proof, not to one in the request). Sets `__Host-otp` |
 | `VerifyEmailCode` | PUBLIC | Returns an `Outcome` (section 3, "Outcome of a proof") |
 | `AcceptInvitation`, `RejectInvitation` | PUBLIC | Accepting needs `__Host-invite` and either a session or a `__Host-pending` proof, and takes the display name the person types (trimmed, 1–80 characters, no control characters). It returns an `Outcome`: `SIGNED_IN` when they joined |
 | `CancelPendingStep` | PUBLIC | "Use another account": deletes `__Host-pending` and `__Host-otp` and keeps the invitation |
-| `GetViewer` | SESSION | Own memberships, active family, identities, address, freshness |
+| `GetViewer` | SESSION | Own memberships, active family, identities, address, freshness; the purpose and address of a fresh-login or add-email code that waits, only to the session that asked for it |
 | `SignOut`, `SwitchFamily` | SESSION | |
 | `StartFreshLogin`, `VerifyFreshLogin` | SESSION | |
 | `StartAddEmail`, `VerifyAddEmail` | FRESH | |
@@ -76,15 +76,15 @@ All are `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/` with the `__Host-` prefix
 |---|---|---|
 | `__Host-session` | Opaque 256-bit ID | The session's remaining absolute lifetime |
 | `__Host-invite` | Invitation token | 1800 |
-| `__Host-oidc` | `state`, `nonce`, PKCE verifier, `return_to`, purpose (sign-in or link) and, for a link, the session it belongs to | 600 |
-| `__Host-otp` | Flow ID, purpose and address | 600 |
+| `__Host-oidc` | `state`, `nonce`, PKCE verifier, `return_to`, purpose (sign-in or link) and, for a link, the row ID of the session it belongs to | 600 |
+| `__Host-otp` | Flow ID, purpose, address and, for a fresh-login or add-email code, the row ID of its session, which a new cookie ID keeps | 600 |
 | `__Host-pending` | A verified proof waiting for the next step: issuer, subject, verified address, name, time of the code | 1800 |
 
 Clearing:
 - `__Host-invite`: on acceptance, on rejection and when found invalid or expired.
 - `__Host-otp`: when its code is verified, and by `CancelPendingStep`.
 - `__Host-pending`: on acceptance, rejection or linking, by `CancelPendingStep`, and whenever a session is created. A Google callback of a flow of the browser replaces or deletes it, and so do an acceptance of a Google proof that ends in `FAILED` and a refused link.
-- `SignOut` clears all three.
+- `SignOut`, `SignOutEverywhere` and `EndSession` of the current session clear all three and `__Host-session`.
 - A session takes precedence over a pending proof. `RejectInvitation` only clears cookies: the invitation stays usable.
 
 ### CLI
@@ -169,8 +169,10 @@ A Google callback or a verified code is a **proof**. The first rule that matches
 ### How an outcome reaches the SPA
 The rows are the values of one enum, `Outcome`: `FAILED` (1), `SIGNED_IN` (2), `ASK_OPERATOR` or `ASK_OPERATOR_OR_CODE` (3, the second when a code can be offered), `CONFIRM_LINK` (4), `USE_GOOGLE` (5), `NEEDS_INVITATION` (6), `EMAIL_UNVERIFIED` (7) and `JOIN` (8).
 - `VerifyEmailCode` returns it.
-- The Google callback redirects to `return_to` for `SIGNED_IN` and otherwise to `/sign-in?outcome=<value in lower case>`. Any flow error is `failed`. The URL holds nothing personal; `CONFIRM_LINK` and `JOIN` read their proof from `__Host-pending`.
-- A link started while signed in ends at `/account?outcome=linked` or `link_refused`.
+- The Google callback redirects to `return_to` for `SIGNED_IN` and otherwise to `/sign-in?outcome=<value in lower case>`. Any error of a sign-in flow is `failed`. The URL holds nothing personal; `CONFIRM_LINK` and `JOIN` read their proof from `__Host-pending`.
+- A link started while signed in ends at `/account?outcome=linked` or `link_refused`. Every failure of such a flow is `link_refused`, also when the user already has a Google identity. A flow whose cookie cannot be read has no known purpose and is `failed`.
+- The callback of a link requires the session that started it, still fresh: `StartGoogleLink` being `FRESH` is not enough, since the flow can last 10 minutes more. A Google account without a verified address is linked without an address.
+- The offer to end the other sessions calls a `FRESH` method: if the session is no longer fresh by then, it asks for a new fresh login first.
 
 ### One address, one user (at all times)
 - The rule holds for every write, not only when a user is created. The database enforces it: `verified_addresses` has one owner per address, and `identities` can only reference an address of its own user.
@@ -200,7 +202,9 @@ The rows are the values of one enum, `Outcome`: `FAILED` (1), `SIGNED_IN` (2), `
 - **Accepted risk:** because only a sent code counts, someone can tell whether an address has an account: they ask for it, then ask for codes to mailboxes they control (their own, or through an unused invitation) until the client limit, and count what arrives. Counting requests that get no code would let anyone use up the limits of others.
 - Every failed verification gives the same error.
 - `StartEmailCode` and `VerifyEmailCode` take at least 250 ms, so that the database write that only some requests make does not show in the response time.
-- An add-email code for an address of another user is sent like any other. The refusal comes after verification, so only someone who reads that mailbox learns it.
+- An add-email code for an address of another user is sent like any other. The refusal comes after verification, so only someone who reads that mailbox learns it: `VerifyAddEmail` answers `AlreadyExists`, consumes the code, clears `__Host-otp` and changes nothing else.
+- For `GetViewer`, as for `GetSignInOptions`, a code waits while the browser holds its `__Host-otp`: the answer comes from the cookie alone, so it says nothing about whether a code was sent.
+- Verifying a fresh-login code looks at the user's addresses again: a code sent to an address that is no longer the one it would be sent to is refused. A user without a verified address gets `FailedPrecondition` from `StartFreshLogin`, and the page sends them to the operator.
 
 ### Sessions
 - Idle timeout 30 days, absolute 90 days, limit 10 per user, ending the least recently used.
@@ -208,6 +212,7 @@ The rows are the values of one enum, `Outcome`: `FAILED` (1), `SIGNED_IN` (2), `
 - A session opened by verifying an email code, or by a link that a code confirmed, is fresh for 10 minutes from the verification. A session opened by Google is not fresh.
 - The active family is the one just joined, else the oldest membership.
 - Ending, disabling and deleting take effect on the next request.
+- `ListSessions` returns, for each session of the user that has not expired, its row ID (never the cookie's ID), creation, last use, `User-Agent` and whether it is the current one. `EndSession` takes that row ID and answers the same `NotFound` for another user's session and a nonexistent one. Ending the current session, or all of them, clears the cookies as section 2 says ("Cookies").
 
 ### Embedded webviews
 - Detected by the server from `User-Agent`: `; wv)`, `FBAN/`, `FBAV/`, `Instagram`, `Line/`, `WhatsApp`, or iPhone/iPad without `Safari/`. A heuristic; the manual matrix (section 8) judges it.
@@ -322,15 +327,16 @@ The health status of spec 01 (AC-16, AC-19) stays on `/`.
 
 ### Slice E: account
 - **AC-49** Given a session without an email code verified in the last 10 minutes, including one just opened by Google, when a `FRESH` method, or a test-only method declared `ADMIN`, is called, then it is refused; after verifying a code, only that session passes.
-- **AC-50** Given a session, when a fresh login succeeds, then the session ID changes, the old one is refused and the absolute lifetime is unchanged.
+- **AC-50** Given a session, when a fresh login succeeds, then the session ID changes, the old one is refused and the absolute lifetime is unchanged; a code sent to an address that is no longer the one for fresh login is refused, and a user without a verified address gets `FailedPrecondition` when they ask for one.
 - **AC-51** Given the fresh-login limits, when they are reached, then no code is sent; and requests without a session never consume them.
 - **AC-52** Given a code of one purpose or session, when it is submitted to another, then it is refused.
 - **AC-53** Given a fresh session, when an address is added or replaced, then the identity changes only after the code sent to that address is verified, the add-email limits apply and no sign-in or fresh-login budget is consumed.
-- **AC-54** Given an address of another user, when it is added or linked, also concurrently, then exactly one user holds it and the other's data is unchanged.
-- **AC-55** Given a fresh session, when the user links Google, then the identity is linked only if the callback arrives with that same session and neither the `subject` nor the verified address belongs to someone else.
+- **AC-54** Given an address of another user, when it is added or linked, also concurrently, then exactly one user holds it and the other's data is unchanged; a verified add-email code for it gets `AlreadyExists`, is consumed and clears `__Host-otp`.
+- **AC-55** Given a fresh session, when the user links Google, then the identity is linked only if the callback arrives with that same session while it is still fresh, and neither the `subject` nor the verified address belongs to someone else; every other callback of that flow ends at `link_refused` and changes nothing, and an unverified address is not stored.
 - **AC-56** Given a fresh session, when unlinking would leave no identity or no verified address, then it is refused.
-- **AC-57** Given an identity change, when it completes, then the session ID changes, the previous one is refused, a security event is logged, the user is offered to end the other sessions, and accepting ends all but the current one.
-- **AC-58** Given a fresh session, when the user lists sessions, then they see only their own and can end any of them, or all.
+- **AC-57** Given an identity change, when it completes, then the session ID changes, the previous one is refused, a security event is logged, the user is offered to end the other sessions, and accepting, after a new fresh login if needed, ends all but the current one.
+- **AC-58** Given a fresh session, when the user lists sessions, then they see only their own, with what section 3 ("Sessions") lists, and can end any of them, or all; another user's session gets the same `NotFound` as a nonexistent one, and ending the current one clears the cookies.
+- **AC-67** Given a fresh-login or add-email code that waits, when the account page loads again, then `GetViewer` returns its purpose and address only to the session that asked for it, and `GetSignInOptions` returns the address of no code of those purposes.
 
 ### Slice F: administration
 - **AC-59** Given an admin, after a fresh login, when they create, list or revoke invitations, then only their family's are affected; a member, or an admin of another family, cannot.
@@ -376,7 +382,7 @@ Test names carry the spec and AC, for example `TestSession_02AC04_IdleTimeout` a
 | AC-66 | integration | `internal/server` |
 | AC-65 | unit (the authorization request); integration; Vitest for the UI | `internal/auth`, `internal/server`, `web/` |
 | AC-47 | e2e | `web/e2e` (`mise run e2e`, local only) |
-| AC-49, AC-50, AC-51, AC-52, AC-53, AC-54, AC-55, AC-56, AC-57, AC-58 | integration; Vitest for the UI | `internal/auth`, `web/` |
+| AC-49, AC-50, AC-51, AC-52, AC-53, AC-54, AC-55, AC-56, AC-57, AC-58, AC-67 | integration; Vitest for the UI | `internal/auth`, `internal/server`, `web/` |
 | AC-59, AC-60, AC-64 | integration; Vitest for the UI | `internal/family`, `web/` |
 | AC-61, AC-62, AC-63 | integration | `cmd/app`, `internal/auth` |
 
