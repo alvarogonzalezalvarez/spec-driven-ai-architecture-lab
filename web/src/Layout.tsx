@@ -3,9 +3,9 @@ import { useMutation } from "@connectrpc/connect-query";
 import { useQueryClient } from "@tanstack/react-query";
 import { Outlet } from "@tanstack/react-router";
 import { useContext } from "react";
+import { BrowserContext } from "./browser";
 import { AuthService } from "./gen/giftlist/auth/v1/auth_pb";
 import { languages, useI18n } from "./i18n";
-import { LeaveContext } from "./leave";
 import { useViewer } from "./session";
 
 function LanguageSwitch() {
@@ -32,7 +32,7 @@ function LanguageSwitch() {
 function SignOut() {
   const { t } = useI18n();
   const queryClient = useQueryClient();
-  const leave = useContext(LeaveContext);
+  const { leave } = useContext(BrowserContext);
   const done = () => {
     queryClient.clear();
     leave();

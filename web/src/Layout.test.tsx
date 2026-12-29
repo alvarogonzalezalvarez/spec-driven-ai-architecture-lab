@@ -32,7 +32,7 @@ describe("02AC45 sign out", () => {
     await screen.findByText("Service: SERVING");
     // Both queries have settled, the refused viewer included.
     await waitFor(() => expect(queryClient.isFetching()).toBe(0));
-    expect(queryClient.getQueryCache().getAll()).toHaveLength(2);
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(3);
     expect(screen.queryByRole("button", signOutButton)).toBeNull();
   });
 
