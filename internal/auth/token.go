@@ -1,5 +1,5 @@
-// Package auth implements the authentication of spec 02: sessions, invitations
-// and the email-code pathway; Google in slice C.
+// Package auth implements the authentication of spec 02: sessions, invitations,
+// the email-code pathway and the OpenID Connect side of the Google one.
 package auth
 
 import (

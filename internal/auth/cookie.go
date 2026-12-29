@@ -12,6 +12,7 @@ const (
 	InviteCookie  = "__Host-invite"
 	OTPCookie     = "__Host-otp"
 	PendingCookie = "__Host-pending"
+	OIDCCookie    = "__Host-oidc"
 )
 
 func hostCookie(name, value string, maxAge int) *http.Cookie {
