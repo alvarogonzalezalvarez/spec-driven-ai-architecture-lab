@@ -156,6 +156,11 @@ func (s *SignIn) Accept(ctx context.Context, b Browser, displayName string) (aut
 		if refused.outcome == authv1.Outcome_OUTCOME_NEEDS_INVITATION {
 			return refused.outcome, needsInvitation, nil
 		}
+		// A Google proof that can no longer join is dropped: signing in with
+		// Google again gives the outcome that applies now.
+		if !signedIn && pending.Issuer == googleIssuer {
+			return refused.outcome, []*http.Cookie{ClearCookie(PendingCookie)}, nil
+		}
 		return refused.outcome, nil, nil
 	case errors.Is(err, ErrNoSession):
 		return none, nil, ErrNoProof
@@ -203,10 +208,15 @@ func userOfProof(ctx context.Context, q *sqlcgen.Queries, p proof) (pgtype.UUID,
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return none, false, fmt.Errorf("find identity: %w", err)
 	}
+	provider := providerEmail
+	if p.Issuer == googleIssuer {
+		provider = providerGoogle
+	}
 	owner, err := q.AddressOwner(ctx, p.Address)
 	if err == nil {
+		// "Use Google" is no answer to a proof that Google gave.
 		outcome := authv1.Outcome_OUTCOME_USE_GOOGLE
-		if owner.DisabledAt.Valid {
+		if owner.DisabledAt.Valid || provider == providerGoogle {
 			outcome = authv1.Outcome_OUTCOME_FAILED
 		}
 		return none, false, refusal{outcome, owner.UserID}
@@ -225,7 +235,7 @@ func userOfProof(ctx context.Context, q *sqlcgen.Queries, p proof) (pgtype.UUID,
 		return none, false, fmt.Errorf("store address: %w", err)
 	}
 	if err := q.InsertIdentity(ctx, sqlcgen.InsertIdentityParams{
-		UserID: userID, Provider: providerEmail, Issuer: p.Issuer, Subject: p.Subject,
+		UserID: userID, Provider: provider, Issuer: p.Issuer, Subject: p.Subject,
 		VerifiedEmail: pgtype.Text{String: p.Address, Valid: true},
 	}); err != nil {
 		return none, false, fmt.Errorf("store identity: %w", err)

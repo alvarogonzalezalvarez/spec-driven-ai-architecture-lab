@@ -25,6 +25,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/auth"
+	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/auth/fakeoidc"
 	authv1 "github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/gen/proto/giftlist/auth/v1"
 	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/gen/proto/giftlist/auth/v1/authv1connect"
 	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/mail"
@@ -65,6 +66,7 @@ type signInFixture struct {
 	owner  *pgx.Conn
 	mails  *outbox
 	logs   *bytes.Buffer
+	idp    *fakeoidc.Provider
 
 	mu  sync.Mutex
 	now time.Time
@@ -98,7 +100,18 @@ func (f *signInFixture) count(t *testing.T, sql string) int {
 	return n
 }
 
+// testIssuer is where the fake provider is discovered: not Google's, so that
+// the stored issuer cannot be a copy of the configured one.
+const testIssuer = "https://idp.example.test"
+
 func newSignInFixture(t *testing.T) *signInFixture {
+	t.Helper()
+	return newSignInFixtureAt(t, testIssuer)
+}
+
+// newSignInFixtureAt is newSignInFixture with another issuer of the fake
+// provider.
+func newSignInFixtureAt(t *testing.T, issuer string) *signInFixture {
 	t.Helper()
 	d := testdb.Start(t)
 	if err := migrate.Run(t.Context(), d.OwnerDSN(), "up", io.Discard); err != nil {
@@ -140,10 +153,15 @@ func newSignInFixture(t *testing.T) *signInFixture {
 	logger := slog.New(slog.NewJSONHandler(f.logs, nil))
 	sessions := auth.NewSessions(pool, logger, f.clock)
 	invites := auth.NewInvites(pool, sealer, logger, f.clock)
-	signIn := auth.NewSignIn(pool, sealer, []byte(codeKey), f.mails, sessions, invites, logger, f.clock)
+	f.idp = fakeoidc.New(t, issuer, f.clock)
+	google := auth.NewGoogle(auth.GoogleConfig{
+		ClientID: fakeoidc.ClientID, ClientSecret: fakeoidc.ClientSecret, Issuer: issuer,
+		RedirectURL: "https://app.example.test" + auth.GoogleCallbackPath, HTTPClient: f.idp.Client(),
+	}, sealer, f.clock)
+	signIn := auth.NewSignIn(pool, sealer, []byte(codeKey), f.mails, google, sessions, invites, logger, f.clock)
 	ts := httptest.NewServer(server.NewHandler(server.Deps{
 		Health: okService(), Auth: auth.NewService(sessions, signIn, logger), Sessions: sessions,
-		Invites: invites, Logger: logger, Static: spaFS(),
+		Invites: invites, Google: signIn, Logger: logger, Static: spaFS(),
 		// The test is its own proxy, so that it can name the client.
 		TrustedProxy: netip.MustParsePrefix("127.0.0.0/8"),
 	}))

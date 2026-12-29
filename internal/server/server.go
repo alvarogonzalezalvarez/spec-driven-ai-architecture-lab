@@ -50,6 +50,8 @@ type Deps struct {
 	Sessions auth.Authenticator
 	// Invites is mounted at /invite/ when set.
 	Invites Inviter
+	// Google is mounted at the callback path when set.
+	Google GoogleCallbacker
 	// TrustedProxy holds the peers whose CF-Connecting-IP names the client;
 	// the zero value trusts none.
 	TrustedProxy netip.Prefix
@@ -86,9 +88,12 @@ func NewHandler(d Deps) http.Handler {
 	if d.Invites != nil {
 		mux.Handle(invitePattern, inviteHandler(d.Static, d.Invites))
 	}
+	if d.Google != nil {
+		mux.Handle(callbackPattern, callbackHandler(d.Google))
+	}
 	mux.Handle(spaPattern, spaHandler(d.Static))
-	return securityHeaders(inviteHeaders(identifyClient(d.TrustedProxy,
-		noStoreConnect(mux, guardCrossOrigin(mux)))))
+	return securityHeaders(inviteHeaders(callbackHeaders(identifyClient(d.TrustedProxy,
+		noStoreConnect(mux, guardCrossOrigin(mux))))))
 }
 
 // spaPattern is the catch-all route that serves the SPA.

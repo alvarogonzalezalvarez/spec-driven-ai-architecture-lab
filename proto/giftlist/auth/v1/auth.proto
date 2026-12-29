@@ -103,6 +103,22 @@ message GetSignInOptionsResponse {
   // none is pending.
   string code_address = 3;
   PendingStep pending_step = 4;
+  // Signing in with Google is configured.
+  bool google_enabled = 5;
+}
+
+message StartGoogleLoginRequest {
+  option (giftlist.options.v1.audience) = AUDIENCE_PUBLIC;
+
+  // The path of this app to go to after signing in; anything else means "/".
+  string return_to = 1;
+}
+
+message StartGoogleLoginResponse {
+  option (giftlist.options.v1.audience) = AUDIENCE_PUBLIC;
+
+  // Where to send the browser.
+  string authorization_url = 1;
 }
 
 message StartEmailCodeRequest {
@@ -175,6 +191,10 @@ message RejectInvitationResponse {
 service AuthService {
   // What the sign-in page can offer this browser.
   rpc GetSignInOptions(GetSignInOptionsRequest) returns (GetSignInOptionsResponse) {
+    option (giftlist.options.v1.access) = ACCESS_PUBLIC;
+  }
+  // Begins signing in with Google; fails with FailedPrecondition if it is off.
+  rpc StartGoogleLogin(StartGoogleLoginRequest) returns (StartGoogleLoginResponse) {
     option (giftlist.options.v1.access) = ACCESS_PUBLIC;
   }
   // Emails a code, if the address may get one.
