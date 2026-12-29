@@ -201,6 +201,57 @@ message VerifyFreshLoginResponse {
   option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
 }
 
+// Session is one of the caller's own.
+message Session {
+  option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
+
+  // Names the session in EndSession. It is not the cookie's value.
+  string id = 1;
+  google.protobuf.Timestamp created_at = 2;
+  google.protobuf.Timestamp last_used_at = 3;
+  // As the browser sent it at sign-in, truncated.
+  string user_agent = 4;
+  // The session of this request.
+  bool current = 5;
+}
+
+message ListSessionsRequest {
+  option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
+}
+
+message ListSessionsResponse {
+  option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
+
+  // Most recently used first.
+  repeated Session sessions = 1;
+}
+
+message EndSessionRequest {
+  option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
+
+  string session_id = 1;
+}
+
+message EndSessionResponse {
+  option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
+}
+
+message EndOtherSessionsRequest {
+  option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
+}
+
+message EndOtherSessionsResponse {
+  option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
+}
+
+message SignOutEverywhereRequest {
+  option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
+}
+
+message SignOutEverywhereResponse {
+  option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
+}
+
 message SwitchFamilyRequest {
   option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
 
@@ -283,6 +334,22 @@ service AuthService {
   // Checks that code and issues a new session ID, fresh for 10 minutes.
   rpc VerifyFreshLogin(VerifyFreshLoginRequest) returns (VerifyFreshLoginResponse) {
     option (giftlist.options.v1.access) = ACCESS_SESSION;
+  }
+  // The caller's sessions that have not expired.
+  rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse) {
+    option (giftlist.options.v1.access) = ACCESS_FRESH;
+  }
+  // Ends one of the caller's sessions; NotFound for any other ID.
+  rpc EndSession(EndSessionRequest) returns (EndSessionResponse) {
+    option (giftlist.options.v1.access) = ACCESS_FRESH;
+  }
+  // Ends every session of the caller but this one.
+  rpc EndOtherSessions(EndOtherSessionsRequest) returns (EndOtherSessionsResponse) {
+    option (giftlist.options.v1.access) = ACCESS_FRESH;
+  }
+  // Ends every session of the caller and clears the sign-in cookies.
+  rpc SignOutEverywhere(SignOutEverywhereRequest) returns (SignOutEverywhereResponse) {
+    option (giftlist.options.v1.access) = ACCESS_FRESH;
   }
   // Changes the active family and issues a new session ID.
   rpc SwitchFamily(SwitchFamilyRequest) returns (SwitchFamilyResponse) {

@@ -342,10 +342,10 @@ func TestFresh_02AC67_OnlyTheAskingSessionSeesTheCodeThatWaits(t *testing.T) {
 	}
 }
 
-// endSessionsDuring ends every session while call runs: after it was
-// authenticated, which gate holds it behind, and before it holds its session.
-// It returns what call answered.
-func (f *signInFixture) endSessionsDuring(t *testing.T, gate string, call func() error) error {
+// endSessionsDuring ends the sessions that where selects while call runs: after
+// it was authenticated, which gate holds it behind, and before it holds its
+// session. It returns what call answered.
+func (f *signInFixture) endSessionsDuring(t *testing.T, gate, where string, call func() error) error {
 	t.Helper()
 	ending, err := pgx.ConnectConfig(t.Context(), f.owner.Config())
 	if err != nil {
@@ -388,13 +388,13 @@ func (f *signInFixture) endSessionsDuring(t *testing.T, gate string, call func()
 	if err != nil {
 		t.Fatal(err)
 	}
-	exec(end, "SELECT 1 FROM sessions FOR UPDATE")
+	exec(end, "SELECT 1 FROM sessions WHERE "+where+" FOR UPDATE")
 	if err := held.Commit(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	waiting("advisory")
 	// Its codes go with it: a request that held one would deadlock here.
-	exec(end, "DELETE FROM sessions")
+	exec(end, "DELETE FROM sessions WHERE "+where)
 	if err := end.Commit(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -420,7 +420,7 @@ func TestFresh_02AC50_ASessionThatEndsMeanwhileDoesNotDeadlock(t *testing.T) {
 			b := f.googled(t)
 			code := b.freshCode(t)
 
-			err := f.endSessionsDuring(t, tc.gate, func() error { return tc.call(t.Context(), b, code) })
+			err := f.endSessionsDuring(t, tc.gate, "true", func() error { return tc.call(t.Context(), b, code) })
 
 			if connect.CodeOf(err) != connect.CodeUnauthenticated {
 				t.Errorf("err = %v, want Unauthenticated", err)
