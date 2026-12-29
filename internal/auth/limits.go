@@ -24,7 +24,13 @@ const (
 	maxPerInvitation   = 5  // in its lifetime
 	maxSignInCodesADay = 100
 
+	// Fresh-login codes have their own limits (spec 02, "Codes").
+	maxFreshPerSession = 5
+	maxFreshPerUser    = 20
+	maxFreshCodesADay  = 50
+
 	sendSignIn = "sign_in"
+	sendFresh  = "fresh"
 
 	limitGlobal     = "global per day"
 	limitInvitation = "per invitation"
@@ -78,14 +84,34 @@ func reachedLimit(ctx context.Context, q *sqlcgen.Queries, address, client strin
 	return "", nil
 }
 
+// reachedFreshLimit is reachedLimit for a fresh-login code of the viewer.
+func reachedFreshLimit(ctx context.Context, q *sqlcgen.Queries, v Viewer, now time.Time) (string, error) {
+	sent, err := q.CountFreshSends(ctx, sqlcgen.CountFreshSendsParams{
+		UserID: v.UserID, SessionID: v.SessionID, SinceDay: timestamp(now.Add(-day)),
+	})
+	if err != nil {
+		return "", fmt.Errorf("count sends: %w", err)
+	}
+	switch {
+	case sent.TotalDay >= maxFreshCodesADay:
+		return limitGlobal, nil
+	case sent.UserDay >= maxFreshPerUser:
+		return "per user, day", nil
+	case sent.SessionDay >= maxFreshPerSession:
+		return "per session, day", nil
+	}
+	return "", nil
+}
+
 // logLimit is the security event of a code that was not sent. It names the
-// limit and, if the address has one, the user; never the address or the client.
-func (s *SignIn) logLimit(ctx context.Context, limit string, userID pgtype.UUID) {
+// budget, the limit and, if the address has one, the user; never the address or
+// the client.
+func (s *SignIn) logLimit(ctx context.Context, budget, limit string, userID pgtype.UUID) {
 	level, message := slog.LevelWarn, "send limit reached"
 	if limit == limitGlobal {
 		level, message = slog.LevelError, "global send breaker open"
 	}
-	attrs := []any{"limit", limit}
+	attrs := []any{"budget", budget, "limit", limit}
 	if userID.Valid {
 		attrs = append(attrs, "user_id", userID.String())
 	}

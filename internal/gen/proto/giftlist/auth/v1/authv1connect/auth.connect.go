@@ -60,6 +60,12 @@ const (
 	AuthServiceGetViewerProcedure = "/giftlist.auth.v1.AuthService/GetViewer"
 	// AuthServiceSignOutProcedure is the fully-qualified name of the AuthService's SignOut RPC.
 	AuthServiceSignOutProcedure = "/giftlist.auth.v1.AuthService/SignOut"
+	// AuthServiceStartFreshLoginProcedure is the fully-qualified name of the AuthService's
+	// StartFreshLogin RPC.
+	AuthServiceStartFreshLoginProcedure = "/giftlist.auth.v1.AuthService/StartFreshLogin"
+	// AuthServiceVerifyFreshLoginProcedure is the fully-qualified name of the AuthService's
+	// VerifyFreshLogin RPC.
+	AuthServiceVerifyFreshLoginProcedure = "/giftlist.auth.v1.AuthService/VerifyFreshLogin"
 	// AuthServiceSwitchFamilyProcedure is the fully-qualified name of the AuthService's SwitchFamily
 	// RPC.
 	AuthServiceSwitchFamilyProcedure = "/giftlist.auth.v1.AuthService/SwitchFamily"
@@ -87,6 +93,11 @@ type AuthServiceClient interface {
 	GetViewer(context.Context, *connect.Request[v1.GetViewerRequest]) (*connect.Response[v1.GetViewerResponse], error)
 	// Ends the session and clears the sign-in cookies.
 	SignOut(context.Context, *connect.Request[v1.SignOutRequest]) (*connect.Response[v1.SignOutResponse], error)
+	// Emails a code to the caller's own address, to verify that they are still
+	// there; fails with FailedPrecondition if they have no verified address.
+	StartFreshLogin(context.Context, *connect.Request[v1.StartFreshLoginRequest]) (*connect.Response[v1.StartFreshLoginResponse], error)
+	// Checks that code and issues a new session ID, fresh for 10 minutes.
+	VerifyFreshLogin(context.Context, *connect.Request[v1.VerifyFreshLoginRequest]) (*connect.Response[v1.VerifyFreshLoginResponse], error)
 	// Changes the active family and issues a new session ID.
 	SwitchFamily(context.Context, *connect.Request[v1.SwitchFamilyRequest]) (*connect.Response[v1.SwitchFamilyResponse], error)
 }
@@ -156,6 +167,18 @@ func NewAuthServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(authServiceMethods.ByName("SignOut")),
 			connect.WithClientOptions(opts...),
 		),
+		startFreshLogin: connect.NewClient[v1.StartFreshLoginRequest, v1.StartFreshLoginResponse](
+			httpClient,
+			baseURL+AuthServiceStartFreshLoginProcedure,
+			connect.WithSchema(authServiceMethods.ByName("StartFreshLogin")),
+			connect.WithClientOptions(opts...),
+		),
+		verifyFreshLogin: connect.NewClient[v1.VerifyFreshLoginRequest, v1.VerifyFreshLoginResponse](
+			httpClient,
+			baseURL+AuthServiceVerifyFreshLoginProcedure,
+			connect.WithSchema(authServiceMethods.ByName("VerifyFreshLogin")),
+			connect.WithClientOptions(opts...),
+		),
 		switchFamily: connect.NewClient[v1.SwitchFamilyRequest, v1.SwitchFamilyResponse](
 			httpClient,
 			baseURL+AuthServiceSwitchFamilyProcedure,
@@ -176,6 +199,8 @@ type authServiceClient struct {
 	cancelPendingStep *connect.Client[v1.CancelPendingStepRequest, v1.CancelPendingStepResponse]
 	getViewer         *connect.Client[v1.GetViewerRequest, v1.GetViewerResponse]
 	signOut           *connect.Client[v1.SignOutRequest, v1.SignOutResponse]
+	startFreshLogin   *connect.Client[v1.StartFreshLoginRequest, v1.StartFreshLoginResponse]
+	verifyFreshLogin  *connect.Client[v1.VerifyFreshLoginRequest, v1.VerifyFreshLoginResponse]
 	switchFamily      *connect.Client[v1.SwitchFamilyRequest, v1.SwitchFamilyResponse]
 }
 
@@ -224,6 +249,16 @@ func (c *authServiceClient) SignOut(ctx context.Context, req *connect.Request[v1
 	return c.signOut.CallUnary(ctx, req)
 }
 
+// StartFreshLogin calls giftlist.auth.v1.AuthService.StartFreshLogin.
+func (c *authServiceClient) StartFreshLogin(ctx context.Context, req *connect.Request[v1.StartFreshLoginRequest]) (*connect.Response[v1.StartFreshLoginResponse], error) {
+	return c.startFreshLogin.CallUnary(ctx, req)
+}
+
+// VerifyFreshLogin calls giftlist.auth.v1.AuthService.VerifyFreshLogin.
+func (c *authServiceClient) VerifyFreshLogin(ctx context.Context, req *connect.Request[v1.VerifyFreshLoginRequest]) (*connect.Response[v1.VerifyFreshLoginResponse], error) {
+	return c.verifyFreshLogin.CallUnary(ctx, req)
+}
+
 // SwitchFamily calls giftlist.auth.v1.AuthService.SwitchFamily.
 func (c *authServiceClient) SwitchFamily(ctx context.Context, req *connect.Request[v1.SwitchFamilyRequest]) (*connect.Response[v1.SwitchFamilyResponse], error) {
 	return c.switchFamily.CallUnary(ctx, req)
@@ -251,6 +286,11 @@ type AuthServiceHandler interface {
 	GetViewer(context.Context, *connect.Request[v1.GetViewerRequest]) (*connect.Response[v1.GetViewerResponse], error)
 	// Ends the session and clears the sign-in cookies.
 	SignOut(context.Context, *connect.Request[v1.SignOutRequest]) (*connect.Response[v1.SignOutResponse], error)
+	// Emails a code to the caller's own address, to verify that they are still
+	// there; fails with FailedPrecondition if they have no verified address.
+	StartFreshLogin(context.Context, *connect.Request[v1.StartFreshLoginRequest]) (*connect.Response[v1.StartFreshLoginResponse], error)
+	// Checks that code and issues a new session ID, fresh for 10 minutes.
+	VerifyFreshLogin(context.Context, *connect.Request[v1.VerifyFreshLoginRequest]) (*connect.Response[v1.VerifyFreshLoginResponse], error)
 	// Changes the active family and issues a new session ID.
 	SwitchFamily(context.Context, *connect.Request[v1.SwitchFamilyRequest]) (*connect.Response[v1.SwitchFamilyResponse], error)
 }
@@ -316,6 +356,18 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(authServiceMethods.ByName("SignOut")),
 		connect.WithHandlerOptions(opts...),
 	)
+	authServiceStartFreshLoginHandler := connect.NewUnaryHandler(
+		AuthServiceStartFreshLoginProcedure,
+		svc.StartFreshLogin,
+		connect.WithSchema(authServiceMethods.ByName("StartFreshLogin")),
+		connect.WithHandlerOptions(opts...),
+	)
+	authServiceVerifyFreshLoginHandler := connect.NewUnaryHandler(
+		AuthServiceVerifyFreshLoginProcedure,
+		svc.VerifyFreshLogin,
+		connect.WithSchema(authServiceMethods.ByName("VerifyFreshLogin")),
+		connect.WithHandlerOptions(opts...),
+	)
 	authServiceSwitchFamilyHandler := connect.NewUnaryHandler(
 		AuthServiceSwitchFamilyProcedure,
 		svc.SwitchFamily,
@@ -342,6 +394,10 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 			authServiceGetViewerHandler.ServeHTTP(w, r)
 		case AuthServiceSignOutProcedure:
 			authServiceSignOutHandler.ServeHTTP(w, r)
+		case AuthServiceStartFreshLoginProcedure:
+			authServiceStartFreshLoginHandler.ServeHTTP(w, r)
+		case AuthServiceVerifyFreshLoginProcedure:
+			authServiceVerifyFreshLoginHandler.ServeHTTP(w, r)
 		case AuthServiceSwitchFamilyProcedure:
 			authServiceSwitchFamilyHandler.ServeHTTP(w, r)
 		default:
@@ -387,6 +443,14 @@ func (UnimplementedAuthServiceHandler) GetViewer(context.Context, *connect.Reque
 
 func (UnimplementedAuthServiceHandler) SignOut(context.Context, *connect.Request[v1.SignOutRequest]) (*connect.Response[v1.SignOutResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("giftlist.auth.v1.AuthService.SignOut is not implemented"))
+}
+
+func (UnimplementedAuthServiceHandler) StartFreshLogin(context.Context, *connect.Request[v1.StartFreshLoginRequest]) (*connect.Response[v1.StartFreshLoginResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("giftlist.auth.v1.AuthService.StartFreshLogin is not implemented"))
+}
+
+func (UnimplementedAuthServiceHandler) VerifyFreshLogin(context.Context, *connect.Request[v1.VerifyFreshLoginRequest]) (*connect.Response[v1.VerifyFreshLoginResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("giftlist.auth.v1.AuthService.VerifyFreshLogin is not implemented"))
 }
 
 func (UnimplementedAuthServiceHandler) SwitchFamily(context.Context, *connect.Request[v1.SwitchFamilyRequest]) (*connect.Response[v1.SwitchFamilyResponse], error) {

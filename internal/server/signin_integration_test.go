@@ -61,12 +61,13 @@ const (
 // ann@ (email identity), dan@ (the same, disabled), gil@ (Google only) and
 // dee@ (Google only, disabled).
 type signInFixture struct {
-	url    string
-	client authv1connect.AuthServiceClient
-	owner  *pgx.Conn
-	mails  *outbox
-	logs   *bytes.Buffer
-	idp    *fakeoidc.Provider
+	url      string
+	client   authv1connect.AuthServiceClient
+	sessions *auth.Sessions
+	owner    *pgx.Conn
+	mails    *outbox
+	logs     *bytes.Buffer
+	idp      *fakeoidc.Provider
 	// clients counts the browsers that have a client address of their own.
 	clients int
 
@@ -167,6 +168,7 @@ func newSignInFixtureWith(
 	logger := slog.New(slog.NewJSONHandler(f.logs, nil))
 	sessions := auth.NewSessions(pool, logger, f.clock)
 	invites := auth.NewInvites(pool, sealer, logger, f.clock)
+	f.sessions = sessions
 	var providerClient *http.Client
 	if fake != nil {
 		f.idp = fake(t, issuer, f.clock)

@@ -200,7 +200,7 @@ func (s *SignIn) Options(ctx context.Context, b Browser) (Options, []*http.Cooki
 	}
 	// From the cookie alone, so that it says nothing about whether a code was
 	// sent.
-	if flow, ok := s.openFlow(b.OTP); ok {
+	if flow, ok := s.openFlow(b.OTP); ok && signsIn(flow.Purpose) {
 		out.CodeAddress = flow.Address
 	}
 	// A session takes precedence over a pending proof.

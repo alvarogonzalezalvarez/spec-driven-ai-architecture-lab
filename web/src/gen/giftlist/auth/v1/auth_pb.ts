@@ -16,7 +16,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file giftlist/auth/v1/auth.proto.
  */
 export const file_giftlist_auth_v1_auth: GenFile = /*@__PURE__*/
-  fileDesc("ChtnaWZ0bGlzdC9hdXRoL3YxL2F1dGgucHJvdG8SEGdpZnRsaXN0LmF1dGgudjEiTQoISWRlbnRpdHkSLAoIcHJvdmlkZXIYASABKA4yGi5naWZ0bGlzdC5hdXRoLnYxLlByb3ZpZGVyEg0KBWVtYWlsGAIgASgJOgSItRgCIokBCgpNZW1iZXJzaGlwEhEKCWZhbWlseV9pZBgBIAEoCRITCgtmYW1pbHlfbmFtZRgCIAEoCRIRCgltZW1iZXJfaWQYAyABKAkSJAoEcm9sZRgEIAEoDjIWLmdpZnRsaXN0LmF1dGgudjEuUm9sZRIUCgxkaXNwbGF5X25hbWUYBSABKAk6BIi1GAIiGAoQR2V0Vmlld2VyUmVxdWVzdDoEiLUYAiLYAQoRR2V0Vmlld2VyUmVzcG9uc2USMQoLbWVtYmVyc2hpcHMYASADKAsyHC5naWZ0bGlzdC5hdXRoLnYxLk1lbWJlcnNoaXASGAoQYWN0aXZlX2ZhbWlseV9pZBgCIAEoCRIvCgtmcmVzaF91bnRpbBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKaWRlbnRpdGllcxgEIAMoCzIaLmdpZnRsaXN0LmF1dGgudjEuSWRlbnRpdHkSDwoHYWRkcmVzcxgFIAEoCToEiLUYAiIfChdHZXRTaWduSW5PcHRpb25zUmVxdWVzdDoEiLUYASKqAgoYR2V0U2lnbkluT3B0aW9uc1Jlc3BvbnNlEhoKEmludml0YXRpb25fcGVuZGluZxgBIAEoCBIeChZpbnZpdGF0aW9uX2ZhbWlseV9uYW1lGAIgASgJEhQKDGNvZGVfYWRkcmVzcxgDIAEoCRIzCgxwZW5kaW5nX3N0ZXAYBCABKA4yHS5naWZ0bGlzdC5hdXRoLnYxLlBlbmRpbmdTdGVwEhYKDmdvb2dsZV9lbmFibGVkGAUgASgIEhgKEGVtYmVkZGVkX3dlYnZpZXcYBiABKAgSGwoTb3Blbl9pbl9icm93c2VyX3VybBgHIAEoCRIaChJhbmRyb2lkX2ludGVudF91cmwYCCABKAkSFgoOc3VnZ2VzdGVkX25hbWUYCSABKAk6BIi1GAEiIAoYQ2FuY2VsUGVuZGluZ1N0ZXBSZXF1ZXN0OgSItRgBIiEKGUNhbmNlbFBlbmRpbmdTdGVwUmVzcG9uc2U6BIi1GAEiMgoXU3RhcnRHb29nbGVMb2dpblJlcXVlc3QSEQoJcmV0dXJuX3RvGAEgASgJOgSItRgBIjsKGFN0YXJ0R29vZ2xlTG9naW5SZXNwb25zZRIZChFhdXRob3JpemF0aW9uX3VybBgBIAEoCToEiLUYASJYChVTdGFydEVtYWlsQ29kZVJlcXVlc3QSDwoHYWRkcmVzcxgBIAEoCRIoCgZsb2NhbGUYAiABKA4yGC5naWZ0bGlzdC5hdXRoLnYxLkxvY2FsZToEiLUYASIeChZTdGFydEVtYWlsQ29kZVJlc3BvbnNlOgSItRgBIiwKFlZlcmlmeUVtYWlsQ29kZVJlcXVlc3QSDAoEY29kZRgBIAEoCToEiLUYASJLChdWZXJpZnlFbWFpbENvZGVSZXNwb25zZRIqCgdvdXRjb21lGAEgASgOMhkuZ2lmdGxpc3QuYXV0aC52MS5PdXRjb21lOgSItRgBIhYKDlNpZ25PdXRSZXF1ZXN0OgSItRgCIhcKD1NpZ25PdXRSZXNwb25zZToEiLUYAiIuChNTd2l0Y2hGYW1pbHlSZXF1ZXN0EhEKCWZhbWlseV9pZBgBIAEoCToEiLUYAiIcChRTd2l0Y2hGYW1pbHlSZXNwb25zZToEiLUYAiI1ChdBY2NlcHRJbnZpdGF0aW9uUmVxdWVzdBIUCgxkaXNwbGF5X25hbWUYASABKAk6BIi1GAEiTAoYQWNjZXB0SW52aXRhdGlvblJlc3BvbnNlEioKB291dGNvbWUYASABKA4yGS5naWZ0bGlzdC5hdXRoLnYxLk91dGNvbWU6BIi1GAEiHwoXUmVqZWN0SW52aXRhdGlvblJlcXVlc3Q6BIi1GAEiIAoYUmVqZWN0SW52aXRhdGlvblJlc3BvbnNlOgSItRgBKj0KBFJvbGUSFAoQUk9MRV9VTlNQRUNJRklFRBAAEg4KClJPTEVfQURNSU4QARIPCgtST0xFX01FTUJFUhACKokCCgdPdXRjb21lEhcKE09VVENPTUVfVU5TUEVDSUZJRUQQABISCg5PVVRDT01FX0ZBSUxFRBABEhUKEU9VVENPTUVfU0lHTkVEX0lOEAISGAoUT1VUQ09NRV9BU0tfT1BFUkFUT1IQAxIYChRPVVRDT01FX0NPTkZJUk1fTElOSxAEEhYKEk9VVENPTUVfVVNFX0dPT0dMRRAFEhwKGE9VVENPTUVfTkVFRFNfSU5WSVRBVElPThAGEhwKGE9VVENPTUVfRU1BSUxfVU5WRVJJRklFRBAHEhAKDE9VVENPTUVfSk9JThAIEiAKHE9VVENPTUVfQVNLX09QRVJBVE9SX09SX0NPREUQCSo+CgZMb2NhbGUSFgoSTE9DQUxFX1VOU1BFQ0lGSUVEEAASDQoJTE9DQUxFX0VTEAESDQoJTE9DQUxFX0VOEAIqYQoLUGVuZGluZ1N0ZXASHAoYUEVORElOR19TVEVQX1VOU1BFQ0lGSUVEEAASFQoRUEVORElOR19TVEVQX0pPSU4QARIdChlQRU5ESU5HX1NURVBfQ09ORklSTV9MSU5LEAIqTQoIUHJvdmlkZXISGAoUUFJPVklERVJfVU5TUEVDSUZJRUQQABITCg9QUk9WSURFUl9HT09HTEUQARISCg5QUk9WSURFUl9FTUFJTBACMrUICgtBdXRoU2VydmljZRJvChBHZXRTaWduSW5PcHRpb25zEikuZ2lmdGxpc3QuYXV0aC52MS5HZXRTaWduSW5PcHRpb25zUmVxdWVzdBoqLmdpZnRsaXN0LmF1dGgudjEuR2V0U2lnbkluT3B0aW9uc1Jlc3BvbnNlIgSgtRgBEm8KEFN0YXJ0R29vZ2xlTG9naW4SKS5naWZ0bGlzdC5hdXRoLnYxLlN0YXJ0R29vZ2xlTG9naW5SZXF1ZXN0GiouZ2lmdGxpc3QuYXV0aC52MS5TdGFydEdvb2dsZUxvZ2luUmVzcG9uc2UiBKC1GAESaQoOU3RhcnRFbWFpbENvZGUSJy5naWZ0bGlzdC5hdXRoLnYxLlN0YXJ0RW1haWxDb2RlUmVxdWVzdBooLmdpZnRsaXN0LmF1dGgudjEuU3RhcnRFbWFpbENvZGVSZXNwb25zZSIEoLUYARJsCg9WZXJpZnlFbWFpbENvZGUSKC5naWZ0bGlzdC5hdXRoLnYxLlZlcmlmeUVtYWlsQ29kZVJlcXVlc3QaKS5naWZ0bGlzdC5hdXRoLnYxLlZlcmlmeUVtYWlsQ29kZVJlc3BvbnNlIgSgtRgBEm8KEEFjY2VwdEludml0YXRpb24SKS5naWZ0bGlzdC5hdXRoLnYxLkFjY2VwdEludml0YXRpb25SZXF1ZXN0GiouZ2lmdGxpc3QuYXV0aC52MS5BY2NlcHRJbnZpdGF0aW9uUmVzcG9uc2UiBKC1GAESbwoQUmVqZWN0SW52aXRhdGlvbhIpLmdpZnRsaXN0LmF1dGgudjEuUmVqZWN0SW52aXRhdGlvblJlcXVlc3QaKi5naWZ0bGlzdC5hdXRoLnYxLlJlamVjdEludml0YXRpb25SZXNwb25zZSIEoLUYARJyChFDYW5jZWxQZW5kaW5nU3RlcBIqLmdpZnRsaXN0LmF1dGgudjEuQ2FuY2VsUGVuZGluZ1N0ZXBSZXF1ZXN0GisuZ2lmdGxpc3QuYXV0aC52MS5DYW5jZWxQZW5kaW5nU3RlcFJlc3BvbnNlIgSgtRgBEloKCUdldFZpZXdlchIiLmdpZnRsaXN0LmF1dGgudjEuR2V0Vmlld2VyUmVxdWVzdBojLmdpZnRsaXN0LmF1dGgudjEuR2V0Vmlld2VyUmVzcG9uc2UiBKC1GAISVAoHU2lnbk91dBIgLmdpZnRsaXN0LmF1dGgudjEuU2lnbk91dFJlcXVlc3QaIS5naWZ0bGlzdC5hdXRoLnYxLlNpZ25PdXRSZXNwb25zZSIEoLUYAhJjCgxTd2l0Y2hGYW1pbHkSJS5naWZ0bGlzdC5hdXRoLnYxLlN3aXRjaEZhbWlseVJlcXVlc3QaJi5naWZ0bGlzdC5hdXRoLnYxLlN3aXRjaEZhbWlseVJlc3BvbnNlIgSgtRgCQvABChRjb20uZ2lmdGxpc3QuYXV0aC52MUIJQXV0aFByb3RvUAFaa2dpdGh1Yi5jb20vYWx2YXJvZ29uemFsZXphbHZhcmV6L3NwZWMtZHJpdmVuLWFpLWFyY2hpdGVjdHVyZS1sYWIvaW50ZXJuYWwvZ2VuL3Byb3RvL2dpZnRsaXN0L2F1dGgvdjE7YXV0aHYxogIDR0FYqgIQR2lmdGxpc3QuQXV0aC5WMcoCEEdpZnRsaXN0XEF1dGhcVjHiAhxHaWZ0bGlzdFxBdXRoXFYxXEdQQk1ldGFkYXRh6gISR2lmdGxpc3Q6OkF1dGg6OlYxYgZwcm90bzM", [file_giftlist_options_v1_audience, file_google_protobuf_timestamp]);
+  fileDesc("ChtnaWZ0bGlzdC9hdXRoL3YxL2F1dGgucHJvdG8SEGdpZnRsaXN0LmF1dGgudjEiTQoISWRlbnRpdHkSLAoIcHJvdmlkZXIYASABKA4yGi5naWZ0bGlzdC5hdXRoLnYxLlByb3ZpZGVyEg0KBWVtYWlsGAIgASgJOgSItRgCIokBCgpNZW1iZXJzaGlwEhEKCWZhbWlseV9pZBgBIAEoCRITCgtmYW1pbHlfbmFtZRgCIAEoCRIRCgltZW1iZXJfaWQYAyABKAkSJAoEcm9sZRgEIAEoDjIWLmdpZnRsaXN0LmF1dGgudjEuUm9sZRIUCgxkaXNwbGF5X25hbWUYBSABKAk6BIi1GAIiGAoQR2V0Vmlld2VyUmVxdWVzdDoEiLUYAiKzAgoRR2V0Vmlld2VyUmVzcG9uc2USMQoLbWVtYmVyc2hpcHMYASADKAsyHC5naWZ0bGlzdC5hdXRoLnYxLk1lbWJlcnNoaXASGAoQYWN0aXZlX2ZhbWlseV9pZBgCIAEoCRIvCgtmcmVzaF91bnRpbBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKaWRlbnRpdGllcxgEIAMoCzIaLmdpZnRsaXN0LmF1dGgudjEuSWRlbnRpdHkSDwoHYWRkcmVzcxgFIAEoCRI7ChRwZW5kaW5nX2NvZGVfcHVycG9zZRgGIAEoDjIdLmdpZnRsaXN0LmF1dGgudjEuQ29kZVB1cnBvc2USHAoUcGVuZGluZ19jb2RlX2FkZHJlc3MYByABKAk6BIi1GAIiHwoXR2V0U2lnbkluT3B0aW9uc1JlcXVlc3Q6BIi1GAEiqgIKGEdldFNpZ25Jbk9wdGlvbnNSZXNwb25zZRIaChJpbnZpdGF0aW9uX3BlbmRpbmcYASABKAgSHgoWaW52aXRhdGlvbl9mYW1pbHlfbmFtZRgCIAEoCRIUCgxjb2RlX2FkZHJlc3MYAyABKAkSMwoMcGVuZGluZ19zdGVwGAQgASgOMh0uZ2lmdGxpc3QuYXV0aC52MS5QZW5kaW5nU3RlcBIWCg5nb29nbGVfZW5hYmxlZBgFIAEoCBIYChBlbWJlZGRlZF93ZWJ2aWV3GAYgASgIEhsKE29wZW5faW5fYnJvd3Nlcl91cmwYByABKAkSGgoSYW5kcm9pZF9pbnRlbnRfdXJsGAggASgJEhYKDnN1Z2dlc3RlZF9uYW1lGAkgASgJOgSItRgBIiAKGENhbmNlbFBlbmRpbmdTdGVwUmVxdWVzdDoEiLUYASIhChlDYW5jZWxQZW5kaW5nU3RlcFJlc3BvbnNlOgSItRgBIjIKF1N0YXJ0R29vZ2xlTG9naW5SZXF1ZXN0EhEKCXJldHVybl90bxgBIAEoCToEiLUYASI7ChhTdGFydEdvb2dsZUxvZ2luUmVzcG9uc2USGQoRYXV0aG9yaXphdGlvbl91cmwYASABKAk6BIi1GAEiWAoVU3RhcnRFbWFpbENvZGVSZXF1ZXN0Eg8KB2FkZHJlc3MYASABKAkSKAoGbG9jYWxlGAIgASgOMhguZ2lmdGxpc3QuYXV0aC52MS5Mb2NhbGU6BIi1GAEiHgoWU3RhcnRFbWFpbENvZGVSZXNwb25zZToEiLUYASIsChZWZXJpZnlFbWFpbENvZGVSZXF1ZXN0EgwKBGNvZGUYASABKAk6BIi1GAEiSwoXVmVyaWZ5RW1haWxDb2RlUmVzcG9uc2USKgoHb3V0Y29tZRgBIAEoDjIZLmdpZnRsaXN0LmF1dGgudjEuT3V0Y29tZToEiLUYASIWCg5TaWduT3V0UmVxdWVzdDoEiLUYAiIXCg9TaWduT3V0UmVzcG9uc2U6BIi1GAIiSAoWU3RhcnRGcmVzaExvZ2luUmVxdWVzdBIoCgZsb2NhbGUYASABKA4yGC5naWZ0bGlzdC5hdXRoLnYxLkxvY2FsZToEiLUYAiIfChdTdGFydEZyZXNoTG9naW5SZXNwb25zZToEiLUYAiItChdWZXJpZnlGcmVzaExvZ2luUmVxdWVzdBIMCgRjb2RlGAEgASgJOgSItRgCIiAKGFZlcmlmeUZyZXNoTG9naW5SZXNwb25zZToEiLUYAiIuChNTd2l0Y2hGYW1pbHlSZXF1ZXN0EhEKCWZhbWlseV9pZBgBIAEoCToEiLUYAiIcChRTd2l0Y2hGYW1pbHlSZXNwb25zZToEiLUYAiI1ChdBY2NlcHRJbnZpdGF0aW9uUmVxdWVzdBIUCgxkaXNwbGF5X25hbWUYASABKAk6BIi1GAEiTAoYQWNjZXB0SW52aXRhdGlvblJlc3BvbnNlEioKB291dGNvbWUYASABKA4yGS5naWZ0bGlzdC5hdXRoLnYxLk91dGNvbWU6BIi1GAEiHwoXUmVqZWN0SW52aXRhdGlvblJlcXVlc3Q6BIi1GAEiIAoYUmVqZWN0SW52aXRhdGlvblJlc3BvbnNlOgSItRgBKj0KBFJvbGUSFAoQUk9MRV9VTlNQRUNJRklFRBAAEg4KClJPTEVfQURNSU4QARIPCgtST0xFX01FTUJFUhACKokCCgdPdXRjb21lEhcKE09VVENPTUVfVU5TUEVDSUZJRUQQABISCg5PVVRDT01FX0ZBSUxFRBABEhUKEU9VVENPTUVfU0lHTkVEX0lOEAISGAoUT1VUQ09NRV9BU0tfT1BFUkFUT1IQAxIYChRPVVRDT01FX0NPTkZJUk1fTElOSxAEEhYKEk9VVENPTUVfVVNFX0dPT0dMRRAFEhwKGE9VVENPTUVfTkVFRFNfSU5WSVRBVElPThAGEhwKGE9VVENPTUVfRU1BSUxfVU5WRVJJRklFRBAHEhAKDE9VVENPTUVfSk9JThAIEiAKHE9VVENPTUVfQVNLX09QRVJBVE9SX09SX0NPREUQCSo+CgZMb2NhbGUSFgoSTE9DQUxFX1VOU1BFQ0lGSUVEEAASDQoJTE9DQUxFX0VTEAESDQoJTE9DQUxFX0VOEAIqYQoLUGVuZGluZ1N0ZXASHAoYUEVORElOR19TVEVQX1VOU1BFQ0lGSUVEEAASFQoRUEVORElOR19TVEVQX0pPSU4QARIdChlQRU5ESU5HX1NURVBfQ09ORklSTV9MSU5LEAIqZQoLQ29kZVB1cnBvc2USHAoYQ09ERV9QVVJQT1NFX1VOU1BFQ0lGSUVEEAASHAoYQ09ERV9QVVJQT1NFX0ZSRVNIX0xPR0lOEAESGgoWQ09ERV9QVVJQT1NFX0FERF9FTUFJTBACKk0KCFByb3ZpZGVyEhgKFFBST1ZJREVSX1VOU1BFQ0lGSUVEEAASEwoPUFJPVklERVJfR09PR0xFEAESEgoOUFJPVklERVJfRU1BSUwQAjKUCgoLQXV0aFNlcnZpY2USbwoQR2V0U2lnbkluT3B0aW9ucxIpLmdpZnRsaXN0LmF1dGgudjEuR2V0U2lnbkluT3B0aW9uc1JlcXVlc3QaKi5naWZ0bGlzdC5hdXRoLnYxLkdldFNpZ25Jbk9wdGlvbnNSZXNwb25zZSIEoLUYARJvChBTdGFydEdvb2dsZUxvZ2luEikuZ2lmdGxpc3QuYXV0aC52MS5TdGFydEdvb2dsZUxvZ2luUmVxdWVzdBoqLmdpZnRsaXN0LmF1dGgudjEuU3RhcnRHb29nbGVMb2dpblJlc3BvbnNlIgSgtRgBEmkKDlN0YXJ0RW1haWxDb2RlEicuZ2lmdGxpc3QuYXV0aC52MS5TdGFydEVtYWlsQ29kZVJlcXVlc3QaKC5naWZ0bGlzdC5hdXRoLnYxLlN0YXJ0RW1haWxDb2RlUmVzcG9uc2UiBKC1GAESbAoPVmVyaWZ5RW1haWxDb2RlEiguZ2lmdGxpc3QuYXV0aC52MS5WZXJpZnlFbWFpbENvZGVSZXF1ZXN0GikuZ2lmdGxpc3QuYXV0aC52MS5WZXJpZnlFbWFpbENvZGVSZXNwb25zZSIEoLUYARJvChBBY2NlcHRJbnZpdGF0aW9uEikuZ2lmdGxpc3QuYXV0aC52MS5BY2NlcHRJbnZpdGF0aW9uUmVxdWVzdBoqLmdpZnRsaXN0LmF1dGgudjEuQWNjZXB0SW52aXRhdGlvblJlc3BvbnNlIgSgtRgBEm8KEFJlamVjdEludml0YXRpb24SKS5naWZ0bGlzdC5hdXRoLnYxLlJlamVjdEludml0YXRpb25SZXF1ZXN0GiouZ2lmdGxpc3QuYXV0aC52MS5SZWplY3RJbnZpdGF0aW9uUmVzcG9uc2UiBKC1GAEScgoRQ2FuY2VsUGVuZGluZ1N0ZXASKi5naWZ0bGlzdC5hdXRoLnYxLkNhbmNlbFBlbmRpbmdTdGVwUmVxdWVzdBorLmdpZnRsaXN0LmF1dGgudjEuQ2FuY2VsUGVuZGluZ1N0ZXBSZXNwb25zZSIEoLUYARJaCglHZXRWaWV3ZXISIi5naWZ0bGlzdC5hdXRoLnYxLkdldFZpZXdlclJlcXVlc3QaIy5naWZ0bGlzdC5hdXRoLnYxLkdldFZpZXdlclJlc3BvbnNlIgSgtRgCElQKB1NpZ25PdXQSIC5naWZ0bGlzdC5hdXRoLnYxLlNpZ25PdXRSZXF1ZXN0GiEuZ2lmdGxpc3QuYXV0aC52MS5TaWduT3V0UmVzcG9uc2UiBKC1GAISbAoPU3RhcnRGcmVzaExvZ2luEiguZ2lmdGxpc3QuYXV0aC52MS5TdGFydEZyZXNoTG9naW5SZXF1ZXN0GikuZ2lmdGxpc3QuYXV0aC52MS5TdGFydEZyZXNoTG9naW5SZXNwb25zZSIEoLUYAhJvChBWZXJpZnlGcmVzaExvZ2luEikuZ2lmdGxpc3QuYXV0aC52MS5WZXJpZnlGcmVzaExvZ2luUmVxdWVzdBoqLmdpZnRsaXN0LmF1dGgudjEuVmVyaWZ5RnJlc2hMb2dpblJlc3BvbnNlIgSgtRgCEmMKDFN3aXRjaEZhbWlseRIlLmdpZnRsaXN0LmF1dGgudjEuU3dpdGNoRmFtaWx5UmVxdWVzdBomLmdpZnRsaXN0LmF1dGgudjEuU3dpdGNoRmFtaWx5UmVzcG9uc2UiBKC1GAJC8AEKFGNvbS5naWZ0bGlzdC5hdXRoLnYxQglBdXRoUHJvdG9QAVprZ2l0aHViLmNvbS9hbHZhcm9nb256YWxlemFsdmFyZXovc3BlYy1kcml2ZW4tYWktYXJjaGl0ZWN0dXJlLWxhYi9pbnRlcm5hbC9nZW4vcHJvdG8vZ2lmdGxpc3QvYXV0aC92MTthdXRodjGiAgNHQViqAhBHaWZ0bGlzdC5BdXRoLlYxygIQR2lmdGxpc3RcQXV0aFxWMeICHEdpZnRsaXN0XEF1dGhcVjFcR1BCTWV0YWRhdGHqAhJHaWZ0bGlzdDo6QXV0aDo6VjFiBnByb3RvMw", [file_giftlist_options_v1_audience, file_google_protobuf_timestamp]);
 
 /**
  * Identity is one way the caller signs in.
@@ -132,6 +132,18 @@ export type GetViewerResponse = Message<"giftlist.auth.v1.GetViewerResponse"> & 
    * @generated from field: string address = 5;
    */
   address: string;
+
+  /**
+   * The code that this session asked for and that waits to be typed, if any.
+   *
+   * @generated from field: giftlist.auth.v1.CodePurpose pending_code_purpose = 6;
+   */
+  pendingCodePurpose: CodePurpose;
+
+  /**
+   * @generated from field: string pending_code_address = 7;
+   */
+  pendingCodeAddress: string;
 };
 
 /**
@@ -391,6 +403,68 @@ export const SignOutResponseSchema: GenMessage<SignOutResponse> = /*@__PURE__*/
   messageDesc(file_giftlist_auth_v1_auth, 15);
 
 /**
+ * @generated from message giftlist.auth.v1.StartFreshLoginRequest
+ */
+export type StartFreshLoginRequest = Message<"giftlist.auth.v1.StartFreshLoginRequest"> & {
+  /**
+   * @generated from field: giftlist.auth.v1.Locale locale = 1;
+   */
+  locale: Locale;
+};
+
+/**
+ * Describes the message giftlist.auth.v1.StartFreshLoginRequest.
+ * Use `create(StartFreshLoginRequestSchema)` to create a new message.
+ */
+export const StartFreshLoginRequestSchema: GenMessage<StartFreshLoginRequest> = /*@__PURE__*/
+  messageDesc(file_giftlist_auth_v1_auth, 16);
+
+/**
+ * Empty on purpose: the answer is the same whether or not a code was sent.
+ *
+ * @generated from message giftlist.auth.v1.StartFreshLoginResponse
+ */
+export type StartFreshLoginResponse = Message<"giftlist.auth.v1.StartFreshLoginResponse"> & {
+};
+
+/**
+ * Describes the message giftlist.auth.v1.StartFreshLoginResponse.
+ * Use `create(StartFreshLoginResponseSchema)` to create a new message.
+ */
+export const StartFreshLoginResponseSchema: GenMessage<StartFreshLoginResponse> = /*@__PURE__*/
+  messageDesc(file_giftlist_auth_v1_auth, 17);
+
+/**
+ * @generated from message giftlist.auth.v1.VerifyFreshLoginRequest
+ */
+export type VerifyFreshLoginRequest = Message<"giftlist.auth.v1.VerifyFreshLoginRequest"> & {
+  /**
+   * @generated from field: string code = 1;
+   */
+  code: string;
+};
+
+/**
+ * Describes the message giftlist.auth.v1.VerifyFreshLoginRequest.
+ * Use `create(VerifyFreshLoginRequestSchema)` to create a new message.
+ */
+export const VerifyFreshLoginRequestSchema: GenMessage<VerifyFreshLoginRequest> = /*@__PURE__*/
+  messageDesc(file_giftlist_auth_v1_auth, 18);
+
+/**
+ * @generated from message giftlist.auth.v1.VerifyFreshLoginResponse
+ */
+export type VerifyFreshLoginResponse = Message<"giftlist.auth.v1.VerifyFreshLoginResponse"> & {
+};
+
+/**
+ * Describes the message giftlist.auth.v1.VerifyFreshLoginResponse.
+ * Use `create(VerifyFreshLoginResponseSchema)` to create a new message.
+ */
+export const VerifyFreshLoginResponseSchema: GenMessage<VerifyFreshLoginResponse> = /*@__PURE__*/
+  messageDesc(file_giftlist_auth_v1_auth, 19);
+
+/**
  * @generated from message giftlist.auth.v1.SwitchFamilyRequest
  */
 export type SwitchFamilyRequest = Message<"giftlist.auth.v1.SwitchFamilyRequest"> & {
@@ -407,7 +481,7 @@ export type SwitchFamilyRequest = Message<"giftlist.auth.v1.SwitchFamilyRequest"
  * Use `create(SwitchFamilyRequestSchema)` to create a new message.
  */
 export const SwitchFamilyRequestSchema: GenMessage<SwitchFamilyRequest> = /*@__PURE__*/
-  messageDesc(file_giftlist_auth_v1_auth, 16);
+  messageDesc(file_giftlist_auth_v1_auth, 20);
 
 /**
  * @generated from message giftlist.auth.v1.SwitchFamilyResponse
@@ -420,7 +494,7 @@ export type SwitchFamilyResponse = Message<"giftlist.auth.v1.SwitchFamilyRespons
  * Use `create(SwitchFamilyResponseSchema)` to create a new message.
  */
 export const SwitchFamilyResponseSchema: GenMessage<SwitchFamilyResponse> = /*@__PURE__*/
-  messageDesc(file_giftlist_auth_v1_auth, 17);
+  messageDesc(file_giftlist_auth_v1_auth, 21);
 
 /**
  * @generated from message giftlist.auth.v1.AcceptInvitationRequest
@@ -439,7 +513,7 @@ export type AcceptInvitationRequest = Message<"giftlist.auth.v1.AcceptInvitation
  * Use `create(AcceptInvitationRequestSchema)` to create a new message.
  */
 export const AcceptInvitationRequestSchema: GenMessage<AcceptInvitationRequest> = /*@__PURE__*/
-  messageDesc(file_giftlist_auth_v1_auth, 18);
+  messageDesc(file_giftlist_auth_v1_auth, 22);
 
 /**
  * @generated from message giftlist.auth.v1.AcceptInvitationResponse
@@ -458,7 +532,7 @@ export type AcceptInvitationResponse = Message<"giftlist.auth.v1.AcceptInvitatio
  * Use `create(AcceptInvitationResponseSchema)` to create a new message.
  */
 export const AcceptInvitationResponseSchema: GenMessage<AcceptInvitationResponse> = /*@__PURE__*/
-  messageDesc(file_giftlist_auth_v1_auth, 19);
+  messageDesc(file_giftlist_auth_v1_auth, 23);
 
 /**
  * @generated from message giftlist.auth.v1.RejectInvitationRequest
@@ -471,7 +545,7 @@ export type RejectInvitationRequest = Message<"giftlist.auth.v1.RejectInvitation
  * Use `create(RejectInvitationRequestSchema)` to create a new message.
  */
 export const RejectInvitationRequestSchema: GenMessage<RejectInvitationRequest> = /*@__PURE__*/
-  messageDesc(file_giftlist_auth_v1_auth, 20);
+  messageDesc(file_giftlist_auth_v1_auth, 24);
 
 /**
  * @generated from message giftlist.auth.v1.RejectInvitationResponse
@@ -484,7 +558,7 @@ export type RejectInvitationResponse = Message<"giftlist.auth.v1.RejectInvitatio
  * Use `create(RejectInvitationResponseSchema)` to create a new message.
  */
 export const RejectInvitationResponseSchema: GenMessage<RejectInvitationResponse> = /*@__PURE__*/
-  messageDesc(file_giftlist_auth_v1_auth, 21);
+  messageDesc(file_giftlist_auth_v1_auth, 25);
 
 /**
  * Role of a member in a family.
@@ -635,6 +709,34 @@ export const PendingStepSchema: GenEnum<PendingStep> = /*@__PURE__*/
   enumDesc(file_giftlist_auth_v1_auth, 3);
 
 /**
+ * What a code of a session is for.
+ *
+ * @generated from enum giftlist.auth.v1.CodePurpose
+ */
+export enum CodePurpose {
+  /**
+   * @generated from enum value: CODE_PURPOSE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: CODE_PURPOSE_FRESH_LOGIN = 1;
+   */
+  FRESH_LOGIN = 1,
+
+  /**
+   * @generated from enum value: CODE_PURPOSE_ADD_EMAIL = 2;
+   */
+  ADD_EMAIL = 2,
+}
+
+/**
+ * Describes the enum giftlist.auth.v1.CodePurpose.
+ */
+export const CodePurposeSchema: GenEnum<CodePurpose> = /*@__PURE__*/
+  enumDesc(file_giftlist_auth_v1_auth, 4);
+
+/**
  * Provider of an identity.
  *
  * @generated from enum giftlist.auth.v1.Provider
@@ -660,7 +762,7 @@ export enum Provider {
  * Describes the enum giftlist.auth.v1.Provider.
  */
 export const ProviderSchema: GenEnum<Provider> = /*@__PURE__*/
-  enumDesc(file_giftlist_auth_v1_auth, 4);
+  enumDesc(file_giftlist_auth_v1_auth, 5);
 
 /**
  * AuthService is signing in and the caller's own session. Its methods are plain POSTs: no
@@ -760,6 +862,27 @@ export const AuthService: GenService<{
     methodKind: "unary";
     input: typeof SignOutRequestSchema;
     output: typeof SignOutResponseSchema;
+  },
+  /**
+   * Emails a code to the caller's own address, to verify that they are still
+   * there; fails with FailedPrecondition if they have no verified address.
+   *
+   * @generated from rpc giftlist.auth.v1.AuthService.StartFreshLogin
+   */
+  startFreshLogin: {
+    methodKind: "unary";
+    input: typeof StartFreshLoginRequestSchema;
+    output: typeof StartFreshLoginResponseSchema;
+  },
+  /**
+   * Checks that code and issues a new session ID, fresh for 10 minutes.
+   *
+   * @generated from rpc giftlist.auth.v1.AuthService.VerifyFreshLogin
+   */
+  verifyFreshLogin: {
+    methodKind: "unary";
+    input: typeof VerifyFreshLoginRequestSchema;
+    output: typeof VerifyFreshLoginResponseSchema;
   },
   /**
    * Changes the active family and issues a new session ID.

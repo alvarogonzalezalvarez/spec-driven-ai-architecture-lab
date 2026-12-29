@@ -43,6 +43,13 @@ enum PendingStep {
   PENDING_STEP_CONFIRM_LINK = 2;
 }
 
+// What a code of a session is for.
+enum CodePurpose {
+  CODE_PURPOSE_UNSPECIFIED = 0;
+  CODE_PURPOSE_FRESH_LOGIN = 1;
+  CODE_PURPOSE_ADD_EMAIL = 2;
+}
+
 // Provider of an identity.
 enum Provider {
   PROVIDER_UNSPECIFIED = 0;
@@ -86,6 +93,9 @@ message GetViewerResponse {
   repeated Identity identities = 4;
   // The address of the email identity, else the one Google returned.
   string address = 5;
+  // The code that this session asked for and that waits to be typed, if any.
+  CodePurpose pending_code_purpose = 6;
+  string pending_code_address = 7;
 }
 
 message GetSignInOptionsRequest {
@@ -170,6 +180,27 @@ message SignOutResponse {
   option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
 }
 
+message StartFreshLoginRequest {
+  option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
+
+  Locale locale = 1;
+}
+
+// Empty on purpose: the answer is the same whether or not a code was sent.
+message StartFreshLoginResponse {
+  option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
+}
+
+message VerifyFreshLoginRequest {
+  option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
+
+  string code = 1;
+}
+
+message VerifyFreshLoginResponse {
+  option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
+}
+
 message SwitchFamilyRequest {
   option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
 
@@ -242,6 +273,15 @@ service AuthService {
   }
   // Ends the session and clears the sign-in cookies.
   rpc SignOut(SignOutRequest) returns (SignOutResponse) {
+    option (giftlist.options.v1.access) = ACCESS_SESSION;
+  }
+  // Emails a code to the caller's own address, to verify that they are still
+  // there; fails with FailedPrecondition if they have no verified address.
+  rpc StartFreshLogin(StartFreshLoginRequest) returns (StartFreshLoginResponse) {
+    option (giftlist.options.v1.access) = ACCESS_SESSION;
+  }
+  // Checks that code and issues a new session ID, fresh for 10 minutes.
+  rpc VerifyFreshLogin(VerifyFreshLoginRequest) returns (VerifyFreshLoginResponse) {
     option (giftlist.options.v1.access) = ACCESS_SESSION;
   }
   // Changes the active family and issues a new session ID.

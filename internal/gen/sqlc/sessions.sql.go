@@ -152,6 +152,26 @@ func (q *Queries) ListMemberships(ctx context.Context, userID pgtype.UUID) ([]Li
 	return items, nil
 }
 
+const lockSession = `-- name: LockSession :one
+SELECT id FROM sessions
+WHERE id = $1 AND token_hash = $2
+FOR UPDATE
+`
+
+type LockSessionParams struct {
+	ID        pgtype.UUID
+	TokenHash []byte
+}
+
+// Holds the session of a request until commit: it can neither end nor get a new
+// ID meanwhile. Taken before its codes, which ending it deletes.
+func (q *Queries) LockSession(ctx context.Context, arg LockSessionParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, lockSession, arg.ID, arg.TokenHash)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const lockUserSessions = `-- name: LockUserSessions :exec
 
 SELECT pg_advisory_xact_lock(hashtextextended($1::uuid::text, 0))
@@ -185,23 +205,26 @@ func (q *Queries) MembershipInFamily(ctx context.Context, arg MembershipInFamily
 
 const rotateSession = `-- name: RotateSession :execrows
 UPDATE sessions
-SET token_hash = $1, membership_id = $2
-WHERE id = $3 AND token_hash = $4
+SET token_hash = $1, membership_id = $2,
+    fresh_at = coalesce($3, fresh_at)
+WHERE id = $4 AND token_hash = $5
 `
 
 type RotateSessionParams struct {
 	NewTokenHash []byte
 	MembershipID pgtype.UUID
+	FreshAt      pgtype.Timestamptz
 	ID           pgtype.UUID
 	OldTokenHash []byte
 }
 
 // A new ID for the same session: created_at, and so the absolute lifetime,
-// stays.
+// stays. A NULL fresh_at leaves it as it is.
 func (q *Queries) RotateSession(ctx context.Context, arg RotateSessionParams) (int64, error) {
 	result, err := q.db.Exec(ctx, rotateSession,
 		arg.NewTokenHash,
 		arg.MembershipID,
+		arg.FreshAt,
 		arg.ID,
 		arg.OldTokenHash,
 	)
