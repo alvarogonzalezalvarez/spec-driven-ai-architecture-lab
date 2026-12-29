@@ -46,6 +46,13 @@ type Config struct {
 	// TrustedProxyCIDR holds the peers whose CF-Connecting-IP is trusted; empty
 	// ignores the header.
 	TrustedProxyCIDR string
+	// GoogleClientID and GoogleClientSecret are optional and go together;
+	// without them Google sign-in is off. The secret is never printed.
+	GoogleClientID     string
+	GoogleClientSecret string
+	// OIDCIssuer is where Google sign-in discovers its provider. Only test
+	// setups change it from GoogleIssuer.
+	OIDCIssuer string
 	// LogLevel is the slog level.
 	LogLevel slog.Level
 }
@@ -54,6 +61,10 @@ const (
 	defaultHTTPAddr = ":8080"
 	keyBytes        = 32
 )
+
+// GoogleIssuer is the default of OIDC_ISSUER, and the only value that `serve`
+// accepts with a public origin that is not loopback (spec 02, AC-31).
+const GoogleIssuer = "https://accounts.google.com"
 
 // The development-only keys that compose.yaml sets by default. They are public,
 // so `serve` refuses them for any origin that is not loopback (spec 02, AC-12).
@@ -79,6 +90,12 @@ func Load(getenv func(string) string) (Config, error) {
 		SMTPFrom:           getenv("SMTP_FROM"),
 		SMTPAllowPlaintext: getenv("SMTP_ALLOW_PLAINTEXT"),
 		TrustedProxyCIDR:   getenv("TRUSTED_PROXY_CIDR"),
+		GoogleClientID:     getenv("GOOGLE_CLIENT_ID"),
+		GoogleClientSecret: getenv("GOOGLE_CLIENT_SECRET"),
+		OIDCIssuer:         getenv("OIDC_ISSUER"),
+	}
+	if cfg.OIDCIssuer == "" {
+		cfg.OIDCIssuer = GoogleIssuer
 	}
 	if cfg.HTTPAddr == "" {
 		cfg.HTTPAddr = defaultHTTPAddr
@@ -119,6 +136,9 @@ func (c Config) RequireServe() error {
 	if err := c.checkMail(loopback); err != nil {
 		return err
 	}
+	if err := c.checkGoogle(loopback); err != nil {
+		return err
+	}
 	if c.TrustedProxyCIDR != "" && !c.TrustedProxy().IsValid() {
 		return errors.New("TRUSTED_PROXY_CIDR must be a prefix, such as 172.20.0.0/16")
 	}
@@ -157,6 +177,34 @@ func (c Config) checkMail(loopback bool) error {
 	}
 	return nil
 }
+
+// checkGoogle validates the GOOGLE_* variables and OIDC_ISSUER. The issuer is
+// checked even when Google sign-in is off.
+func (c Config) checkGoogle(loopback bool) error {
+	if c.GoogleClientID == "" && c.GoogleClientSecret != "" {
+		return errors.New("GOOGLE_CLIENT_ID is required with GOOGLE_CLIENT_SECRET")
+	}
+	if c.GoogleClientSecret == "" && c.GoogleClientID != "" {
+		return errors.New("GOOGLE_CLIENT_SECRET is required with GOOGLE_CLIENT_ID")
+	}
+	if c.OIDCIssuer == GoogleIssuer {
+		return nil
+	}
+	if !loopback {
+		return errors.New("OIDC_ISSUER can only be changed with a loopback PUBLIC_BASE_URL")
+	}
+	// No error wraps the parser's, which quotes the value.
+	u, err := url.Parse(c.OIDCIssuer)
+	if err != nil || u.Scheme != "http" && u.Scheme != "https" || u.Hostname() == "" ||
+		!validPort(u) || u.User != nil || strings.ContainsAny(c.OIDCIssuer, "?#") {
+		return errors.New("OIDC_ISSUER must be an http or https URL without query or fragment")
+	}
+	return nil
+}
+
+// GoogleEnabled reports whether Google sign-in is configured; RequireServe has
+// checked that the client ID and secret go together.
+func (c Config) GoogleEnabled() bool { return c.GoogleClientID != "" && c.GoogleClientSecret != "" }
 
 // CookieKeyBytes is COOKIE_KEY decoded; RequireServe has checked it.
 func (c Config) CookieKeyBytes() []byte {
@@ -211,14 +259,8 @@ func (c Config) publicOrigin() (loopback bool, err error) {
 		strings.ContainsAny(c.PublicBaseURL, "?#") {
 		return false, invalid
 	}
-	// url.Parse accepts an empty port and any number as one.
-	if strings.HasSuffix(u.Host, ":") {
+	if !validPort(u) {
 		return false, invalid
-	}
-	if port := u.Port(); port != "" {
-		if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 {
-			return false, invalid
-		}
 	}
 	ip := net.ParseIP(u.Hostname())
 	loopback = u.Hostname() == "localhost" || ip != nil && ip.IsLoopback()
@@ -226,6 +268,20 @@ func (c Config) publicOrigin() (loopback bool, err error) {
 		return false, invalid
 	}
 	return loopback, nil
+}
+
+// validPort reports whether u has no port or a usable one: url.Parse accepts an
+// empty port and any number as one.
+func validPort(u *url.URL) bool {
+	if strings.HasSuffix(u.Host, ":") {
+		return false
+	}
+	port := u.Port()
+	if port == "" {
+		return true
+	}
+	n, err := strconv.Atoi(port)
+	return err == nil && n >= 1 && n <= 65535
 }
 
 func checkKey(name, value string, loopback bool) error {
@@ -253,14 +309,16 @@ func (c Config) RequireMigrate() error {
 }
 
 // String implements fmt.Stringer (%v, %+v, %s) and never includes the DSNs,
-// the keys or the mail settings.
+// the keys, the mail settings or the Google settings.
 func (c Config) String() string {
 	return fmt.Sprintf("config{http_addr=%q log_level=%s database_url_set=%t migrate_database_url_set=%t "+
 		"public_base_url_set=%t cookie_key_set=%t code_hmac_key_set=%t smtp_addr_set=%t "+
-		"smtp_auth_set=%t smtp_from_set=%t smtp_allow_plaintext=%t trusted_proxy_set=%t}",
+		"smtp_auth_set=%t smtp_from_set=%t smtp_allow_plaintext=%t trusted_proxy_set=%t "+
+		"google_set=%t oidc_issuer_changed=%t}",
 		c.HTTPAddr, c.LogLevel, c.DatabaseURL != "", c.MigrateDatabaseURL != "",
 		c.PublicBaseURL != "", c.CookieKey != "", c.CodeHMACKey != "", c.SMTPAddr != "",
-		c.SMTPPassword != "", c.SMTPFrom != "", c.AllowPlaintextMail(), c.TrustedProxyCIDR != "")
+		c.SMTPPassword != "", c.SMTPFrom != "", c.AllowPlaintextMail(), c.TrustedProxyCIDR != "",
+		c.GoogleEnabled(), c.OIDCIssuer != GoogleIssuer)
 }
 
 // GoString implements fmt.GoStringer (%#v) with the same redaction as String.
@@ -282,5 +340,7 @@ func (c Config) LogValue() slog.Value {
 		slog.Bool("smtp_from_set", c.SMTPFrom != ""),
 		slog.Bool("smtp_allow_plaintext", c.AllowPlaintextMail()),
 		slog.Bool("trusted_proxy_set", c.TrustedProxyCIDR != ""),
+		slog.Bool("google_set", c.GoogleEnabled()),
+		slog.Bool("oidc_issuer_changed", c.OIDCIssuer != GoogleIssuer),
 	)
 }
