@@ -804,3 +804,25 @@ func TestGoogle_02AC37_ASubjectTakenMidLinkIsRefused(t *testing.T) {
 		t.Errorf("verify: %v, %v", outcome, err)
 	}
 }
+
+// A request that gets no code keeps the live code of this browser for the same
+// address, also when a link has since come to wait: it still signs in by email
+// and links nothing.
+func TestGoogle_02AC37_ALinkRequestOverTheLimitKeepsTheSignInCode(t *testing.T) {
+	f := newSignInFixture(t)
+	before := f.count(t, googleIdentities)
+	b := f.newClient()
+	b.askCode(t, "ann@example.com")
+	b.askCode(t, "ann@example.com")
+	code := b.askCode(t, "ann@example.com")
+	if got := b.google(t, annAtGoogle); got != outcomePage("confirm_link") {
+		t.Fatalf("sent to %q", got)
+	}
+	if b.sends(t, "") {
+		t.Fatal("a code over the limit was sent")
+	}
+	got, err := b.verify(t.Context(), code)
+	if err != nil || got != authv1.Outcome_OUTCOME_SIGNED_IN || f.count(t, googleIdentities) != before {
+		t.Errorf("verify: %v, %v", got, err)
+	}
+}
