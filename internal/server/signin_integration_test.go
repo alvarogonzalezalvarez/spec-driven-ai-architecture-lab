@@ -181,7 +181,7 @@ func newSignInFixtureWith(
 	signIn := auth.NewSignIn(appURL, pool, sealer, []byte(codeKey), f.mails, google, sessions, invites, logger, f.clock)
 	ts := httptest.NewServer(server.NewHandler(server.Deps{
 		Health: okService(), Auth: auth.NewService(sessions, signIn, logger), Sessions: sessions,
-		Invites: invites, Google: signIn, Logger: logger, Static: spaFS(),
+		Invites: invites, Google: signIn, Logger: logger, Static: spaFS(), Now: f.clock,
 		// The test is its own proxy, so that it can name the client.
 		TrustedProxy: netip.MustParsePrefix("127.0.0.0/8"),
 	}))

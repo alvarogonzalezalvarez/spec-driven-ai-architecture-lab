@@ -78,6 +78,53 @@ func (q *Queries) DeleteSessionsOverLimit(ctx context.Context, arg DeleteSession
 	return result.RowsAffected(), nil
 }
 
+const endOtherSessions = `-- name: EndOtherSessions :execrows
+DELETE FROM sessions WHERE user_id = $1 AND id <> $2
+`
+
+type EndOtherSessionsParams struct {
+	UserID pgtype.UUID
+	KeepID pgtype.UUID
+}
+
+func (q *Queries) EndOtherSessions(ctx context.Context, arg EndOtherSessionsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, endOtherSessions, arg.UserID, arg.KeepID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const endUserSession = `-- name: EndUserSession :execrows
+DELETE FROM sessions WHERE id = $1 AND user_id = $2
+`
+
+type EndUserSessionParams struct {
+	ID     pgtype.UUID
+	UserID pgtype.UUID
+}
+
+// One session of one user: the ID of another user's ends nothing.
+func (q *Queries) EndUserSession(ctx context.Context, arg EndUserSessionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, endUserSession, arg.ID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const endUserSessions = `-- name: EndUserSessions :execrows
+DELETE FROM sessions WHERE user_id = $1
+`
+
+func (q *Queries) EndUserSessions(ctx context.Context, userID pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, endUserSessions, userID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const insertSession = `-- name: InsertSession :one
 INSERT INTO sessions (token_hash, user_id, membership_id, created_at, last_seen_at, fresh_at, user_agent)
 VALUES (
@@ -141,6 +188,53 @@ func (q *Queries) ListMemberships(ctx context.Context, userID pgtype.UUID) ([]Li
 			&i.FamilyName,
 			&i.Role,
 			&i.DisplayName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSessions = `-- name: ListSessions :many
+SELECT id, created_at, last_seen_at, user_agent FROM sessions
+WHERE user_id = $1
+  AND last_seen_at > $2
+  AND created_at > $3
+ORDER BY last_seen_at DESC, created_at DESC, id DESC
+`
+
+type ListSessionsParams struct {
+	UserID        pgtype.UUID
+	IdleBefore    pgtype.Timestamptz
+	CreatedBefore pgtype.Timestamptz
+}
+
+type ListSessionsRow struct {
+	ID         pgtype.UUID
+	CreatedAt  pgtype.Timestamptz
+	LastSeenAt pgtype.Timestamptz
+	UserAgent  string
+}
+
+// The sessions of a user that have not expired, the most recently used first.
+func (q *Queries) ListSessions(ctx context.Context, arg ListSessionsParams) ([]ListSessionsRow, error) {
+	rows, err := q.db.Query(ctx, listSessions, arg.UserID, arg.IdleBefore, arg.CreatedBefore)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSessionsRow
+	for rows.Next() {
+		var i ListSessionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CreatedAt,
+			&i.LastSeenAt,
+			&i.UserAgent,
 		); err != nil {
 			return nil, err
 		}

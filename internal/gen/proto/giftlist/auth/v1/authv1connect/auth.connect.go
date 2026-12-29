@@ -66,6 +66,17 @@ const (
 	// AuthServiceVerifyFreshLoginProcedure is the fully-qualified name of the AuthService's
 	// VerifyFreshLogin RPC.
 	AuthServiceVerifyFreshLoginProcedure = "/giftlist.auth.v1.AuthService/VerifyFreshLogin"
+	// AuthServiceListSessionsProcedure is the fully-qualified name of the AuthService's ListSessions
+	// RPC.
+	AuthServiceListSessionsProcedure = "/giftlist.auth.v1.AuthService/ListSessions"
+	// AuthServiceEndSessionProcedure is the fully-qualified name of the AuthService's EndSession RPC.
+	AuthServiceEndSessionProcedure = "/giftlist.auth.v1.AuthService/EndSession"
+	// AuthServiceEndOtherSessionsProcedure is the fully-qualified name of the AuthService's
+	// EndOtherSessions RPC.
+	AuthServiceEndOtherSessionsProcedure = "/giftlist.auth.v1.AuthService/EndOtherSessions"
+	// AuthServiceSignOutEverywhereProcedure is the fully-qualified name of the AuthService's
+	// SignOutEverywhere RPC.
+	AuthServiceSignOutEverywhereProcedure = "/giftlist.auth.v1.AuthService/SignOutEverywhere"
 	// AuthServiceSwitchFamilyProcedure is the fully-qualified name of the AuthService's SwitchFamily
 	// RPC.
 	AuthServiceSwitchFamilyProcedure = "/giftlist.auth.v1.AuthService/SwitchFamily"
@@ -98,6 +109,14 @@ type AuthServiceClient interface {
 	StartFreshLogin(context.Context, *connect.Request[v1.StartFreshLoginRequest]) (*connect.Response[v1.StartFreshLoginResponse], error)
 	// Checks that code and issues a new session ID, fresh for 10 minutes.
 	VerifyFreshLogin(context.Context, *connect.Request[v1.VerifyFreshLoginRequest]) (*connect.Response[v1.VerifyFreshLoginResponse], error)
+	// The caller's sessions that have not expired.
+	ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error)
+	// Ends one of the caller's sessions; NotFound for any other ID.
+	EndSession(context.Context, *connect.Request[v1.EndSessionRequest]) (*connect.Response[v1.EndSessionResponse], error)
+	// Ends every session of the caller but this one.
+	EndOtherSessions(context.Context, *connect.Request[v1.EndOtherSessionsRequest]) (*connect.Response[v1.EndOtherSessionsResponse], error)
+	// Ends every session of the caller and clears the sign-in cookies.
+	SignOutEverywhere(context.Context, *connect.Request[v1.SignOutEverywhereRequest]) (*connect.Response[v1.SignOutEverywhereResponse], error)
 	// Changes the active family and issues a new session ID.
 	SwitchFamily(context.Context, *connect.Request[v1.SwitchFamilyRequest]) (*connect.Response[v1.SwitchFamilyResponse], error)
 }
@@ -179,6 +198,30 @@ func NewAuthServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(authServiceMethods.ByName("VerifyFreshLogin")),
 			connect.WithClientOptions(opts...),
 		),
+		listSessions: connect.NewClient[v1.ListSessionsRequest, v1.ListSessionsResponse](
+			httpClient,
+			baseURL+AuthServiceListSessionsProcedure,
+			connect.WithSchema(authServiceMethods.ByName("ListSessions")),
+			connect.WithClientOptions(opts...),
+		),
+		endSession: connect.NewClient[v1.EndSessionRequest, v1.EndSessionResponse](
+			httpClient,
+			baseURL+AuthServiceEndSessionProcedure,
+			connect.WithSchema(authServiceMethods.ByName("EndSession")),
+			connect.WithClientOptions(opts...),
+		),
+		endOtherSessions: connect.NewClient[v1.EndOtherSessionsRequest, v1.EndOtherSessionsResponse](
+			httpClient,
+			baseURL+AuthServiceEndOtherSessionsProcedure,
+			connect.WithSchema(authServiceMethods.ByName("EndOtherSessions")),
+			connect.WithClientOptions(opts...),
+		),
+		signOutEverywhere: connect.NewClient[v1.SignOutEverywhereRequest, v1.SignOutEverywhereResponse](
+			httpClient,
+			baseURL+AuthServiceSignOutEverywhereProcedure,
+			connect.WithSchema(authServiceMethods.ByName("SignOutEverywhere")),
+			connect.WithClientOptions(opts...),
+		),
 		switchFamily: connect.NewClient[v1.SwitchFamilyRequest, v1.SwitchFamilyResponse](
 			httpClient,
 			baseURL+AuthServiceSwitchFamilyProcedure,
@@ -201,6 +244,10 @@ type authServiceClient struct {
 	signOut           *connect.Client[v1.SignOutRequest, v1.SignOutResponse]
 	startFreshLogin   *connect.Client[v1.StartFreshLoginRequest, v1.StartFreshLoginResponse]
 	verifyFreshLogin  *connect.Client[v1.VerifyFreshLoginRequest, v1.VerifyFreshLoginResponse]
+	listSessions      *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
+	endSession        *connect.Client[v1.EndSessionRequest, v1.EndSessionResponse]
+	endOtherSessions  *connect.Client[v1.EndOtherSessionsRequest, v1.EndOtherSessionsResponse]
+	signOutEverywhere *connect.Client[v1.SignOutEverywhereRequest, v1.SignOutEverywhereResponse]
 	switchFamily      *connect.Client[v1.SwitchFamilyRequest, v1.SwitchFamilyResponse]
 }
 
@@ -259,6 +306,26 @@ func (c *authServiceClient) VerifyFreshLogin(ctx context.Context, req *connect.R
 	return c.verifyFreshLogin.CallUnary(ctx, req)
 }
 
+// ListSessions calls giftlist.auth.v1.AuthService.ListSessions.
+func (c *authServiceClient) ListSessions(ctx context.Context, req *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error) {
+	return c.listSessions.CallUnary(ctx, req)
+}
+
+// EndSession calls giftlist.auth.v1.AuthService.EndSession.
+func (c *authServiceClient) EndSession(ctx context.Context, req *connect.Request[v1.EndSessionRequest]) (*connect.Response[v1.EndSessionResponse], error) {
+	return c.endSession.CallUnary(ctx, req)
+}
+
+// EndOtherSessions calls giftlist.auth.v1.AuthService.EndOtherSessions.
+func (c *authServiceClient) EndOtherSessions(ctx context.Context, req *connect.Request[v1.EndOtherSessionsRequest]) (*connect.Response[v1.EndOtherSessionsResponse], error) {
+	return c.endOtherSessions.CallUnary(ctx, req)
+}
+
+// SignOutEverywhere calls giftlist.auth.v1.AuthService.SignOutEverywhere.
+func (c *authServiceClient) SignOutEverywhere(ctx context.Context, req *connect.Request[v1.SignOutEverywhereRequest]) (*connect.Response[v1.SignOutEverywhereResponse], error) {
+	return c.signOutEverywhere.CallUnary(ctx, req)
+}
+
 // SwitchFamily calls giftlist.auth.v1.AuthService.SwitchFamily.
 func (c *authServiceClient) SwitchFamily(ctx context.Context, req *connect.Request[v1.SwitchFamilyRequest]) (*connect.Response[v1.SwitchFamilyResponse], error) {
 	return c.switchFamily.CallUnary(ctx, req)
@@ -291,6 +358,14 @@ type AuthServiceHandler interface {
 	StartFreshLogin(context.Context, *connect.Request[v1.StartFreshLoginRequest]) (*connect.Response[v1.StartFreshLoginResponse], error)
 	// Checks that code and issues a new session ID, fresh for 10 minutes.
 	VerifyFreshLogin(context.Context, *connect.Request[v1.VerifyFreshLoginRequest]) (*connect.Response[v1.VerifyFreshLoginResponse], error)
+	// The caller's sessions that have not expired.
+	ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error)
+	// Ends one of the caller's sessions; NotFound for any other ID.
+	EndSession(context.Context, *connect.Request[v1.EndSessionRequest]) (*connect.Response[v1.EndSessionResponse], error)
+	// Ends every session of the caller but this one.
+	EndOtherSessions(context.Context, *connect.Request[v1.EndOtherSessionsRequest]) (*connect.Response[v1.EndOtherSessionsResponse], error)
+	// Ends every session of the caller and clears the sign-in cookies.
+	SignOutEverywhere(context.Context, *connect.Request[v1.SignOutEverywhereRequest]) (*connect.Response[v1.SignOutEverywhereResponse], error)
 	// Changes the active family and issues a new session ID.
 	SwitchFamily(context.Context, *connect.Request[v1.SwitchFamilyRequest]) (*connect.Response[v1.SwitchFamilyResponse], error)
 }
@@ -368,6 +443,30 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(authServiceMethods.ByName("VerifyFreshLogin")),
 		connect.WithHandlerOptions(opts...),
 	)
+	authServiceListSessionsHandler := connect.NewUnaryHandler(
+		AuthServiceListSessionsProcedure,
+		svc.ListSessions,
+		connect.WithSchema(authServiceMethods.ByName("ListSessions")),
+		connect.WithHandlerOptions(opts...),
+	)
+	authServiceEndSessionHandler := connect.NewUnaryHandler(
+		AuthServiceEndSessionProcedure,
+		svc.EndSession,
+		connect.WithSchema(authServiceMethods.ByName("EndSession")),
+		connect.WithHandlerOptions(opts...),
+	)
+	authServiceEndOtherSessionsHandler := connect.NewUnaryHandler(
+		AuthServiceEndOtherSessionsProcedure,
+		svc.EndOtherSessions,
+		connect.WithSchema(authServiceMethods.ByName("EndOtherSessions")),
+		connect.WithHandlerOptions(opts...),
+	)
+	authServiceSignOutEverywhereHandler := connect.NewUnaryHandler(
+		AuthServiceSignOutEverywhereProcedure,
+		svc.SignOutEverywhere,
+		connect.WithSchema(authServiceMethods.ByName("SignOutEverywhere")),
+		connect.WithHandlerOptions(opts...),
+	)
 	authServiceSwitchFamilyHandler := connect.NewUnaryHandler(
 		AuthServiceSwitchFamilyProcedure,
 		svc.SwitchFamily,
@@ -398,6 +497,14 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 			authServiceStartFreshLoginHandler.ServeHTTP(w, r)
 		case AuthServiceVerifyFreshLoginProcedure:
 			authServiceVerifyFreshLoginHandler.ServeHTTP(w, r)
+		case AuthServiceListSessionsProcedure:
+			authServiceListSessionsHandler.ServeHTTP(w, r)
+		case AuthServiceEndSessionProcedure:
+			authServiceEndSessionHandler.ServeHTTP(w, r)
+		case AuthServiceEndOtherSessionsProcedure:
+			authServiceEndOtherSessionsHandler.ServeHTTP(w, r)
+		case AuthServiceSignOutEverywhereProcedure:
+			authServiceSignOutEverywhereHandler.ServeHTTP(w, r)
 		case AuthServiceSwitchFamilyProcedure:
 			authServiceSwitchFamilyHandler.ServeHTTP(w, r)
 		default:
@@ -451,6 +558,22 @@ func (UnimplementedAuthServiceHandler) StartFreshLogin(context.Context, *connect
 
 func (UnimplementedAuthServiceHandler) VerifyFreshLogin(context.Context, *connect.Request[v1.VerifyFreshLoginRequest]) (*connect.Response[v1.VerifyFreshLoginResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("giftlist.auth.v1.AuthService.VerifyFreshLogin is not implemented"))
+}
+
+func (UnimplementedAuthServiceHandler) ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("giftlist.auth.v1.AuthService.ListSessions is not implemented"))
+}
+
+func (UnimplementedAuthServiceHandler) EndSession(context.Context, *connect.Request[v1.EndSessionRequest]) (*connect.Response[v1.EndSessionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("giftlist.auth.v1.AuthService.EndSession is not implemented"))
+}
+
+func (UnimplementedAuthServiceHandler) EndOtherSessions(context.Context, *connect.Request[v1.EndOtherSessionsRequest]) (*connect.Response[v1.EndOtherSessionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("giftlist.auth.v1.AuthService.EndOtherSessions is not implemented"))
+}
+
+func (UnimplementedAuthServiceHandler) SignOutEverywhere(context.Context, *connect.Request[v1.SignOutEverywhereRequest]) (*connect.Response[v1.SignOutEverywhereResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("giftlist.auth.v1.AuthService.SignOutEverywhere is not implemented"))
 }
 
 func (UnimplementedAuthServiceHandler) SwitchFamily(context.Context, *connect.Request[v1.SwitchFamilyRequest]) (*connect.Response[v1.SwitchFamilyResponse], error) {

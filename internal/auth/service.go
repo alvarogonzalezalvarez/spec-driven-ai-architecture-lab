@@ -103,11 +103,101 @@ func (s *Service) SignOut(
 	if err := s.sessions.End(ctx, v); err != nil {
 		return nil, s.fail(ctx, "sign out", err)
 	}
-	res := connect.NewResponse(&authv1.SignOutResponse{})
-	for _, name := range []string{SessionCookie, InviteCookie, OTPCookie, PendingCookie} {
-		setCookie(res.Header(), ClearCookie(name))
+	return withCookies(&authv1.SignOutResponse{}, signedOutCookies()), nil
+}
+
+// signedOutCookies clears every sign-in cookie (spec 02, "Cookies").
+func signedOutCookies() []*http.Cookie {
+	return []*http.Cookie{
+		ClearCookie(SessionCookie), ClearCookie(InviteCookie), ClearCookie(OTPCookie), ClearCookie(PendingCookie),
 	}
-	return res, nil
+}
+
+// ListSessions returns the caller's own sessions.
+func (s *Service) ListSessions(
+	ctx context.Context,
+	_ *connect.Request[authv1.ListSessionsRequest],
+) (*connect.Response[authv1.ListSessionsResponse], error) {
+	v, err := viewer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	sessions, err := s.sessions.List(ctx, v)
+	if err != nil {
+		return nil, s.fail(ctx, "list sessions", err)
+	}
+	res := &authv1.ListSessionsResponse{}
+	for _, session := range sessions {
+		res.Sessions = append(res.Sessions, &authv1.Session{
+			Id:         session.ID.String(),
+			CreatedAt:  timestamppb.New(session.CreatedAt),
+			LastUsedAt: timestamppb.New(session.LastUsedAt),
+			UserAgent:  session.UserAgent,
+			Current:    session.Current,
+		})
+	}
+	return connect.NewResponse(res), nil
+}
+
+// EndSession ends one of the caller's sessions.
+func (s *Service) EndSession(
+	ctx context.Context,
+	req *connect.Request[authv1.EndSessionRequest],
+) (*connect.Response[authv1.EndSessionResponse], error) {
+	v, err := viewer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	current, err := s.sessions.EndOne(ctx, v, req.Msg.GetSessionId())
+	if err != nil {
+		return nil, s.endFailure(ctx, "end session", err)
+	}
+	if current {
+		return withCookies(&authv1.EndSessionResponse{}, signedOutCookies()), nil
+	}
+	return connect.NewResponse(&authv1.EndSessionResponse{}), nil
+}
+
+// EndOtherSessions ends every session of the caller but this one.
+func (s *Service) EndOtherSessions(
+	ctx context.Context,
+	_ *connect.Request[authv1.EndOtherSessionsRequest],
+) (*connect.Response[authv1.EndOtherSessionsResponse], error) {
+	v, err := viewer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.sessions.EndOthers(ctx, v); err != nil {
+		return nil, s.endFailure(ctx, "end other sessions", err)
+	}
+	return connect.NewResponse(&authv1.EndOtherSessionsResponse{}), nil
+}
+
+// SignOutEverywhere ends every session of the caller, this one included.
+func (s *Service) SignOutEverywhere(
+	ctx context.Context,
+	_ *connect.Request[authv1.SignOutEverywhereRequest],
+) (*connect.Response[authv1.SignOutEverywhereResponse], error) {
+	v, err := viewer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.sessions.EndAll(ctx, v); err != nil {
+		return nil, s.endFailure(ctx, "sign out everywhere", err)
+	}
+	return withCookies(&authv1.SignOutEverywhereResponse{}, signedOutCookies()), nil
+}
+
+// endFailure is what a request that ends sessions answers when it cannot.
+func (s *Service) endFailure(ctx context.Context, operation string, err error) error {
+	switch {
+	case errors.Is(err, ErrUnknownSession):
+		return connect.NewError(connect.CodeNotFound, ErrUnknownSession)
+	case errors.Is(err, ErrNoSession):
+		return connect.NewError(connect.CodeUnauthenticated, errSignIn)
+	default:
+		return s.fail(ctx, operation, err)
+	}
 }
 
 // SwitchFamily changes the active family and sends the new session cookie.

@@ -55,6 +55,8 @@ type Deps struct {
 	// TrustedProxy holds the peers whose CF-Connecting-IP names the client;
 	// the zero value trusts none.
 	TrustedProxy netip.Prefix
+	// Now is the clock that freshness is judged by; it defaults to time.Now.
+	Now func() time.Time
 	// Logger defaults to slog.Default().
 	Logger *slog.Logger
 	// Static is the SPA filesystem mounted at "/", served by spaHandler (files,
@@ -72,9 +74,13 @@ func NewHandler(d Deps) http.Handler {
 	if logger == nil {
 		logger = slog.Default()
 	}
+	now := d.Now
+	if now == nil {
+		now = time.Now
+	}
 	// Every Connect handler gets the access interceptor and the size limit.
 	options := connect.WithHandlerOptions(
-		connect.WithInterceptors(auth.NewInterceptor(d.Sessions, logger, time.Now)),
+		connect.WithInterceptors(auth.NewInterceptor(d.Sessions, logger, now)),
 		connect.WithReadMaxBytes(maxRequestBytes),
 	)
 

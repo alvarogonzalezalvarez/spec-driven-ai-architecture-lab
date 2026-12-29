@@ -88,6 +88,24 @@ SET token_hash = sqlc.arg(new_token_hash), membership_id = sqlc.arg(membership_i
     fresh_at = coalesce(sqlc.narg(fresh_at), fresh_at)
 WHERE id = sqlc.arg(id) AND token_hash = sqlc.arg(old_token_hash);
 
+-- name: ListSessions :many
+-- The sessions of a user that have not expired, the most recently used first.
+SELECT id, created_at, last_seen_at, user_agent FROM sessions
+WHERE user_id = sqlc.arg(user_id)
+  AND last_seen_at > sqlc.arg(idle_before)
+  AND created_at > sqlc.arg(created_before)
+ORDER BY last_seen_at DESC, created_at DESC, id DESC;
+
+-- name: EndUserSession :execrows
+-- One session of one user: the ID of another user's ends nothing.
+DELETE FROM sessions WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id);
+
+-- name: EndOtherSessions :execrows
+DELETE FROM sessions WHERE user_id = sqlc.arg(user_id) AND id <> sqlc.arg(keep_id);
+
+-- name: EndUserSessions :execrows
+DELETE FROM sessions WHERE user_id = sqlc.arg(user_id);
+
 -- name: ListMemberships :many
 SELECT m.id, m.family_id, f.name AS family_name, m.role, m.display_name
 FROM memberships m
