@@ -11,7 +11,8 @@ import {
 // automatic cleanup: unmount after every test to keep the DOM empty.
 afterEach(cleanup);
 
-type Check = () => { status: ServingStatus; database: ServingStatus };
+type Health = { status: ServingStatus; database: ServingStatus };
+type Check = () => Health | Promise<Health>;
 
 // Renders the real App against an in-memory server that serves the generated
 // HealthService with the given handler.
@@ -64,10 +65,15 @@ describe("health status page", () => {
   ])(
     "AC-16 shows the health status: $name",
     async ({ status, database, service, db }) => {
-      const check = renderApp(() => ({ status, database }));
+      // The answer is held back until the page has shown that it waits for it.
+      let answer = () => {};
+      const answered = new Promise<Health>((resolve) => {
+        answer = () => resolve({ status, database });
+      });
+      const check = renderApp(() => answered);
 
-      // The first render happens before the response arrives.
-      expect(screen.getByText("Checking…")).toBeDefined();
+      expect(await screen.findByText("Checking…")).toBeDefined();
+      answer();
 
       // findByText waits for the query to settle; there are no timers here.
       await screen.findByText(`Service: ${service}`);
