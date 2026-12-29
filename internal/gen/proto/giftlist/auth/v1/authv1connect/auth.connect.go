@@ -66,6 +66,15 @@ const (
 	// AuthServiceVerifyFreshLoginProcedure is the fully-qualified name of the AuthService's
 	// VerifyFreshLogin RPC.
 	AuthServiceVerifyFreshLoginProcedure = "/giftlist.auth.v1.AuthService/VerifyFreshLogin"
+	// AuthServiceStartAddEmailProcedure is the fully-qualified name of the AuthService's StartAddEmail
+	// RPC.
+	AuthServiceStartAddEmailProcedure = "/giftlist.auth.v1.AuthService/StartAddEmail"
+	// AuthServiceVerifyAddEmailProcedure is the fully-qualified name of the AuthService's
+	// VerifyAddEmail RPC.
+	AuthServiceVerifyAddEmailProcedure = "/giftlist.auth.v1.AuthService/VerifyAddEmail"
+	// AuthServiceUnlinkIdentityProcedure is the fully-qualified name of the AuthService's
+	// UnlinkIdentity RPC.
+	AuthServiceUnlinkIdentityProcedure = "/giftlist.auth.v1.AuthService/UnlinkIdentity"
 	// AuthServiceListSessionsProcedure is the fully-qualified name of the AuthService's ListSessions
 	// RPC.
 	AuthServiceListSessionsProcedure = "/giftlist.auth.v1.AuthService/ListSessions"
@@ -109,6 +118,14 @@ type AuthServiceClient interface {
 	StartFreshLogin(context.Context, *connect.Request[v1.StartFreshLoginRequest]) (*connect.Response[v1.StartFreshLoginResponse], error)
 	// Checks that code and issues a new session ID, fresh for 10 minutes.
 	VerifyFreshLogin(context.Context, *connect.Request[v1.VerifyFreshLoginRequest]) (*connect.Response[v1.VerifyFreshLoginResponse], error)
+	// Emails a code to an address that the caller wants as theirs.
+	StartAddEmail(context.Context, *connect.Request[v1.StartAddEmailRequest]) (*connect.Response[v1.StartAddEmailResponse], error)
+	// Checks that code, sets the email identity and issues a new session ID;
+	// AlreadyExists if the address is another account's.
+	VerifyAddEmail(context.Context, *connect.Request[v1.VerifyAddEmailRequest]) (*connect.Response[v1.VerifyAddEmailResponse], error)
+	// Removes an identity and issues a new session ID; FailedPrecondition if the
+	// account would be left without an identity or a verified address.
+	UnlinkIdentity(context.Context, *connect.Request[v1.UnlinkIdentityRequest]) (*connect.Response[v1.UnlinkIdentityResponse], error)
 	// The caller's sessions that have not expired.
 	ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error)
 	// Ends one of the caller's sessions; NotFound for any other ID.
@@ -198,6 +215,24 @@ func NewAuthServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(authServiceMethods.ByName("VerifyFreshLogin")),
 			connect.WithClientOptions(opts...),
 		),
+		startAddEmail: connect.NewClient[v1.StartAddEmailRequest, v1.StartAddEmailResponse](
+			httpClient,
+			baseURL+AuthServiceStartAddEmailProcedure,
+			connect.WithSchema(authServiceMethods.ByName("StartAddEmail")),
+			connect.WithClientOptions(opts...),
+		),
+		verifyAddEmail: connect.NewClient[v1.VerifyAddEmailRequest, v1.VerifyAddEmailResponse](
+			httpClient,
+			baseURL+AuthServiceVerifyAddEmailProcedure,
+			connect.WithSchema(authServiceMethods.ByName("VerifyAddEmail")),
+			connect.WithClientOptions(opts...),
+		),
+		unlinkIdentity: connect.NewClient[v1.UnlinkIdentityRequest, v1.UnlinkIdentityResponse](
+			httpClient,
+			baseURL+AuthServiceUnlinkIdentityProcedure,
+			connect.WithSchema(authServiceMethods.ByName("UnlinkIdentity")),
+			connect.WithClientOptions(opts...),
+		),
 		listSessions: connect.NewClient[v1.ListSessionsRequest, v1.ListSessionsResponse](
 			httpClient,
 			baseURL+AuthServiceListSessionsProcedure,
@@ -244,6 +279,9 @@ type authServiceClient struct {
 	signOut           *connect.Client[v1.SignOutRequest, v1.SignOutResponse]
 	startFreshLogin   *connect.Client[v1.StartFreshLoginRequest, v1.StartFreshLoginResponse]
 	verifyFreshLogin  *connect.Client[v1.VerifyFreshLoginRequest, v1.VerifyFreshLoginResponse]
+	startAddEmail     *connect.Client[v1.StartAddEmailRequest, v1.StartAddEmailResponse]
+	verifyAddEmail    *connect.Client[v1.VerifyAddEmailRequest, v1.VerifyAddEmailResponse]
+	unlinkIdentity    *connect.Client[v1.UnlinkIdentityRequest, v1.UnlinkIdentityResponse]
 	listSessions      *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
 	endSession        *connect.Client[v1.EndSessionRequest, v1.EndSessionResponse]
 	endOtherSessions  *connect.Client[v1.EndOtherSessionsRequest, v1.EndOtherSessionsResponse]
@@ -306,6 +344,21 @@ func (c *authServiceClient) VerifyFreshLogin(ctx context.Context, req *connect.R
 	return c.verifyFreshLogin.CallUnary(ctx, req)
 }
 
+// StartAddEmail calls giftlist.auth.v1.AuthService.StartAddEmail.
+func (c *authServiceClient) StartAddEmail(ctx context.Context, req *connect.Request[v1.StartAddEmailRequest]) (*connect.Response[v1.StartAddEmailResponse], error) {
+	return c.startAddEmail.CallUnary(ctx, req)
+}
+
+// VerifyAddEmail calls giftlist.auth.v1.AuthService.VerifyAddEmail.
+func (c *authServiceClient) VerifyAddEmail(ctx context.Context, req *connect.Request[v1.VerifyAddEmailRequest]) (*connect.Response[v1.VerifyAddEmailResponse], error) {
+	return c.verifyAddEmail.CallUnary(ctx, req)
+}
+
+// UnlinkIdentity calls giftlist.auth.v1.AuthService.UnlinkIdentity.
+func (c *authServiceClient) UnlinkIdentity(ctx context.Context, req *connect.Request[v1.UnlinkIdentityRequest]) (*connect.Response[v1.UnlinkIdentityResponse], error) {
+	return c.unlinkIdentity.CallUnary(ctx, req)
+}
+
 // ListSessions calls giftlist.auth.v1.AuthService.ListSessions.
 func (c *authServiceClient) ListSessions(ctx context.Context, req *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error) {
 	return c.listSessions.CallUnary(ctx, req)
@@ -358,6 +411,14 @@ type AuthServiceHandler interface {
 	StartFreshLogin(context.Context, *connect.Request[v1.StartFreshLoginRequest]) (*connect.Response[v1.StartFreshLoginResponse], error)
 	// Checks that code and issues a new session ID, fresh for 10 minutes.
 	VerifyFreshLogin(context.Context, *connect.Request[v1.VerifyFreshLoginRequest]) (*connect.Response[v1.VerifyFreshLoginResponse], error)
+	// Emails a code to an address that the caller wants as theirs.
+	StartAddEmail(context.Context, *connect.Request[v1.StartAddEmailRequest]) (*connect.Response[v1.StartAddEmailResponse], error)
+	// Checks that code, sets the email identity and issues a new session ID;
+	// AlreadyExists if the address is another account's.
+	VerifyAddEmail(context.Context, *connect.Request[v1.VerifyAddEmailRequest]) (*connect.Response[v1.VerifyAddEmailResponse], error)
+	// Removes an identity and issues a new session ID; FailedPrecondition if the
+	// account would be left without an identity or a verified address.
+	UnlinkIdentity(context.Context, *connect.Request[v1.UnlinkIdentityRequest]) (*connect.Response[v1.UnlinkIdentityResponse], error)
 	// The caller's sessions that have not expired.
 	ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error)
 	// Ends one of the caller's sessions; NotFound for any other ID.
@@ -443,6 +504,24 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(authServiceMethods.ByName("VerifyFreshLogin")),
 		connect.WithHandlerOptions(opts...),
 	)
+	authServiceStartAddEmailHandler := connect.NewUnaryHandler(
+		AuthServiceStartAddEmailProcedure,
+		svc.StartAddEmail,
+		connect.WithSchema(authServiceMethods.ByName("StartAddEmail")),
+		connect.WithHandlerOptions(opts...),
+	)
+	authServiceVerifyAddEmailHandler := connect.NewUnaryHandler(
+		AuthServiceVerifyAddEmailProcedure,
+		svc.VerifyAddEmail,
+		connect.WithSchema(authServiceMethods.ByName("VerifyAddEmail")),
+		connect.WithHandlerOptions(opts...),
+	)
+	authServiceUnlinkIdentityHandler := connect.NewUnaryHandler(
+		AuthServiceUnlinkIdentityProcedure,
+		svc.UnlinkIdentity,
+		connect.WithSchema(authServiceMethods.ByName("UnlinkIdentity")),
+		connect.WithHandlerOptions(opts...),
+	)
 	authServiceListSessionsHandler := connect.NewUnaryHandler(
 		AuthServiceListSessionsProcedure,
 		svc.ListSessions,
@@ -497,6 +576,12 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 			authServiceStartFreshLoginHandler.ServeHTTP(w, r)
 		case AuthServiceVerifyFreshLoginProcedure:
 			authServiceVerifyFreshLoginHandler.ServeHTTP(w, r)
+		case AuthServiceStartAddEmailProcedure:
+			authServiceStartAddEmailHandler.ServeHTTP(w, r)
+		case AuthServiceVerifyAddEmailProcedure:
+			authServiceVerifyAddEmailHandler.ServeHTTP(w, r)
+		case AuthServiceUnlinkIdentityProcedure:
+			authServiceUnlinkIdentityHandler.ServeHTTP(w, r)
 		case AuthServiceListSessionsProcedure:
 			authServiceListSessionsHandler.ServeHTTP(w, r)
 		case AuthServiceEndSessionProcedure:
@@ -558,6 +643,18 @@ func (UnimplementedAuthServiceHandler) StartFreshLogin(context.Context, *connect
 
 func (UnimplementedAuthServiceHandler) VerifyFreshLogin(context.Context, *connect.Request[v1.VerifyFreshLoginRequest]) (*connect.Response[v1.VerifyFreshLoginResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("giftlist.auth.v1.AuthService.VerifyFreshLogin is not implemented"))
+}
+
+func (UnimplementedAuthServiceHandler) StartAddEmail(context.Context, *connect.Request[v1.StartAddEmailRequest]) (*connect.Response[v1.StartAddEmailResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("giftlist.auth.v1.AuthService.StartAddEmail is not implemented"))
+}
+
+func (UnimplementedAuthServiceHandler) VerifyAddEmail(context.Context, *connect.Request[v1.VerifyAddEmailRequest]) (*connect.Response[v1.VerifyAddEmailResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("giftlist.auth.v1.AuthService.VerifyAddEmail is not implemented"))
+}
+
+func (UnimplementedAuthServiceHandler) UnlinkIdentity(context.Context, *connect.Request[v1.UnlinkIdentityRequest]) (*connect.Response[v1.UnlinkIdentityResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("giftlist.auth.v1.AuthService.UnlinkIdentity is not implemented"))
 }
 
 func (UnimplementedAuthServiceHandler) ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error) {

@@ -214,7 +214,8 @@ func (s *SignIn) googleProof(
 	case known:
 		// Not fresh: only an emailed code makes a session fresh.
 		opened, err := s.sessions.open(ctx, q, NewSession{
-			UserID: identity.UserID, UserAgent: b.UserAgent, Previous: b.Session,
+			UserID: identity.UserID, Issuer: googleIssuer, Subject: login.Subject,
+			UserAgent: b.UserAgent, Previous: b.Session,
 		})
 		if errors.Is(err, ErrNoSession) {
 			return proofResult{outcome: authv1.Outcome_OUTCOME_FAILED, userID: identity.UserID}, nil

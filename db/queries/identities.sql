@@ -18,6 +18,9 @@ SELECT provider, verified_email FROM identities
 WHERE user_id = $1
 ORDER BY provider;
 
+-- name: DeleteIdentity :exec
+DELETE FROM identities WHERE user_id = sqlc.arg(user_id) AND provider = sqlc.arg(provider);
+
 -- name: InsertUser :one
 INSERT INTO users DEFAULT VALUES RETURNING id;
 

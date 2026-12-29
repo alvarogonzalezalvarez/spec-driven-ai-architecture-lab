@@ -30,6 +30,20 @@ func (q *Queries) AddressOwner(ctx context.Context, address string) (AddressOwne
 	return i, err
 }
 
+const deleteIdentity = `-- name: DeleteIdentity :exec
+DELETE FROM identities WHERE user_id = $1 AND provider = $2
+`
+
+type DeleteIdentityParams struct {
+	UserID   pgtype.UUID
+	Provider string
+}
+
+func (q *Queries) DeleteIdentity(ctx context.Context, arg DeleteIdentityParams) error {
+	_, err := q.db.Exec(ctx, deleteIdentity, arg.UserID, arg.Provider)
+	return err
+}
+
 const deleteUnusedAddress = `-- name: DeleteUnusedAddress :exec
 DELETE FROM verified_addresses a
 WHERE a.address = $1

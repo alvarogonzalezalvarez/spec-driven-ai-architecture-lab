@@ -74,6 +74,10 @@ func NewSessions(pool *pgxpool.Pool, logger *slog.Logger, now func() time.Time) 
 // NewSession says which session to open.
 type NewSession struct {
 	UserID pgtype.UUID
+	// Issuer and Subject, when set, name the identity that logs in. It must
+	// still be the user's once their lock is held: it may have been removed
+	// since it was looked up.
+	Issuer, Subject string
 	// MembershipID is the family to start in; unset picks the oldest.
 	MembershipID pgtype.UUID
 	// FreshAt is when the login verified an email code; zero if it did not.
@@ -118,6 +122,15 @@ func (s *Sessions) open(ctx context.Context, q *sqlcgen.Queries, in NewSession) 
 	now := s.now()
 	if err := lockOwners(ctx, q, in); err != nil {
 		return none, err
+	}
+	if in.Subject != "" {
+		identity, err := q.IdentityUser(ctx, sqlcgen.IdentityUserParams{Issuer: in.Issuer, Subject: in.Subject})
+		if errors.Is(err, pgx.ErrNoRows) || err == nil && identity.UserID != in.UserID {
+			return none, ErrNoSession
+		}
+		if err != nil {
+			return none, fmt.Errorf("find identity: %w", err)
+		}
 	}
 	membership, err := q.SessionMembership(ctx, sqlcgen.SessionMembershipParams{
 		UserID: in.UserID, MembershipID: in.MembershipID,
@@ -285,19 +298,25 @@ func (s *Sessions) SwitchFamily(ctx context.Context, v Viewer, familyID string) 
 // fn verifies or writes and the new ID commit together, and a session that ends
 // meanwhile changes nothing. freshAt, unless zero, becomes the time of the
 // session's last verified code. It returns the token and the remaining
-// lifetime.
+// lifetime. When fn returns ErrAddressTaken, which it must before writing
+// anything but the code it consumed, that commits and the ID stays.
 func (s *Sessions) change(
 	ctx context.Context, v Viewer, freshAt time.Time, fn func(*sqlcgen.Queries) error,
 ) (string, time.Duration, error) {
 	token, hash := newToken()
+	var refused error
 	err := s.inTx(ctx, func(q *sqlcgen.Queries) error {
+		refused = nil
 		if err := q.LockUserSessions(ctx, v.UserID); err != nil {
 			return fmt.Errorf("lock sessions: %w", err)
 		}
 		if err := lockSession(ctx, q, v); err != nil {
 			return err
 		}
-		if err := fn(q); err != nil {
+		if err := fn(q); errors.Is(err, ErrAddressTaken) {
+			refused = err
+			return nil
+		} else if err != nil {
 			return err
 		}
 		if _, err := q.RotateSession(ctx, sqlcgen.RotateSessionParams{
@@ -308,6 +327,9 @@ func (s *Sessions) change(
 		}
 		return nil
 	})
+	if err == nil {
+		err = refused
+	}
 	if err != nil {
 		return "", 0, err
 	}

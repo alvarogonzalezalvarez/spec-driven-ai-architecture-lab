@@ -252,6 +252,38 @@ message SignOutEverywhereResponse {
   option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
 }
 
+message StartAddEmailRequest {
+  option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
+
+  string address = 1;
+  Locale locale = 2;
+}
+
+// Empty on purpose: the answer is the same whether or not a code was sent.
+message StartAddEmailResponse {
+  option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
+}
+
+message VerifyAddEmailRequest {
+  option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
+
+  string code = 1;
+}
+
+message VerifyAddEmailResponse {
+  option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
+}
+
+message UnlinkIdentityRequest {
+  option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
+
+  Provider provider = 1;
+}
+
+message UnlinkIdentityResponse {
+  option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
+}
+
 message SwitchFamilyRequest {
   option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
 
@@ -334,6 +366,20 @@ service AuthService {
   // Checks that code and issues a new session ID, fresh for 10 minutes.
   rpc VerifyFreshLogin(VerifyFreshLoginRequest) returns (VerifyFreshLoginResponse) {
     option (giftlist.options.v1.access) = ACCESS_SESSION;
+  }
+  // Emails a code to an address that the caller wants as theirs.
+  rpc StartAddEmail(StartAddEmailRequest) returns (StartAddEmailResponse) {
+    option (giftlist.options.v1.access) = ACCESS_FRESH;
+  }
+  // Checks that code, sets the email identity and issues a new session ID;
+  // AlreadyExists if the address is another account's.
+  rpc VerifyAddEmail(VerifyAddEmailRequest) returns (VerifyAddEmailResponse) {
+    option (giftlist.options.v1.access) = ACCESS_FRESH;
+  }
+  // Removes an identity and issues a new session ID; FailedPrecondition if the
+  // account would be left without an identity or a verified address.
+  rpc UnlinkIdentity(UnlinkIdentityRequest) returns (UnlinkIdentityResponse) {
+    option (giftlist.options.v1.access) = ACCESS_FRESH;
   }
   // The caller's sessions that have not expired.
   rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse) {

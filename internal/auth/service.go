@@ -265,6 +265,89 @@ func (s *Service) VerifyFreshLogin(
 	return withCookies(&authv1.VerifyFreshLoginResponse{}, cookies), nil
 }
 
+// StartAddEmail emails a code to the address that the caller wants to add.
+func (s *Service) StartAddEmail(
+	ctx context.Context,
+	req *connect.Request[authv1.StartAddEmailRequest],
+) (*connect.Response[authv1.StartAddEmailResponse], error) {
+	v, err := viewer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	cookies, err := s.signIn.StartAddEmail(ctx, v, browserOf(req.Header()),
+		req.Msg.GetAddress(), language(req.Msg.GetLocale()))
+	switch {
+	case errors.Is(err, ErrAddress):
+		return nil, connect.NewError(connect.CodeInvalidArgument, ErrAddress)
+	case errors.Is(err, ErrNoSession):
+		return nil, connect.NewError(connect.CodeUnauthenticated, errSignIn)
+	case err != nil:
+		return nil, s.fail(ctx, "start add email", err)
+	}
+	return withCookies(&authv1.StartAddEmailResponse{}, cookies), nil
+}
+
+// VerifyAddEmail checks that code and sets the caller's email identity.
+func (s *Service) VerifyAddEmail(
+	ctx context.Context,
+	req *connect.Request[authv1.VerifyAddEmailRequest],
+) (*connect.Response[authv1.VerifyAddEmailResponse], error) {
+	v, err := viewer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	cookies, err := s.signIn.VerifyAddEmail(ctx, v, browserOf(req.Header()), req.Msg.GetCode())
+	switch {
+	case errors.Is(err, ErrCode):
+		return nil, connect.NewError(connect.CodeInvalidArgument, ErrCode)
+	case errors.Is(err, ErrAddressTaken):
+		// The code is spent.
+		refused := connect.NewError(connect.CodeAlreadyExists, ErrAddressTaken)
+		setCookie(refused.Meta(), ClearCookie(OTPCookie))
+		return nil, refused
+	case errors.Is(err, ErrNoSession):
+		return nil, connect.NewError(connect.CodeUnauthenticated, errSignIn)
+	case err != nil:
+		return nil, s.fail(ctx, "verify add email", err)
+	}
+	return withCookies(&authv1.VerifyAddEmailResponse{}, cookies), nil
+}
+
+// UnlinkIdentity removes one of the caller's identities.
+func (s *Service) UnlinkIdentity(
+	ctx context.Context,
+	req *connect.Request[authv1.UnlinkIdentityRequest],
+) (*connect.Response[authv1.UnlinkIdentityResponse], error) {
+	v, err := viewer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	cookies, err := s.signIn.Unlink(ctx, v, providerName(req.Msg.GetProvider()))
+	switch {
+	case errors.Is(err, ErrNoIdentity):
+		return nil, connect.NewError(connect.CodeNotFound, ErrNoIdentity)
+	case errors.Is(err, ErrLastIdentity):
+		return nil, connect.NewError(connect.CodeFailedPrecondition, ErrLastIdentity)
+	case errors.Is(err, ErrNoSession):
+		return nil, connect.NewError(connect.CodeUnauthenticated, errSignIn)
+	case err != nil:
+		return nil, s.fail(ctx, "unlink identity", err)
+	}
+	return withCookies(&authv1.UnlinkIdentityResponse{}, cookies), nil
+}
+
+// providerName is "" for a provider that no identity has.
+func providerName(p authv1.Provider) string {
+	switch p {
+	case authv1.Provider_PROVIDER_EMAIL:
+		return providerEmail
+	case authv1.Provider_PROVIDER_GOOGLE:
+		return providerGoogle
+	default:
+		return ""
+	}
+}
+
 // GetSignInOptions says what the sign-in page can offer this browser.
 func (s *Service) GetSignInOptions(
 	ctx context.Context,
