@@ -69,7 +69,10 @@ func TestServer_02AC13_TheInvitePageDoesNotDependOnTheToken(t *testing.T) {
 		"/invite/good/":      {http.StatusOK, false},
 		"/invite/good/more":  {http.StatusOK, false},
 		"/invite/index.html": {http.StatusOK, false},
-		"/invite/down":       {http.StatusServiceUnavailable, false},
+		// Encoded: routed here, though the decoded path cleans to another one.
+		"/invite/good%2F..%2F..%2Fassets": {http.StatusOK, false},
+		"/%69nvite/good%2F..%2F..":        {http.StatusOK, false},
+		"/invite/down":                    {http.StatusServiceUnavailable, false},
 	} {
 		res := getPage(t, ts.URL+path)
 		if res.status != tc.status || res.body != spa {
@@ -98,7 +101,7 @@ func TestServer_02AC13_TheRedirectOfAnUncleanLinkCarriesTheHeaders(t *testing.T)
 	}))
 	defer ts.Close()
 
-	for _, path := range []string{"/invite//good", "/invite/good//", "/invite/good/.", "//invite/good"} {
+	for _, path := range []string{"/invite//good", "/invite/good//", "/invite/good/.", "//invite/good", "/invite//good%2F..%2F.."} {
 		res := getPage(t, ts.URL+path)
 		if res.status < 300 || res.status > 399 {
 			t.Errorf("%s: status %d, want a redirect", path, res.status)

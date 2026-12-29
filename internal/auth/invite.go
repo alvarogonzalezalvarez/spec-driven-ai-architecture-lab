@@ -32,8 +32,8 @@ func NewInvites(pool *pgxpool.Pool, sealer *Sealer, logger *slog.Logger, now fun
 }
 
 // pending returns the invitation of token if it can still be accepted.
-func (i *Invites) pending(ctx context.Context, token string) (sqlcgen.PendingInvitationRow, bool, error) {
-	row, err := sqlcgen.New(i.pool).PendingInvitation(ctx, sqlcgen.PendingInvitationParams{
+func (i *Invites) pending(ctx context.Context, q *sqlcgen.Queries, token string) (sqlcgen.PendingInvitationRow, bool, error) {
+	row, err := q.PendingInvitation(ctx, sqlcgen.PendingInvitationParams{
 		TokenHash: hashToken(token), Now: timestamp(i.now()),
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -52,7 +52,7 @@ func (i *Invites) pending(ctx context.Context, token string) (sqlcgen.PendingInv
 func (i *Invites) Cookie(ctx context.Context, token string) (*http.Cookie, error) {
 	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
 	defer cancel()
-	_, ok, err := i.pending(ctx, token)
+	_, ok, err := i.pending(ctx, sqlcgen.New(i.pool), token)
 	if err != nil {
 		logStoreError(ctx, i.logger, "invitation lookup", err)
 		return nil, err

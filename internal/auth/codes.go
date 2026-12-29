@@ -205,13 +205,13 @@ func (s *SignIn) StartCode(ctx context.Context, b Browser, address string, langu
 	return []*http.Cookie{s.flowCookie(flow)}, nil
 }
 
-// consumeCode checks code against the flow of this browser and, if right, ends
-// it. It returns the address the code proves. ErrCode for every refusal.
-func (s *SignIn) consumeCode(ctx context.Context, flow codeFlow, code string) (string, error) {
-	q := sqlcgen.New(s.pool)
+// checkCode counts an attempt on the code of this browser's flow and compares.
+// It returns the address the code would prove; the caller still has to consume
+// it. ErrCode for every refusal.
+func (s *SignIn) checkCode(ctx context.Context, flow codeFlow, code string) (string, error) {
 	// Committed on its own, before the comparison: concurrent guesses cannot
 	// all read the same count.
-	row, err := q.CountLoginCodeAttempt(ctx, sqlcgen.CountLoginCodeAttemptParams{
+	row, err := sqlcgen.New(s.pool).CountLoginCodeAttempt(ctx, sqlcgen.CountLoginCodeAttemptParams{
 		FlowID: flow.id(), Purpose: flow.Purpose, Now: timestamp(s.now()), MaxAttempts: maxCodeAttempts,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -223,12 +223,19 @@ func (s *SignIn) consumeCode(ctx context.Context, flow codeFlow, code string) (s
 	if !hmac.Equal(row.Mac, s.mac(flow, code)) {
 		return "", ErrCode
 	}
+	return row.Address, nil
+}
+
+// consumeCode ends the flow's code, in the transaction of what it leads to: if
+// that fails, the code is still there to try again. Of concurrent requests only
+// one deletes it; the others get ErrCode.
+func consumeCode(ctx context.Context, q *sqlcgen.Queries, flow codeFlow) error {
 	deleted, err := q.DeleteLoginCode(ctx, flow.id())
 	if err != nil {
-		return "", fmt.Errorf("consume code: %w", err)
+		return fmt.Errorf("consume code: %w", err)
 	}
 	if deleted != 1 {
-		return "", ErrCode
+		return ErrCode
 	}
-	return row.Address, nil
+	return nil
 }

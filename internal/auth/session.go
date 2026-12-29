@@ -86,67 +86,89 @@ type NewSession struct {
 // the previous session of the browser and, past the limit, the least recently
 // used ones of the user. ErrNoSession: the user is disabled or has no family.
 func (s *Sessions) Create(ctx context.Context, in NewSession) (string, time.Duration, error) {
-	token, hash := newToken()
-	now := s.now()
-	var replaced pgtype.UUID
-	var overLimit int64
-
+	var opened openedSession
 	err := s.inTx(ctx, func(q *sqlcgen.Queries) error {
-		if err := q.LockUserSessions(ctx, in.UserID); err != nil {
-			return fmt.Errorf("lock sessions: %w", err)
-		}
-		membership, err := q.SessionMembership(ctx, sqlcgen.SessionMembershipParams{
-			UserID: in.UserID, MembershipID: in.MembershipID,
-		})
-		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrNoSession
-		}
-		if err != nil {
-			return fmt.Errorf("find membership: %w", err)
-		}
-		if in.Previous != "" {
-			replaced, err = q.DeleteSessionByTokenHash(ctx, hashToken(in.Previous))
-			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-				return fmt.Errorf("end previous session: %w", err)
-			}
-		}
-		if err := q.DeleteExpiredSessions(ctx, sqlcgen.DeleteExpiredSessionsParams{
-			UserID:        in.UserID,
-			IdleBefore:    timestamp(now.Add(-IdleTimeout)),
-			CreatedBefore: timestamp(now.Add(-AbsoluteLifetime)),
-		}); err != nil {
-			return fmt.Errorf("delete expired sessions: %w", err)
-		}
-		created, err := q.InsertSession(ctx, sqlcgen.InsertSessionParams{
-			TokenHash:    hash,
-			UserID:       in.UserID,
-			MembershipID: membership,
-			Now:          timestamp(now),
-			FreshAt:      timestamp(in.FreshAt),
-			UserAgent:    truncate(in.UserAgent, maxUserAgent),
-		})
-		if err != nil {
-			return fmt.Errorf("insert session: %w", err)
-		}
-		overLimit, err = q.DeleteSessionsOverLimit(ctx, sqlcgen.DeleteSessionsOverLimitParams{
-			UserID: in.UserID, NewID: created, Keep: MaxSessions - 1,
-		})
-		if err != nil {
-			return fmt.Errorf("apply session limit: %w", err)
-		}
-		return nil
+		var err error
+		opened, err = s.open(ctx, q, in)
+		return err
 	})
 	if err != nil {
 		return "", 0, err
 	}
-	// Logged after the commit, so that an event never reports a rollback.
-	if replaced.Valid {
-		s.ended(ctx, replaced, "replaced by a new login", 1)
+	s.logOpened(ctx, opened)
+	return opened.token, AbsoluteLifetime, nil
+}
+
+// openedSession is a session that open made, and what it ended on the way.
+type openedSession struct {
+	token     string
+	userID    pgtype.UUID
+	replaced  pgtype.UUID
+	overLimit int64
+}
+
+// open is Create within the caller's transaction, so that what leads to a
+// session and the session itself commit or fail together. The caller calls
+// logOpened after the commit. ErrNoSession is returned before any write.
+func (s *Sessions) open(ctx context.Context, q *sqlcgen.Queries, in NewSession) (openedSession, error) {
+	var out, none openedSession
+	token, hash := newToken()
+	now := s.now()
+	if err := q.LockUserSessions(ctx, in.UserID); err != nil {
+		return none, fmt.Errorf("lock sessions: %w", err)
 	}
-	if overLimit > 0 {
-		s.ended(ctx, in.UserID, "session limit", overLimit)
+	membership, err := q.SessionMembership(ctx, sqlcgen.SessionMembershipParams{
+		UserID: in.UserID, MembershipID: in.MembershipID,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return none, ErrNoSession
 	}
-	return token, AbsoluteLifetime, nil
+	if err != nil {
+		return none, fmt.Errorf("find membership: %w", err)
+	}
+	if in.Previous != "" {
+		out.replaced, err = q.DeleteSessionByTokenHash(ctx, hashToken(in.Previous))
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return none, fmt.Errorf("end previous session: %w", err)
+		}
+	}
+	if err := q.DeleteExpiredSessions(ctx, sqlcgen.DeleteExpiredSessionsParams{
+		UserID:        in.UserID,
+		IdleBefore:    timestamp(now.Add(-IdleTimeout)),
+		CreatedBefore: timestamp(now.Add(-AbsoluteLifetime)),
+	}); err != nil {
+		return none, fmt.Errorf("delete expired sessions: %w", err)
+	}
+	created, err := q.InsertSession(ctx, sqlcgen.InsertSessionParams{
+		TokenHash:    hash,
+		UserID:       in.UserID,
+		MembershipID: membership,
+		Now:          timestamp(now),
+		FreshAt:      timestamp(in.FreshAt),
+		UserAgent:    truncate(in.UserAgent, maxUserAgent),
+	})
+	if err != nil {
+		return none, fmt.Errorf("insert session: %w", err)
+	}
+	out.overLimit, err = q.DeleteSessionsOverLimit(ctx, sqlcgen.DeleteSessionsOverLimitParams{
+		UserID: in.UserID, NewID: created, Keep: MaxSessions - 1,
+	})
+	if err != nil {
+		return none, fmt.Errorf("apply session limit: %w", err)
+	}
+	out.token, out.userID = token, in.UserID
+	return out, nil
+}
+
+// logOpened records the sessions that opening one ended. It runs after the
+// commit, so that an event never reports a rollback.
+func (s *Sessions) logOpened(ctx context.Context, o openedSession) {
+	if o.replaced.Valid {
+		s.ended(ctx, o.replaced, "replaced by a new login", 1)
+	}
+	if o.overLimit > 0 {
+		s.ended(ctx, o.userID, "session limit", o.overLimit)
+	}
 }
 
 // Authenticate looks the token up and records the use of the session. Any

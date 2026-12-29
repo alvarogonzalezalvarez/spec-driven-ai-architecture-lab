@@ -116,12 +116,12 @@ func (s *SignIn) inviteToken(b Browser) string {
 
 // invitation returns the pending invitation of this browser. stale lists the
 // cookie to clear when the browser holds one that is of no use.
-func (s *SignIn) invitation(ctx context.Context, b Browser) (row sqlcgen.PendingInvitationRow, ok bool, stale []*http.Cookie, err error) {
+func (s *SignIn) invitation(ctx context.Context, q *sqlcgen.Queries, b Browser) (row sqlcgen.PendingInvitationRow, ok bool, stale []*http.Cookie, err error) {
 	if b.Invite == "" {
 		return row, false, nil, nil
 	}
 	if token := s.inviteToken(b); token != "" {
-		row, ok, err = s.invites.pending(ctx, token)
+		row, ok, err = s.invites.pending(ctx, q, token)
 		if err != nil || ok {
 			return row, ok, nil, err
 		}
@@ -161,7 +161,7 @@ func (s *SignIn) Options(ctx context.Context, b Browser) (Options, []*http.Cooki
 		return out, nil, err
 	}
 	_, proved := s.openProof(b.Pending)
-	row, pending, cookies, err := s.invitation(ctx, b)
+	row, pending, cookies, err := s.invitation(ctx, sqlcgen.New(s.pool), b)
 	if err != nil {
 		return out, nil, err
 	}
@@ -192,24 +192,33 @@ func (s *SignIn) VerifyCode(ctx context.Context, b Browser, code string) (authv1
 		s.refusedCode(ctx)
 		return none, nil, ErrCode
 	}
-	address, err := s.consumeCode(ctx, flow, code)
+	address, err := s.checkCode(ctx, flow, code)
+	var result proofResult
+	if err == nil {
+		// One transaction: a failure after the code is consumed gives it back.
+		err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+			q := sqlcgen.New(tx)
+			if err := consumeCode(ctx, q, flow); err != nil {
+				return err
+			}
+			result, err = s.emailProof(ctx, q, b, address, s.now())
+			return err
+		})
+	}
 	if errors.Is(err, ErrCode) {
 		s.refusedCode(ctx)
+		return none, nil, ErrCode
 	}
 	if err != nil {
-		return none, nil, err
+		return none, nil, fmt.Errorf("verify code: %w", err)
 	}
-	verifiedAt := s.now()
-	outcome, userID, cookies, err := s.emailProof(ctx, b, address, verifiedAt)
-	if err != nil {
-		return none, nil, err
-	}
-	attrs := []any{"pathway", providerEmail, "outcome", outcome.String()}
-	if userID.Valid {
-		attrs = append(attrs, "user_id", userID.String())
+	s.sessions.logOpened(ctx, result.opened)
+	attrs := []any{"pathway", providerEmail, "outcome", result.outcome.String()}
+	if result.userID.Valid {
+		attrs = append(attrs, "user_id", result.userID.String())
 	}
 	s.logger.InfoContext(ctx, "sign-in", attrs...)
-	return outcome, append([]*http.Cookie{ClearCookie(OTPCookie)}, cookies...), nil
+	return result.outcome, append([]*http.Cookie{ClearCookie(OTPCookie)}, result.cookies...), nil
 }
 
 // refusedCode records a failed verification: with no user ID, since a code that
@@ -218,54 +227,66 @@ func (s *SignIn) refusedCode(ctx context.Context) {
 	s.logger.InfoContext(ctx, "sign-in failed", "pathway", providerEmail)
 }
 
+// proofResult is what a proof led to.
+type proofResult struct {
+	outcome authv1.Outcome
+	userID  pgtype.UUID
+	cookies []*http.Cookie
+	opened  openedSession
+}
+
 // emailProof is the outcome table of spec 02 for a verified code: rows 1, 2, 5,
 // 6 and 8, the first that matches.
 func (s *SignIn) emailProof(
-	ctx context.Context, b Browser, address string, verifiedAt time.Time,
-) (authv1.Outcome, pgtype.UUID, []*http.Cookie, error) {
-	var none pgtype.UUID
-	q := sqlcgen.New(s.pool)
+	ctx context.Context, q *sqlcgen.Queries, b Browser, address string, verifiedAt time.Time,
+) (proofResult, error) {
+	var none proofResult
 	identity, err := q.IdentityUser(ctx, sqlcgen.IdentityUserParams{Issuer: emailIssuer, Subject: address})
 	known := err == nil
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return 0, none, nil, fmt.Errorf("find identity: %w", err)
+		return none, fmt.Errorf("find identity: %w", err)
 	}
 	owner, err := q.AddressOwner(ctx, address)
 	owned := err == nil
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return 0, none, nil, fmt.Errorf("find address owner: %w", err)
+		return none, fmt.Errorf("find address owner: %w", err)
 	}
 
+	failed := func(userID pgtype.UUID) proofResult {
+		return proofResult{outcome: authv1.Outcome_OUTCOME_FAILED, userID: userID}
+	}
 	switch {
 	case known && identity.DisabledAt.Valid:
-		return authv1.Outcome_OUTCOME_FAILED, identity.UserID, nil, nil
+		return failed(identity.UserID), nil
 	case owned && owner.DisabledAt.Valid:
-		return authv1.Outcome_OUTCOME_FAILED, owner.UserID, nil, nil
+		return failed(owner.UserID), nil
 	case known:
-		token, left, err := s.sessions.Create(ctx, NewSession{
+		opened, err := s.sessions.open(ctx, q, NewSession{
 			UserID: identity.UserID, FreshAt: verifiedAt, UserAgent: b.UserAgent, Previous: b.Session,
 		})
 		if errors.Is(err, ErrNoSession) {
-			return authv1.Outcome_OUTCOME_FAILED, identity.UserID, nil, nil
+			return failed(identity.UserID), nil
 		}
 		if err != nil {
-			return 0, none, nil, err
+			return none, err
 		}
-		return authv1.Outcome_OUTCOME_SIGNED_IN, identity.UserID,
-			[]*http.Cookie{NewSessionCookie(token, left), ClearCookie(PendingCookie)}, nil
+		return proofResult{
+			outcome: authv1.Outcome_OUTCOME_SIGNED_IN, userID: identity.UserID, opened: opened,
+			cookies: []*http.Cookie{NewSessionCookie(opened.token, AbsoluteLifetime), ClearCookie(PendingCookie)},
+		}, nil
 	case owned:
-		return authv1.Outcome_OUTCOME_USE_GOOGLE, owner.UserID, nil, nil
+		return proofResult{outcome: authv1.Outcome_OUTCOME_USE_GOOGLE, userID: owner.UserID}, nil
 	}
 
-	_, pending, stale, err := s.invitation(ctx, b)
+	_, pending, stale, err := s.invitation(ctx, q, b)
 	if err != nil {
-		return 0, none, nil, err
+		return none, err
 	}
 	if !pending {
-		return authv1.Outcome_OUTCOME_NEEDS_INVITATION, none, stale, nil
+		return proofResult{outcome: authv1.Outcome_OUTCOME_NEEDS_INVITATION, cookies: stale}, nil
 	}
 	cookie := s.proofCookie(proof{
 		Issuer: emailIssuer, Subject: address, Address: address, VerifiedAt: verifiedAt.Unix(),
 	})
-	return authv1.Outcome_OUTCOME_JOIN, none, []*http.Cookie{cookie}, nil
+	return proofResult{outcome: authv1.Outcome_OUTCOME_JOIN, cookies: []*http.Cookie{cookie}}, nil
 }

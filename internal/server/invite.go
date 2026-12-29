@@ -12,20 +12,29 @@ import (
 // appended to it gets the invite page too.
 const invitePattern = "GET /invite/{token...}"
 
-// inviteHeaders sets the headers of the invite page on every response for a
-// path under /invite/. The path is matched once cleaned: ServeMux answers
-// "/invite//x" and "/invite/x/." with a redirect whose Location carries the
-// token, before any handler runs.
+// inviteHeaders sets the headers of the invite page on the responses that
+// ServeMux writes itself for a path under /invite/: it answers "/invite//x" and
+// "/invite/x/." with a redirect whose Location carries the token, before any
+// handler runs. The path is cleaned both as sent, where "%2F" does not split a
+// segment, and decoded, where "%69nvite" is "invite".
 func inviteHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		clean := path.Clean(r.URL.Path)
-		if clean == "/invite" || strings.HasPrefix(clean, "/invite/") {
-			// The URL carries the token: Referer must never repeat it.
-			w.Header().Set("Referrer-Policy", "strict-origin")
-			w.Header().Set("Cache-Control", "private, no-store")
+		if underInvite(r.URL.EscapedPath()) || underInvite(r.URL.Path) {
+			setInviteHeaders(w.Header())
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+func underInvite(p string) bool {
+	clean := path.Clean(p)
+	return clean == "/invite" || strings.HasPrefix(clean, "/invite/")
+}
+
+// setInviteHeaders: the URL carries the token, so Referer must never repeat it.
+func setInviteHeaders(h http.Header) {
+	h.Set("Referrer-Policy", "strict-origin")
+	h.Set("Cache-Control", "private, no-store")
 }
 
 // Inviter turns an invitation token into the cookie that remembers it: nil for
@@ -40,6 +49,9 @@ type Inviter interface {
 // that ends in /index.html.
 func inviteHandler(static fs.FS, invites Inviter) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Whatever reaches this handler, however its path was written.
+		setInviteHeaders(w.Header())
+
 		page, err := fs.ReadFile(static, indexFile)
 		if err != nil {
 			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
