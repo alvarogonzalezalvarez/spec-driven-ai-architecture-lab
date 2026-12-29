@@ -82,7 +82,7 @@ All are `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/` with the `__Host-` prefix
 Clearing:
 - `__Host-invite`: on acceptance, on rejection and when found invalid or expired.
 - `__Host-otp`: when its code is verified.
-- `__Host-pending`: on acceptance, rejection or linking, and whenever a session is created. A Google callback of a flow of the browser replaces or deletes it, and so do a refused acceptance of a Google proof and a refused link.
+- `__Host-pending`: on acceptance, rejection or linking, and whenever a session is created. A Google callback of a flow of the browser replaces or deletes it, and so do an acceptance of a Google proof that ends in `FAILED` and a refused link.
 - `SignOut` clears all three.
 - A session takes precedence over a pending proof. `RejectInvitation` only clears cookies: the invitation stays usable.
 
@@ -361,8 +361,8 @@ Test names carry the spec and AC, for example `TestSession_02AC04_IdleTimeout` a
 | AC-13, AC-14, AC-24, AC-25 | integration | `internal/auth`, `internal/server` |
 | AC-15, AC-16, AC-17, AC-18, AC-19, AC-20, AC-22, AC-23, AC-26, AC-27 | unit and integration, SMTP sink | `internal/auth`, `internal/mail`, `internal/config`, `internal/server` |
 | AC-21 | unit, table-driven | `internal/server`, `internal/config` |
-| AC-28, AC-29, AC-30, AC-31, AC-32, AC-33, AC-35, AC-41 | unit with an in-process provider; the real code path against `mock-oauth2-server` | `internal/auth` |
-| AC-34, AC-36, AC-37, AC-38, AC-39, AC-40 | integration | `internal/auth` |
+| AC-28, AC-29, AC-30, AC-31, AC-32, AC-33, AC-35, AC-41 | unit with an in-process provider; the real code path against `mock-oauth2-server` | `internal/auth`, `internal/server`, `internal/config` |
+| AC-34, AC-36, AC-37, AC-38, AC-39, AC-40 | integration | `internal/server` |
 | AC-42, AC-43, AC-45, AC-46, AC-48 | Vitest | `web/` |
 | AC-44 | unit (Go, the `User-Agent` list) and Vitest | `internal/auth`, `web/` |
 | AC-47 | e2e | `web/e2e` (`mise run e2e`, local only) |
