@@ -23,6 +23,10 @@ Engineering work that is known but not yet done. This file only points: each ite
   Source: `followAddress` in [`internal/auth/googlesignin.go`](../internal/auth/googlesignin.go).
   Why: it updates a user's address under that lock, and a writer without it can interleave.
   Trigger: slices E and F of spec 02.
+- **A family switcher in the interface.** A member of several families sees the active one and cannot change it.
+  Source: [spec 02](../specs/02-auth.md), the `SwitchFamily` RPC.
+  Why: the server has it, and no acceptance criterion of the sign-in UI asks for a control.
+  Trigger: the first page that depends on the active family.
 
 ## Deployment and operations
 
@@ -57,6 +61,10 @@ Engineering work that is known but not yet done. This file only points: each ite
   Source: [`.github/dependabot.yml`](../.github/dependabot.yml), `docker-compose`; [ADR-002](adr/002-technology-stack.md), version policy.
   Why: while it stands, no new PostgreSQL major is proposed.
   Trigger: the PostgreSQL part of "Re-evaluate PostgreSQL and connect-go majors", below.
+- **Lift the Dependabot `ignore` of `mock-oauth2-server` majors.** Remove it to take the upgrade, in `compose.yaml` and the Go test together, then restore it for the next major. Also check in the first Dependabot `docker-compose` run that it knows the image by the name the entry gives.
+  Source: [`.github/dependabot.yml`](../.github/dependabot.yml), `docker-compose`; `mockImage` in [`internal/server/google_mock_integration_test.go`](../internal/server/google_mock_integration_test.go).
+  Why: while it stands, no new major of the test provider is proposed; 7.x and 8.x were too recent for ADR-002's version policy on 2026-12-23.
+  Trigger: 7.x is about three months old.
 - **Check that the explicit `default-days` holds back new `gomod` releases.** Compare the age of each proposed module version with the 3 days, and record the result in spec 01.
   Source: the cooldown Decisions in section 4 of [spec 01](../specs/01-walking-skeleton.md).
   Why: it is verified for `npm` in the job logs; `gomod` is not yet observed.

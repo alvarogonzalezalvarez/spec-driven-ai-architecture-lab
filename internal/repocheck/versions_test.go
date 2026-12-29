@@ -45,6 +45,10 @@ func TestRepo_VersionsInSync(t *testing.T) {
 			{"Dockerfile", `(?m)^RUN npm install .* pnpm@([0-9.]+)$`},
 			{"Dockerfile", `(?m)^RUN test "\$\(pnpm --version\)" = "([^"]+)"$`},
 		},
+		"mock OIDC image": {
+			{"compose.yaml", `(?m)^\s*image: (ghcr\.io/navikt/mock-oauth2-server:\S+@sha256:[0-9a-f]{64})`},
+			{"internal/server/google_mock_integration_test.go", `(?m)^const mockImage = "(ghcr\.io/navikt/mock-oauth2-server:\S+@sha256:[0-9a-f]{64})"`},
+		},
 		"postgres image": {
 			{"compose.yaml", `(?m)^\s*image: (postgres:\S+@sha256:[0-9a-f]{64})`},
 			{"internal/testdb/testdb.go", `(?m)^const Image = "(postgres:\S+@sha256:[0-9a-f]{64})"`},

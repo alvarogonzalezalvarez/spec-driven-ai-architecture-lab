@@ -410,6 +410,10 @@ Decisions taken while implementing slice B (PR #10), recorded because the spec i
 
 **Decision (2026-12-22):** the unused `e2e` script was removed from `web/package.json`. The `e2e` task is unchanged and still calls Playwright directly. This supersedes the mentions of that script in the earlier Decisions.
 
+**Decision (2026-12-29):** `mise run e2e` runs against its own throwaway stack, for slice D of spec 02. It is the Compose project `giftlist-e2e`, on its own ports, with the `test` profile (`mock-oidc`), built and created anew on each run and removed with its volume at the end. It no longer tests a stack that is already up, and it leaves the development stack and its data alone. This supersedes the stack handling of the 2026-12-22 Decision on the `e2e` task and the task table. AC-19 is edited in section 5: it started from a stack that was already up. Reasons: the sign-in tests need the mock provider as issuer, a bootstrap revokes a family's earlier invitation, and the send limits must start empty.
+
+**Decision (2026-12-29):** `docker-compose` also ignores majors of `navikt/mock-oauth2-server`, the test provider of spec 02, which ADR-002's version policy holds at 6.x. It has a roadmap item, which also covers checking that Dependabot knows the image by that name (unverified).
+
 ### Slice C implementation decisions
 Decisions taken while implementing slice C, recorded because the spec is Approved. As in slice B, superseded text is left as written unless the Decision says that it was changed, and evidence is labelled observed, reported or inferred.
 
@@ -502,7 +506,7 @@ Slice A keeps `go:embed` compiling before the SPA exists with the `!spa` stub (`
 - **AC-16** Given the SPA is loaded and the API is healthy, when the page renders, then it shows the health status obtained through the generated client.
 - **AC-17** Given the production image, when it is inspected, then it is distroless, runs as uid 65532, contains no shell, is smaller than 50 MB, and the binary targets `linux/amd64` with `CGO_ENABLED=0` and `GOAMD64=v1` (as in AC-04).
 - **AC-18** Given a clean checkout with Docker, when `mise run dev` runs, then `db`, `migrate` and `app` start in that order and the app is healthy on `127.0.0.1:8080` within 60 s.
-- **AC-19** Given the Compose stack is up, when `mise run e2e` runs, then Playwright observes `SERVING` on the page. This runs locally only; e2e in CI is out of scope.
+- **AC-19** Given Docker, when `mise run e2e` runs, then Playwright observes `SERVING` on the page of the stack that the task brings up. This runs locally only; e2e in CI is out of scope.
 - **AC-20** Given a PR, when CI runs, then the `build` job (image build, `go version -m` check, container smoke test) runs, and `lint` and `test` also cover web lint, typecheck, TypeScript gen drift and Vitest; from slice B the `test` job builds with `-tags spa`, so the AC-04 check covers the SPA build; any failure fails the PR.
 
 ### Slice C: contract governance and enforcement

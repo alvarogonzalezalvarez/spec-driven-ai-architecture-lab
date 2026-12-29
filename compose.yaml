@@ -27,7 +27,7 @@ services:
       - pgdata:/var/lib/postgresql
       - ./db/init/01-roles.sql:/docker-entrypoint-initdb.d/01-roles.sql:ro
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
     healthcheck:
       # Over TCP: during the first initialisation the entrypoint runs a temporary
       # server that listens on the Unix socket only (seen in the db log), so a
@@ -44,7 +44,7 @@ services:
     # every service that has a build section, so this one has none. With
     # pull_policy: never it needs the image that app builds, so bring up the
     # whole stack (`mise run dev`), not this service alone.
-    image: giftlist-app:dev
+    image: ${APP_IMAGE:-giftlist-app:dev}
     pull_policy: never
     command: ["migrate", "up"]
     # Operator commands run here too, as the owner role, once the stack has been
@@ -62,7 +62,7 @@ services:
     security_opt: ["no-new-privileges:true"]
 
   app:
-    image: giftlist-app:dev
+    image: ${APP_IMAGE:-giftlist-app:dev}
     build: .
     command: ["serve"]
     environment:
@@ -86,6 +86,8 @@ services:
       # default: pass a throwaway test client only, never a production secret.
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      # Empty means Google. Only the test profile changes it.
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
     depends_on:
       db:
         condition: service_healthy
@@ -94,7 +96,7 @@ services:
       mailpit:
         condition: service_started
     ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
     healthcheck:
       test: ["CMD", "/app", "healthcheck"]
       interval: 5s
@@ -116,11 +118,29 @@ services:
     # inspect axllent/mailpit:v1.35.1` on 2026-12-28.
     image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
     ports:
-      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
     user: "65534:65534"
     read_only: true
     tmpfs:
       - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  # Stands in for Google in the end-to-end tests (spec 02, decision 14). Only
+  # `mise run e2e` enables the test profile. It signs whatever its login form is
+  # given, so it must never run beside a real deployment.
+  mock-oidc:
+    profiles: [test]
+    # 6.1.5, the same as internal/server/google_mock_integration_test.go, which
+    # says why not 7.x or 8.x (ADR-002). Update both together.
+    image: ghcr.io/navikt/mock-oauth2-server:6.1.5@sha256:d88e445d55c4ff6eed59b02d86adfece47d985233b1616fb712669b98328c8a2
+    environment:
+      # The same port inside and out: the issuer URL that the app and the
+      # browser use has to be one.
+      SERVER_PORT: ${OIDC_PORT:-8090}
+      JSON_CONFIG: '{"interactiveLogin": true}'
+    ports:
+      - "127.0.0.1:${OIDC_PORT:-8090}:${OIDC_PORT:-8090}"
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
 

@@ -89,3 +89,7 @@ updates:
       # ADR-002, PostgreSQL. See docs/roadmap.md.
       - dependency-name: postgres
         update-types: ["version-update:semver-major"]
+      # The test provider, held at 6.x by ADR-002's version policy. See
+      # docs/roadmap.md.
+      - dependency-name: navikt/mock-oauth2-server
+        update-types: ["version-update:semver-major"]

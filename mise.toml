@@ -268,53 +268,59 @@ description = "Download the Chromium that the e2e uses into .cache/ms-playwright
 run = "pnpm --dir web exec playwright install chromium"
 
 [tasks.e2e]
-description = "Run the Playwright e2e (AC-19) against the Compose stack, starting it only if it is down"
+description = "Run the Playwright e2e on a throwaway Compose stack with a mock Google (needs Docker)"
 # Runs outside the agent sandbox (sandbox.excludedCommands) after a prompt
 # (permissions.ask). Invoke it as the bare command `mise run e2e`. Needs the
 # browser from `mise run e2e:install`. It calls Playwright directly with the
 # protected web/playwright.config.ts.
-# Stack handling: if app is already running, the stack is tested as it is (not
-# built, recreated or stopped); if nothing runs, the task brings the stack up and
-# takes it down when it ends (data volume kept); a partly running stack is
-# refused, so the task never stops a running container it did not start. Stopped
-# containers left by earlier runs do not count as running: `up` starts them and
-# the final `down` removes them (the data volume is kept).
+# The stack is its own Compose project, giftlist-e2e, on its own ports, with the
+# test profile: the development stack and its data are not touched. It is built
+# and created anew on each run and removed with its volume at the end, so the
+# send limits and the users of one run are gone in the next.
 run = '''
 {% raw %}
 set -eu
-started=0
-cleanup() {
-  if [ "$started" = 1 ]; then
-    echo "e2e: stopping the stack this task started (docker compose down, volume kept)"
-    docker compose down || true
-  fi
-}
+# Set here, so that nothing of the caller's environment changes what is tested.
+export APP_IMAGE=giftlist-app:e2e
+export APP_PORT=18080 DB_PORT=15432 MAILPIT_PORT=18025 OIDC_PORT=18090
+export PUBLIC_BASE_URL="http://127.0.0.1:$APP_PORT"
+export OIDC_ISSUER="http://mock-oidc:$OIDC_PORT/default"
+export GOOGLE_CLIENT_ID=e2e-client GOOGLE_CLIENT_SECRET=e2e-not-a-secret
+export SMTP_ADDR=mailpit:1025 SMTP_USERNAME= SMTP_PASSWORD= SMTP_ALLOW_PLAINTEXT=true
+export TRUSTED_PROXY_CIDR=
+# The rest of what compose.yaml reads takes its development default.
+unset POSTGRES_PASSWORD GIFTLIST_OWNER_PASSWORD GIFTLIST_APP_PASSWORD
+unset COOKIE_KEY CODE_HMAC_KEY SMTP_FROM COMPOSE_FILE
+
+compose() { docker compose --project-name giftlist-e2e --profile test "$@"; }
+cleanup() { compose down --volumes --remove-orphans || true; }
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-app="$(docker compose ps --status running --quiet app)"
-any="$(docker compose ps --status running --quiet)"
-if [ -n "$app" ]; then
-  # The AC starts from "the Compose stack is up": test it as it is.
-  echo "e2e: the stack is already up; testing it as is (its image may be older than the code)"
-  i=0
-  while [ "$(docker inspect --format '{{.State.Health.Status}}' "$app")" != healthy ]; do
-    i=$((i + 1))
-    [ "$i" -le 60 ] || { echo "e2e: app is running but not healthy after 60 s; the stack was left untouched" >&2; exit 1; }
-    sleep 1
-  done
-elif [ -n "$any" ]; then
-  echo "e2e: part of the stack is running but app is not; run 'docker compose down' or bring the whole stack up, then retry. Nothing was touched." >&2
-  exit 1
-else
-  # Set before up: if up fails halfway, the trap removes what this run created.
-  started=1
-  docker compose up --build --detach --wait --wait-timeout 60
-fi
+cleanup # what an interrupted run left
+compose up --build --detach --wait --wait-timeout 90 ||
+  { compose logs --no-color >&2; exit 1; }
+
+i=0
+until curl -fsS --max-time 2 "http://127.0.0.1:$OIDC_PORT/isalive" >/dev/null 2>&1; do
+  i=$((i + 1))
+  [ "$i" -le 30 ] || { echo "e2e: mock-oidc did not answer after 30 s" >&2; compose logs mock-oidc >&2; exit 1; }
+  sleep 1
+done
+
+# A family for each pathway: a bootstrap revokes the family's earlier link.
+invite() { compose run --rm --no-TTY migrate admin bootstrap --family "$1"; }
+E2E_INVITE_EMAIL="$(invite e2e-email)"
+E2E_INVITE_GOOGLE="$(invite e2e-google)"
+export E2E_INVITE_EMAIL E2E_INVITE_GOOGLE
+export E2E_BASE_URL="$PUBLIC_BASE_URL"
+export E2E_MAIL_URL="http://127.0.0.1:$MAILPIT_PORT"
+export E2E_OIDC_HOST=mock-oidc
 
 rc=0
 pnpm --dir web exec playwright test --config playwright.config.ts || rc=$?
+[ "$rc" = 0 ] || compose logs --no-color app >&2
 exit "$rc"
 {% endraw %}
 '''
