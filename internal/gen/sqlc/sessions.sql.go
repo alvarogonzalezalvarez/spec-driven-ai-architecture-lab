@@ -236,6 +236,19 @@ func (q *Queries) SessionMembership(ctx context.Context, arg SessionMembershipPa
 	return id, err
 }
 
+const sessionOwner = `-- name: SessionOwner :one
+SELECT user_id FROM sessions WHERE token_hash = $1
+`
+
+// Whose session a token is, so that both users of a login that replaces it can
+// be locked first.
+func (q *Queries) SessionOwner(ctx context.Context, tokenHash []byte) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, sessionOwner, tokenHash)
+	var user_id pgtype.UUID
+	err := row.Scan(&user_id)
+	return user_id, err
+}
+
 const touchSession = `-- name: TouchSession :one
 UPDATE sessions s
 SET last_seen_at = $1

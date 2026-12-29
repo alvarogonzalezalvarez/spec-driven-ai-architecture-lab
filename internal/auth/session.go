@@ -1,10 +1,12 @@
 package auth
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -114,8 +116,8 @@ func (s *Sessions) open(ctx context.Context, q *sqlcgen.Queries, in NewSession) 
 	var out, none openedSession
 	token, hash := newToken()
 	now := s.now()
-	if err := q.LockUserSessions(ctx, in.UserID); err != nil {
-		return none, fmt.Errorf("lock sessions: %w", err)
+	if err := lockOwners(ctx, q, in); err != nil {
+		return none, err
 	}
 	membership, err := q.SessionMembership(ctx, sqlcgen.SessionMembershipParams{
 		UserID: in.UserID, MembershipID: in.MembershipID,
@@ -158,6 +160,30 @@ func (s *Sessions) open(ctx context.Context, q *sqlcgen.Queries, in NewSession) 
 	}
 	out.token, out.userID = token, in.UserID
 	return out, nil
+}
+
+// lockOwners serialises the session writes of the user logging in and of the
+// owner of the session being replaced, who can be someone else. Both locks are
+// taken before any write and always in the same order: two logins that replace
+// each other's sessions would otherwise deadlock.
+func lockOwners(ctx context.Context, q *sqlcgen.Queries, in NewSession) error {
+	users := []pgtype.UUID{in.UserID}
+	if in.Previous != "" {
+		owner, err := q.SessionOwner(ctx, hashToken(in.Previous))
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("find previous session: %w", err)
+		}
+		if err == nil && owner != in.UserID {
+			users = append(users, owner)
+		}
+	}
+	slices.SortFunc(users, func(a, b pgtype.UUID) int { return bytes.Compare(a.Bytes[:], b.Bytes[:]) })
+	for _, user := range users {
+		if err := q.LockUserSessions(ctx, user); err != nil {
+			return fmt.Errorf("lock sessions: %w", err)
+		}
+	}
+	return nil
 }
 
 // logOpened records the sessions that opening one ended. It runs after the

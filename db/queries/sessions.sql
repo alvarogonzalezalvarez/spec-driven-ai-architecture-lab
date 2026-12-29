@@ -26,6 +26,11 @@ VALUES (
 )
 RETURNING id;
 
+-- name: SessionOwner :one
+-- Whose session a token is, so that both users of a login that replaces it can
+-- be locked first.
+SELECT user_id FROM sessions WHERE token_hash = $1;
+
 -- name: DeleteSessionByTokenHash :one
 DELETE FROM sessions WHERE token_hash = $1 RETURNING user_id;
 
