@@ -36,7 +36,12 @@ func TestServer_02AC35_TheCallbackRedirectsWithoutCaching(t *testing.T) {
 		t.Errorf("HEAD = %d, %v", head.StatusCode, head.Header)
 	}
 	// ServeMux redirects to the clean path, with the code in Location.
-	for _, path := range []string{"//auth/google/callback?code=x", "/auth/./google/callback?code=x"} {
+	for _, path := range []string{
+		"//auth/google/callback?code=x", "/auth/./google/callback?code=x",
+		// Cleaned as sent, then decoded: neither form of the request says so.
+		"/x%2fy/../%61uth/google/callback?code=x",
+		"/x%2fy/../q%2f..%2f%61uth/google/callback?code=x",
+	} {
 		unclean := getPage(t, ts.URL+path)
 		if unclean.status != http.StatusTemporaryRedirect || unclean.header.Get("Cache-Control") != "private, no-store" {
 			t.Errorf("%s = %d, %v", path, unclean.status, unclean.header)
@@ -44,5 +49,17 @@ func TestServer_02AC35_TheCallbackRedirectsWithoutCaching(t *testing.T) {
 	}
 	if len(google.codes) != 1 || google.codes[0] != "abc" {
 		t.Errorf("callbacks that ran = %q, want only the GET", google.codes)
+	}
+}
+
+// The invitation's token is in the Location of the same kind of redirect.
+func TestServer_02AC13_TheRedirectToAnEncodedInvitePathIsNotCached(t *testing.T) {
+	ts := httptest.NewServer(server.NewHandler(server.Deps{Health: okService(), Static: spaFS(), Invites: stubInvites{}}))
+	defer ts.Close()
+
+	res := getPage(t, ts.URL+"/x%2fy/../%69nvite/good")
+	if res.status != http.StatusTemporaryRedirect || res.header.Get("Cache-Control") != "private, no-store" ||
+		res.header.Get("Referrer-Policy") != "strict-origin" {
+		t.Errorf("%d, %v", res.status, res.header)
 	}
 }

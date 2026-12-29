@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
-	"path"
+	"slices"
 
 	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/auth"
 )
@@ -41,7 +41,7 @@ func callbackHandler(google GoogleCallbacker) http.Handler {
 // code.
 func callbackHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if path.Clean(r.URL.EscapedPath()) == auth.GoogleCallbackPath || path.Clean(r.URL.Path) == auth.GoogleCallbackPath {
+		if slices.Contains(cleanedPaths(r.URL), auth.GoogleCallbackPath) {
 			w.Header().Set("Cache-Control", "private, no-store")
 		}
 		next.ServeHTTP(w, r)
