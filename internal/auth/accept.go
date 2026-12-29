@@ -81,6 +81,7 @@ func (s *SignIn) Accept(ctx context.Context, b Browser, displayName string) (aut
 	}
 
 	var done acceptance
+	var opened openedSession
 	var token string
 	var hash []byte
 	if signedIn {
@@ -119,7 +120,17 @@ func (s *SignIn) Accept(ctx context.Context, b Browser, displayName string) (aut
 			return fmt.Errorf("record who accepted: %w", err)
 		}
 		if !signedIn {
-			return nil
+			// In the same transaction: an acceptance never commits without the
+			// session that it promises.
+			opened, err = s.sessions.open(ctx, q, NewSession{
+				UserID: done.userID, MembershipID: done.membershipID, UserAgent: b.UserAgent,
+				Previous: b.Session, FreshAt: pending.verifiedAt(),
+			})
+			if errors.Is(err, ErrNoSession) {
+				// Disabled since its identity was looked up.
+				return refusal{authv1.Outcome_OUTCOME_FAILED, done.userID}
+			}
+			return err
 		}
 		rotated, err := q.RotateSession(ctx, sqlcgen.RotateSessionParams{
 			NewTokenHash: hash, MembershipID: done.membershipID, ID: viewer.SessionID, OldTokenHash: viewer.tokenHash,
@@ -154,28 +165,15 @@ func (s *SignIn) Accept(ctx context.Context, b Browser, displayName string) (aut
 		return none, nil, fmt.Errorf("accept invitation: %w", err)
 	}
 
-	// Before the session is opened: these are committed whether or not it is.
 	if done.newUser {
 		s.logger.InfoContext(ctx, "identity changed", "user_id", done.userID.String(), "change", "user created")
 	}
 	s.logger.InfoContext(ctx, "invitation accepted",
 		"user_id", done.userID.String(), "invitation_id", done.invitationID.String())
-
 	left := viewer.CreatedAt.Add(AbsoluteLifetime).Sub(s.now())
 	if !signedIn {
-		token, left, err = s.sessions.Create(ctx, NewSession{
-			UserID: done.userID, MembershipID: done.membershipID, UserAgent: b.UserAgent, Previous: b.Session,
-			FreshAt: pending.verifiedAt(),
-		})
-		if errors.Is(err, ErrNoSession) {
-			// Disabled since the acceptance committed.
-			s.logAcceptance(ctx, authv1.Outcome_OUTCOME_FAILED, done.userID)
-			return authv1.Outcome_OUTCOME_FAILED,
-				[]*http.Cookie{ClearCookie(InviteCookie), ClearCookie(PendingCookie)}, nil
-		}
-		if err != nil {
-			return none, nil, fmt.Errorf("open session: %w", err)
-		}
+		s.sessions.logOpened(ctx, opened)
+		token, left = opened.token, AbsoluteLifetime
 	}
 	return authv1.Outcome_OUTCOME_SIGNED_IN, []*http.Cookie{
 		NewSessionCookie(token, left), ClearCookie(InviteCookie), ClearCookie(PendingCookie),

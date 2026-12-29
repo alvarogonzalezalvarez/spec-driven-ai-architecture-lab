@@ -180,6 +180,15 @@ func (c Config) TrustedProxy() netip.Prefix {
 	if err != nil {
 		return netip.Prefix{}
 	}
+	// Peers are compared as IPv4 when they arrive mapped into IPv6, so a
+	// mapped prefix has to be IPv4 too. One that reaches beyond the mapped
+	// range names no set of IPv4 peers, so it is refused.
+	if addr := prefix.Addr(); addr.Is4In6() {
+		if prefix.Bits() < 96 {
+			return netip.Prefix{}
+		}
+		prefix = netip.PrefixFrom(addr.Unmap(), prefix.Bits()-96)
+	}
 	return prefix.Masked()
 }
 

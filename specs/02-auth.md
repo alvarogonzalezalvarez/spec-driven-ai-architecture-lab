@@ -157,7 +157,7 @@ A Google callback or a verified code is a **proof**. The first rule that matches
 | 8 | Otherwise | "Join family X". The user is created on acceptance |
 
 - The address rules (3–5) come before the invitation rule, so an existing member is not told to get an invitation. This reveals nothing to a stranger: whoever gets there has proved the address.
-- Acceptance consumes the invitation and creates the rows in one transaction. It re-checks the invitation, the identity and the address, so a change since the proof cannot create a second user for an address.
+- Acceptance consumes the invitation, creates the rows and opens the session in one transaction. It re-checks the invitation, the identity and the address, so a change since the proof cannot create a second user for an address.
 - The re-check can end in `USE_GOOGLE` or `FAILED`; without a pending invitation the answer is `NEEDS_INVITATION`. None of the three writes anything.
 - A user who is already a member of the family is told so (`AlreadyExists`), and the invitation is not consumed.
 
@@ -188,6 +188,7 @@ The rows are the values of one enum, `Outcome`: `FAILED` (1), `SIGNED_IN` (2), `
 - The invitation limit counts only codes sent because of the invitation, to an address with no email identity.
 - All codes: 8 digits from `crypto/rand`, valid 10 minutes, single use, at most 5 attempts, stored as `HMAC-SHA256(CODE_HMAC_KEY, flow ID, purpose, code)`, compared in constant time.
 - Counting an attempt and consuming a code are atomic: the attempt is counted before the comparison, and only the request that deletes the code succeeds.
+- A code is consumed in the same transaction as what it leads to, so a failure leaves it usable while it has attempts left.
 - A code is bound to the browser by `__Host-otp`; fresh-login and add-email codes are also bound to the session.
 - Checking the limits, recording the send and storing the code happen in one serialized transaction.
 - A request that gets no code stores nothing and counts against nothing, but sets the cookie and answers the same. If the browser holds a live code for the same address, the cookie keeps pointing at it.

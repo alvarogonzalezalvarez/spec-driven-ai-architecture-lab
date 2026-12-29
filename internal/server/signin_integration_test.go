@@ -984,3 +984,36 @@ func TestSignIn_02AC21_OneIPv6PrefixIsOneClient(t *testing.T) {
 		t.Error("another /64 got no code")
 	}
 }
+
+// The database fails after the code or the invitation would have been used:
+// neither is lost.
+func TestSignIn_02AC16_AFailureAfterTheCodeKeepsIt(t *testing.T) {
+	f := newSignInFixture(t)
+	b := f.browser()
+	code := b.askCode(t, "ann@example.com")
+	f.exec(t, "REVOKE INSERT ON sessions FROM giftlist_app")
+	if _, err := b.verify(t.Context(), code); connect.CodeOf(err) != connect.CodeUnavailable {
+		t.Fatalf("err = %v, want unavailable", err)
+	}
+	f.exec(t, "GRANT INSERT ON sessions TO giftlist_app")
+	if got, err := b.verify(t.Context(), code); err != nil || got != authv1.Outcome_OUTCOME_SIGNED_IN {
+		t.Errorf("the same code again: %v, %v", got, err)
+	}
+}
+
+func TestSignIn_02AC24_AFailedSessionKeepsTheInvitation(t *testing.T) {
+	f := newSignInFixture(t)
+	b := f.proved(t, "new@example.com")
+	before := f.count(t, everyRow)
+	f.exec(t, "REVOKE INSERT ON sessions FROM giftlist_app")
+	if _, err := b.accept(t.Context(), "New"); connect.CodeOf(err) != connect.CodeUnavailable {
+		t.Fatalf("err = %v, want unavailable", err)
+	}
+	if f.count(t, everyRow) != before || f.count(t, pendingInvitations) != 1 {
+		t.Error("the failed acceptance left something behind")
+	}
+	f.exec(t, "GRANT INSERT ON sessions TO giftlist_app")
+	if got, err := b.accept(t.Context(), "New"); err != nil || got != authv1.Outcome_OUTCOME_SIGNED_IN {
+		t.Errorf("accepting again: %v, %v", got, err)
+	}
+}

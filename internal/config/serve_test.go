@@ -154,6 +154,7 @@ func TestConfig_02AC26_MailSettingsAreNamedNotEchoed(t *testing.T) {
 		"not a boolean":    {"SMTP_ALLOW_PLAINTEXT", map[string]string{"SMTP_ALLOW_PLAINTEXT": "s3cr3t"}},
 		"not a CIDR":       {"TRUSTED_PROXY_CIDR", map[string]string{"TRUSTED_PROXY_CIDR": "s3cr3t"}},
 		"an IP, no prefix": {"TRUSTED_PROXY_CIDR", map[string]string{"TRUSTED_PROXY_CIDR": "10.0.0.1"}},
+		"mapped, too wide": {"TRUSTED_PROXY_CIDR", map[string]string{"TRUSTED_PROXY_CIDR": "::ffff:172.20.0.0/80"}},
 	} {
 		err := requireServe(t, serveVars(tc.vars))
 		if err == nil || !strings.Contains(err.Error(), tc.variable) {
@@ -169,7 +170,7 @@ func TestConfig_02AC26_MailSettingsAreNamedNotEchoed(t *testing.T) {
 func TestConfig_02AC21_TheTrustedProxyIsOptional(t *testing.T) {
 	for value, want := range map[string]string{
 		"": "invalid Prefix", "172.20.0.0/16": "172.20.0.0/16", "172.20.3.4/16": "172.20.0.0/16",
-		"fd00::/8": "fd00::/8",
+		"fd00::/8": "fd00::/8", "::ffff:172.20.3.4/112": "172.20.0.0/16",
 	} {
 		vars := serveVars(map[string]string{"TRUSTED_PROXY_CIDR": value})
 		cfg, err := config.Load(env(vars))
