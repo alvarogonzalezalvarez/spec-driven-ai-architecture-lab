@@ -18,6 +18,12 @@ const rootRoute = createRootRoute({
   notFoundComponent: NotFound,
 });
 
+// The outcome that the sign-in page shows.
+const outcomeSearch = (
+  search: Record<string, unknown>,
+): { outcome?: string } =>
+  typeof search.outcome === "string" ? { outcome: search.outcome } : {};
+
 const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
@@ -28,8 +34,7 @@ const signInRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/sign-in",
   component: SignIn,
-  validateSearch: (search: Record<string, unknown>): { outcome?: string } =>
-    typeof search.outcome === "string" ? { outcome: search.outcome } : {},
+  validateSearch: outcomeSearch,
 });
 
 const joinRoute = createRoute({
@@ -44,6 +49,7 @@ const inviteRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/invite/$",
   component: Invite,
+  validateSearch: outcomeSearch,
 });
 
 const routeTree = rootRoute.addChildren([

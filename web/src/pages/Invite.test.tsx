@@ -4,6 +4,7 @@ import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   GetSignInOptionsResponseSchema,
+  Outcome,
   PendingStep,
 } from "../gen/giftlist/auth/v1/auth_pb";
 import { renderAt, viewer } from "../testing";
@@ -154,6 +155,151 @@ describe("02AC43 the token and the address bar", () => {
 
     await screen.findByLabelText("Email address");
     expect(history.location.pathname).toBe("/sign-in");
+  });
+});
+
+describe("02AC43 a webview keeps the token over what is done there", () => {
+  // Answers that the actions change, as the server's would.
+  function webview(initial: Options) {
+    const state = { options: initial };
+    const set = (options: Options) => {
+      state.options = { ...android, ...options };
+    };
+    return {
+      set,
+      handlers: {
+        getSignInOptions: () =>
+          create(GetSignInOptionsResponseSchema, state.options),
+        startEmailCode: () => {
+          set({ codeAddress: "ann@example.com" });
+          return {};
+        },
+        cancelPendingStep: () => {
+          set({});
+          return {};
+        },
+      },
+    };
+  }
+
+  function press(name: string) {
+    fireEvent.click(screen.getByRole("button", { name }));
+  }
+
+  function type(label: string, value: string) {
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  }
+
+  it("02AC43 after a code that asks for Google, and past it", async () => {
+    const { set, handlers } = webview(android);
+    const { history } = renderAt(path, {
+      ...handlers,
+      verifyEmailCode: () => {
+        set({});
+        return { outcome: Outcome.USE_GOOGLE };
+      },
+    });
+    await screen.findByLabelText("Email address");
+    type("Email address", "ann@example.com");
+    press("Email me a code");
+    await screen.findByLabelText("8-digit code");
+    type("8-digit code", "12345678");
+    press("Check the code");
+
+    await screen.findByText("This address signs in with Google.");
+    expect(history.location.pathname).toBe(path);
+    expect(screen.getByRole("link", { name: "Open in browser" })).toBeDefined();
+
+    fireEvent.click(screen.getByRole("link", { name: "Use another email" }));
+
+    await screen.findByLabelText("Email address");
+    expect(history.location.pathname).toBe(path);
+  });
+
+  it.each([
+    {
+      name: "a link",
+      options: {
+        pendingStep: PendingStep.CONFIRM_LINK,
+        codeAddress: "ann@example.com",
+      },
+    },
+    {
+      name: "a join",
+      options: {
+        invitationFamilyName: "The Lees",
+        pendingStep: PendingStep.JOIN,
+      },
+    },
+  ])("02AC43 after another account instead of $name", async ({ options }) => {
+    const { handlers } = webview({ ...android, ...options });
+    const { history } = renderAt(path, handlers);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Use another account" }),
+    );
+
+    await screen.findByText(/You have an invitation. Sign in/);
+    expect(history.location.pathname).toBe(path);
+  });
+
+  it("02AC43 from the code to the family", async () => {
+    const { set, handlers } = webview(android);
+    let joined = false;
+    const { history } = renderAt(path, {
+      ...handlers,
+      getViewer: () => {
+        if (joined) {
+          return viewer();
+        }
+        throw new ConnectError("no session", Code.Unauthenticated);
+      },
+      verifyEmailCode: () => {
+        set({
+          invitationFamilyName: "The Lees",
+          pendingStep: PendingStep.JOIN,
+        });
+        return { outcome: Outcome.JOIN };
+      },
+      acceptInvitation: () => {
+        joined = true;
+        set({ invitationPending: false });
+        return { outcome: Outcome.SIGNED_IN };
+      },
+    });
+    await screen.findByLabelText("Email address");
+    type("Email address", "ann@example.com");
+    press("Email me a code");
+    await screen.findByLabelText("8-digit code");
+    type("8-digit code", "12345678");
+    press("Check the code");
+
+    await screen.findByLabelText("Your name in the family");
+    expect(history.location.pathname).toBe(path);
+    type("Your name in the family", "Ann");
+    press("Join");
+
+    await screen.findByText("Family: The Lees");
+    expect(history.location.pathname).toBe("/");
+  });
+
+  it("02AC43 after a refused acceptance", async () => {
+    const { handlers } = webview({
+      ...android,
+      invitationFamilyName: "The Lees",
+      pendingStep: PendingStep.JOIN,
+    });
+    const { history } = renderAt(path, {
+      ...handlers,
+      acceptInvitation: () => ({ outcome: Outcome.USE_GOOGLE }),
+    });
+    await screen.findByLabelText("Your name in the family");
+    type("Your name in the family", "Ann");
+
+    press("Join");
+
+    await screen.findByText("This address signs in with Google.");
+    expect(history.location.pathname).toBe(path);
   });
 });
 

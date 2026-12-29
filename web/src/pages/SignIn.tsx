@@ -7,6 +7,7 @@ import { useI18n } from "../i18n";
 import type { Messages } from "../i18n/es";
 import { CancelStep } from "./CancelStep";
 import { EmailCode } from "./EmailCode";
+import { useSignInPath } from "./useMoveOn";
 import { useSignInState } from "./useSignInState";
 import { Waiting } from "./Waiting";
 import { WebviewNotice } from "./WebviewNotice";
@@ -67,6 +68,7 @@ export function SignIn() {
 // invitation page shows it too, so that a webview keeps its address.
 export function SignInContent({ outcome }: { outcome?: string }) {
   const { t } = useI18n();
+  const signInPath = useSignInPath();
   const { options, viewer, failed, retry } = useSignInState();
   if (!options) {
     return <Waiting failed={failed} retry={retry} />;
@@ -112,7 +114,7 @@ export function SignInContent({ outcome }: { outcome?: string }) {
       {view.email ? (
         <EmailCode codeAddress={options.codeAddress} />
       ) : (
-        <Link to="/sign-in" search={{}}>
+        <Link to={signInPath} search={{}}>
           {t.otherEmail}
         </Link>
       )}
