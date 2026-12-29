@@ -40,3 +40,16 @@ VALUES (
 )
 ON CONFLICT (user_id, family_id) DO NOTHING
 RETURNING id;
+
+-- name: IdentityAddress :one
+SELECT verified_email FROM identities
+WHERE issuer = sqlc.arg(issuer) AND subject = sqlc.arg(subject);
+
+-- name: SetIdentityAddress :exec
+UPDATE identities SET verified_email = sqlc.narg(verified_email)
+WHERE issuer = sqlc.arg(issuer) AND subject = sqlc.arg(subject);
+
+-- name: DeleteUnusedAddress :exec
+DELETE FROM verified_addresses a
+WHERE a.address = $1
+  AND NOT EXISTS (SELECT 1 FROM identities i WHERE i.verified_email = a.address);

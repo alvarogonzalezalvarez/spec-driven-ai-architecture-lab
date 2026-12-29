@@ -3,8 +3,11 @@
 package server_test
 
 import (
+	"context"
+	"fmt"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -193,6 +196,9 @@ func TestGoogle_02AC38_ADisabledOwnerOfTheNewAddressDoesNotBlock(t *testing.T) {
 	if got := b.google(t, person{sub: gil.sub, email: dee.email}); got != "/" {
 		t.Errorf("sent to %q", got)
 	}
+	if f.holder(t, dee.email) != dee.sub || f.holder(t, gil.email) != "none" {
+		t.Errorf("dee@ is held by %q, gil@ by %q", f.holder(t, dee.email), f.holder(t, gil.email))
+	}
 }
 
 func TestGoogle_02AC28_ARefusedCallbackOpensNoSession(t *testing.T) {
@@ -346,4 +352,176 @@ func TestGoogle_02AC03_SigningInAgainEndsThePreviousSession(t *testing.T) {
 		t.Errorf("the previous session: %v, want unauthenticated", err)
 	}
 	b.viewer(t)
+}
+
+// holder is who holds an address: the subject of each identity of that user
+// that references it, or "none".
+func (f *signInFixture) holder(t *testing.T, address string) string {
+	t.Helper()
+	var got string
+	if err := f.owner.QueryRow(t.Context(), `SELECT COALESCE(string_agg(i.subject, ',' ORDER BY i.subject COLLATE "C"), 'none')
+		FROM verified_addresses a JOIN identities i ON i.verified_email = a.address AND i.user_id = a.user_id
+		WHERE a.address = $1`, address).Scan(&got); err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+func (f *signInFixture) addresses(t *testing.T) int {
+	t.Helper()
+	return f.count(t, "SELECT count(*) FROM verified_addresses")
+}
+
+func TestGoogle_02AC38_AFreeAddressReplacesTheOldOne(t *testing.T) {
+	f := newSignInFixture(t)
+	total := f.addresses(t)
+	b := f.browser()
+	if got := b.google(t, person{sub: gil.sub, email: "Gil.New@Example.com"}); got != "/" {
+		t.Fatalf("sent to %q", got)
+	}
+	if v := b.viewer(t); v.GetAddress() != "gil.new@example.com" {
+		t.Errorf("address = %q", v.GetAddress())
+	}
+	if f.holder(t, "gil.new@example.com") != gil.sub || f.addresses(t) != total {
+		t.Errorf("the old address is still there: %d addresses", f.addresses(t))
+	}
+	if logs := f.logs.String(); !strings.Contains(logs, "address replaced") || strings.Contains(logs, "gil.new@") {
+		t.Errorf("logs = %s", logs)
+	}
+}
+
+func TestGoogle_02AC38_AnUnverifiedOrUnchangedAddressChangesNothing(t *testing.T) {
+	f := newSignInFixture(t)
+	for name, who := range map[string]person{
+		"unverified":   {sub: gil.sub, email: "gil.new@example.com", unverified: true},
+		"another case": {sub: gil.sub, email: "GIL@example.com"},
+	} {
+		if got := f.browser().google(t, who); got != "/" {
+			t.Errorf("%s: sent to %q", name, got)
+		}
+		if f.holder(t, "gil@example.com") != gil.sub || f.holder(t, "gil.new@example.com") != "none" {
+			t.Errorf("%s: the address changed", name)
+		}
+	}
+	if strings.Contains(f.logs.String(), "identity changed") {
+		t.Errorf("logs = %s", f.logs.String())
+	}
+}
+
+func TestGoogle_02AC38_AnAddressOfAnotherUserIsNotStored(t *testing.T) {
+	f := newSignInFixture(t)
+	total := f.addresses(t)
+	b := f.browser()
+	if got := b.google(t, person{sub: gil.sub, email: "ann@example.com"}); got != "/" {
+		t.Fatalf("sent to %q", got)
+	}
+	v := b.viewer(t)
+	if v.GetAddress() != "" || f.holder(t, "ann@example.com") != "ann@example.com" ||
+		f.holder(t, "gil@example.com") != "none" || f.addresses(t) != total-1 {
+		t.Errorf("address = %q, %d addresses", v.GetAddress(), f.addresses(t))
+	}
+	logs := f.logs.String()
+	ids := regexp.MustCompile(`"level":"WARN".*"user_id":"([0-9a-f-]{36})","owner_user_id":"([0-9a-f-]{36})"`).
+		FindStringSubmatch(logs)
+	if ids == nil || f.count(t, fmt.Sprintf(`SELECT count(*) FROM identities g, identities a
+		WHERE g.subject = 'gil@example.com' AND a.subject = 'ann@example.com'
+		AND g.user_id = '%s' AND a.user_id = '%s'`, ids[1], ids[2])) != 1 {
+		t.Errorf("no warning with both users: %s", logs)
+	}
+	if !strings.Contains(logs, "address released") || strings.Contains(logs, "@example.com") {
+		t.Errorf("logs = %s", logs)
+	}
+
+	// The next sign-in, with a free address, takes it.
+	if got := f.browser().google(t, person{sub: gil.sub, email: "gil.new@example.com"}); got != "/" ||
+		f.holder(t, "gil.new@example.com") != gil.sub {
+		t.Errorf("after the release: %q", got)
+	}
+}
+
+// The addresses of a user are shared by their identities: one that the email
+// identity holds is neither deleted nor foreign.
+func TestGoogle_02AC38_TheUsersOwnEmailIdentityKeepsItsAddress(t *testing.T) {
+	f := newSignInFixture(t)
+	f.exec(t, `INSERT INTO identities (user_id, provider, issuer, subject, verified_email)
+		SELECT user_id, 'google', 'https://accounts.google.com', 'ann-google', 'ann@example.com'
+		FROM identities WHERE subject = 'ann@example.com'`)
+	total := f.addresses(t)
+	for _, step := range []struct{ email, annHolds string }{
+		{"ann.new@example.com", "ann@example.com"},
+		{"ann@example.com", "ann-google,ann@example.com"},
+	} {
+		if got := f.browser().google(t, person{sub: "ann-google", email: step.email}); got != "/" {
+			t.Fatalf("sent to %q", got)
+		}
+		if got := f.holder(t, "ann@example.com"); got != step.annHolds {
+			t.Errorf("after %s: ann@ is held by %q, want %q", step.email, got, step.annHolds)
+		}
+	}
+	if f.addresses(t) != total {
+		t.Errorf("%d addresses, want %d", f.addresses(t), total)
+	}
+}
+
+// Another user takes the address while the sign-in is storing it: the callback
+// hits the unique constraint, tries again and finds its owner.
+func TestGoogle_02AC38_AnAddressTakenMidSignInIsNotStored(t *testing.T) {
+	f := newSignInFixture(t)
+	b := f.browser()
+	q := b.consent(t, person{sub: gil.sub, email: "new@example.com"}, "/")
+
+	tx, err := f.owner.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	if _, err := tx.Exec(t.Context(), `WITH u AS (INSERT INTO users DEFAULT VALUES RETURNING id)
+		INSERT INTO verified_addresses (address, user_id) SELECT 'new@example.com', id FROM u`); err != nil {
+		t.Fatal(err)
+	}
+
+	// The request runs in another goroutine, which must not end the test.
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet,
+		f.url+auth.GoogleCallbackPath+"?"+q.Encode(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, value := range b.cookies {
+		req.AddCookie(&http.Cookie{Name: name, Value: value, Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode})
+	}
+	var location string
+	done := make(chan error, 1)
+	go func() {
+		res, err := noRedirect.Do(req)
+		if err == nil {
+			location = res.Header.Get("Location")
+			err = res.Body.Close()
+		}
+		done <- err
+	}()
+	// Commit only once the sign-in waits for this transaction.
+	for waiting := 0; waiting == 0; {
+		if err := tx.QueryRow(t.Context(), "SELECT count(*) FROM pg_locks WHERE NOT granted").Scan(&waiting); err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case err := <-done:
+			t.Fatalf("signed in without waiting: %q, %v", location, err)
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+	if err := tx.Commit(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := <-done; err != nil || location != "/" {
+		t.Fatalf("callback: %q, %v", location, err)
+	}
+	if f.holder(t, gil.email) != "none" || f.holder(t, "new@example.com") != "none" ||
+		!strings.Contains(f.logs.String(), "owner_user_id") {
+		t.Errorf("gil@ is held by %q; logs = %s", f.holder(t, gil.email), f.logs.String())
+	}
+	if n := f.count(t, "SELECT count(*) FROM sessions"); n != 1 {
+		t.Errorf("%d sessions, want the one of the second try", n)
+	}
 }

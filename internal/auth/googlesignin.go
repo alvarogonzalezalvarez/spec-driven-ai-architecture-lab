@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	authv1 "github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/gen/proto/giftlist/auth/v1"
 	sqlcgen "github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/gen/sqlc"
@@ -78,15 +80,21 @@ func (s *SignIn) GoogleCallback(ctx context.Context, h http.Header, query url.Va
 		return outcomeLocation(authv1.Outcome_OUTCOME_FAILED), forgetProof()
 	}
 	var result proofResult
-	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+	apply := func(tx pgx.Tx) error {
 		result, err = s.googleProof(ctx, sqlcgen.New(tx), b, login)
 		return err
-	})
+	}
+	err = pgx.BeginFunc(ctx, s.pool, apply)
+	// Someone else took the address meanwhile: a second try finds its owner.
+	if pgErr := (*pgconn.PgError)(nil); errors.As(err, &pgErr) && pgErr.Code == uniqueViolation {
+		err = pgx.BeginFunc(ctx, s.pool, apply)
+	}
 	if err != nil {
 		logStoreError(ctx, s.logger, "google sign-in", err)
 		return outcomeLocation(authv1.Outcome_OUTCOME_FAILED), forgetProof()
 	}
 	s.sessions.logOpened(ctx, result.opened)
+	s.logAddressChange(ctx, result.userID, result.address)
 	attrs := []any{"pathway", providerGoogle, "outcome", result.outcome.String()}
 	if result.userID.Valid {
 		attrs = append(attrs, "user_id", result.userID.String())
@@ -98,6 +106,77 @@ func (s *SignIn) GoogleCallback(ctx context.Context, h http.Header, query url.Va
 		return login.ReturnTo, cookies
 	}
 	return outcomeLocation(result.outcome), cookies
+}
+
+// addressChange is what a sign-in did to the address of a Google identity.
+type addressChange struct {
+	// what is empty when nothing changed.
+	what string
+	// owner is the other user who holds the address that Google now gives.
+	owner pgtype.UUID
+}
+
+// followAddress keeps the address of a known Google identity up to date
+// (spec 02, "One address, one user"). address is verified, or empty, which
+// changes nothing. It runs after the session is opened, so under the user's
+// lock: two sign-ins of one user do not interleave.
+func followAddress(
+	ctx context.Context, q *sqlcgen.Queries, user pgtype.UUID, subject, address string,
+) (addressChange, error) {
+	var none, change addressChange
+	if address == "" {
+		return none, nil
+	}
+	current, err := q.IdentityAddress(ctx, sqlcgen.IdentityAddressParams{Issuer: googleIssuer, Subject: subject})
+	if err != nil {
+		return none, fmt.Errorf("read identity address: %w", err)
+	}
+	if current.String == address {
+		return none, nil
+	}
+	next := pgtype.Text{String: address, Valid: true}
+	owner, err := q.AddressOwner(ctx, address)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		if err := q.InsertVerifiedAddress(ctx, sqlcgen.InsertVerifiedAddressParams{
+			Address: address, UserID: user,
+		}); err != nil {
+			return none, fmt.Errorf("insert address: %w", err)
+		}
+		change.what = "address replaced"
+	case err != nil:
+		return none, fmt.Errorf("find address owner: %w", err)
+	case owner.UserID != user:
+		// Never stored: the identity keeps no address at all.
+		next, change.owner = pgtype.Text{}, owner.UserID
+		if current.Valid {
+			change.what = "address released"
+		}
+	default:
+		change.what = "address replaced"
+	}
+	if err := q.SetIdentityAddress(ctx, sqlcgen.SetIdentityAddressParams{
+		VerifiedEmail: next, Issuer: googleIssuer, Subject: subject,
+	}); err != nil {
+		return none, fmt.Errorf("update identity address: %w", err)
+	}
+	if current.Valid {
+		if err := q.DeleteUnusedAddress(ctx, current.String); err != nil {
+			return none, fmt.Errorf("delete the old address: %w", err)
+		}
+	}
+	return change, nil
+}
+
+// logAddressChange names users only, never an address.
+func (s *SignIn) logAddressChange(ctx context.Context, user pgtype.UUID, change addressChange) {
+	if change.what != "" {
+		s.logger.InfoContext(ctx, "identity changed", "user_id", user.String(), "change", change.what)
+	}
+	if change.owner.Valid {
+		s.logger.WarnContext(ctx, "the Google address of a user belongs to another user",
+			"user_id", user.String(), "owner_user_id", change.owner.String())
+	}
 }
 
 // outcomeLocation is the sign-in page for an outcome, named by its value in
@@ -143,8 +222,12 @@ func (s *SignIn) googleProof(
 		if err != nil {
 			return none, err
 		}
+		change, err := followAddress(ctx, q, identity.UserID, login.Subject, login.Address)
+		if err != nil {
+			return none, err
+		}
 		return proofResult{
-			outcome: authv1.Outcome_OUTCOME_SIGNED_IN, userID: identity.UserID, opened: opened,
+			outcome: authv1.Outcome_OUTCOME_SIGNED_IN, userID: identity.UserID, opened: opened, address: change,
 			cookies: []*http.Cookie{NewSessionCookie(opened.token, AbsoluteLifetime)},
 		}, nil
 	case owned:
