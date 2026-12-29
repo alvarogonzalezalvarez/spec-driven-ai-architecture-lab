@@ -135,11 +135,11 @@ func (s *SignIn) inviteToken(b Browser) string {
 
 // invitation returns the pending invitation of this browser. stale lists the
 // cookie to clear when the browser holds one that is of no use.
-func (s *SignIn) invitation(ctx context.Context, q *sqlcgen.Queries, b Browser) (row sqlcgen.PendingInvitationRow, ok bool, stale []*http.Cookie, err error) {
+func (s *SignIn) invitation(ctx context.Context, q *sqlcgen.Queries, b Browser, token string) (row sqlcgen.PendingInvitationRow, ok bool, stale []*http.Cookie, err error) {
 	if b.Invite == "" {
 		return row, false, nil, nil
 	}
-	if token := s.inviteToken(b); token != "" {
+	if token != "" {
 		row, ok, err = s.invites.pending(ctx, q, token)
 		if err != nil || ok {
 			return row, ok, nil, err
@@ -187,7 +187,10 @@ func (s *SignIn) Options(ctx context.Context, b Browser) (Options, []*http.Cooki
 		return out, nil, err
 	}
 	pendingProof, proved := s.openProof(b.Pending)
-	row, pending, cookies, err := s.invitation(ctx, sqlcgen.New(s.pool), b)
+	// Read once: the cookie can expire while the database answers, and the
+	// link below needs the token that the lookup accepted.
+	token := s.inviteToken(b)
+	row, pending, cookies, err := s.invitation(ctx, sqlcgen.New(s.pool), b, token)
 	if err != nil {
 		return out, nil, err
 	}
@@ -215,7 +218,7 @@ func (s *SignIn) Options(ctx context.Context, b Browser) (Options, []*http.Cooki
 		// The token leaves its cookie only for this link (ADR-003).
 		out.OpenInBrowserURL = s.baseURL + "/"
 		if pending {
-			out.OpenInBrowserURL += "invite/" + url.PathEscape(s.inviteToken(b))
+			out.OpenInBrowserURL += "invite/" + url.PathEscape(token)
 		}
 		if strings.Contains(b.UserAgent, "Android") {
 			out.AndroidIntentURL = androidIntent(out.OpenInBrowserURL)
@@ -324,7 +327,7 @@ func (s *SignIn) emailProof(
 		return proofResult{outcome: authv1.Outcome_OUTCOME_USE_GOOGLE, userID: owner.UserID}, nil
 	}
 
-	_, pending, stale, err := s.invitation(ctx, q, b)
+	_, pending, stale, err := s.invitation(ctx, q, b, s.inviteToken(b))
 	if err != nil {
 		return none, err
 	}

@@ -5,7 +5,6 @@ import {
   createRouterTransport,
   type ServiceImpl,
 } from "@connectrpc/connect";
-import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { render } from "@testing-library/react";
 import { vi } from "vitest";
@@ -19,6 +18,7 @@ import {
   HealthService,
   ServingStatus,
 } from "./gen/giftlist/health/v1/health_pb";
+import { newQueryClient } from "./session";
 
 // Test helpers: the real App against an in-memory server.
 
@@ -55,9 +55,7 @@ export function renderAt(
     service(AuthService, { getViewer: signedOut, ...auth });
   });
   const history = createMemoryHistory({ initialEntries: [path] });
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
+  const queryClient = newQueryClient();
   const leave = vi.fn();
   const assign = vi.fn();
   render(

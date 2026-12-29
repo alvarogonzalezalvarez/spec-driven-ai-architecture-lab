@@ -11,6 +11,7 @@ import {
 import { useI18n } from "../i18n";
 import { outcomeName } from "../outcome";
 import { CancelStep } from "./CancelStep";
+import { useBusy } from "./useBusy";
 import { useMoveOn } from "./useMoveOn";
 import { useSignInState } from "./useSignInState";
 import { Waiting } from "./Waiting";
@@ -27,6 +28,7 @@ export function JoinForm({
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const moveOn = useMoveOn();
+  const busy = useBusy();
   const [name, setName] = useState(suggestedName);
   const reject = useMutation(AuthService.method.rejectInvitation, {
     onSuccess: () => moveOn(signedIn ? "/" : "leave"),
@@ -72,7 +74,7 @@ export function JoinForm({
     return (
       <div className="stack">
         <p role="status">{t.alreadyMember}</p>
-        <button type="button" onClick={() => reject.mutate({})}>
+        <button type="button" disabled={busy} onClick={() => reject.mutate({})}>
           {t.continue}
         </button>
         {reject.isError && <p role="alert">{t.requestFailed}</p>}
@@ -95,10 +97,15 @@ export function JoinForm({
             required
             maxLength={80}
             value={name}
-            onChange={(event) => setName(event.target.value)}
+            onChange={(event) => {
+              setName(event.target.value);
+              if (accept.isError) {
+                accept.reset();
+              }
+            }}
           />
         </label>
-        <button type="submit" disabled={accept.isPending}>
+        <button type="submit" disabled={busy}>
           {t.accept}
         </button>
         {accept.isError && (
@@ -107,11 +114,7 @@ export function JoinForm({
           </p>
         )}
       </form>
-      <button
-        type="button"
-        disabled={reject.isPending}
-        onClick={() => reject.mutate({})}
-      >
+      <button type="button" disabled={busy} onClick={() => reject.mutate({})}>
         {t.reject}
       </button>
       {reject.isError && <p role="alert">{t.requestFailed}</p>}

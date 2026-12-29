@@ -6,6 +6,7 @@ import { useContext } from "react";
 import { BrowserContext } from "./browser";
 import { AuthService } from "./gen/giftlist/auth/v1/auth_pb";
 import { languages, useI18n } from "./i18n";
+import { useBusy } from "./pages/useBusy";
 import { useViewer } from "./session";
 
 function LanguageSwitch() {
@@ -33,6 +34,8 @@ function SignOut() {
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const { leave } = useContext(BrowserContext);
+  // Also while something else is on its way: it would give a new session.
+  const busy = useBusy();
   const done = () => {
     queryClient.clear();
     leave();
@@ -50,11 +53,7 @@ function SignOut() {
   });
   return (
     <>
-      <button
-        type="button"
-        disabled={signOut.isPending}
-        onClick={() => signOut.mutate({})}
-      >
+      <button type="button" disabled={busy} onClick={() => signOut.mutate({})}>
         {t.signOut}
       </button>
       {signOut.error && !ended(signOut.error) && (

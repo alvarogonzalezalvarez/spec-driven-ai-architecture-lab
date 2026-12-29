@@ -213,7 +213,7 @@ The rows are the values of one enum, `Outcome`: `FAILED` (1), `SIGNED_IN` (2), `
 - Detected by the server from `User-Agent`: `; wv)`, `FBAN/`, `FBAV/`, `Instagram`, `Line/`, `WhatsApp`, or iPhone/iPad without `Safari/`. A heuristic; the manual matrix (section 8) judges it.
 - The Google button is hidden, the token stays in the address bar, and the page offers "open in browser" (Android `intent://`, iOS instructions), a link to copy and the email code.
 - The link is `PUBLIC_BASE_URL` followed by `/invite/{token}` when the browser holds a pending invitation, with the token read from `__Host-invite`, else by `/`. The server returns it only to a webview; to one whose `User-Agent` also contains `Android` it returns its `intent://` form too.
-- The `intent://` form is the link with `intent` as its scheme, followed by `#Intent;scheme={scheme of the link};action=android.intent.action.VIEW;S.browser_fallback_url={the link, percent-encoded};end`. It names no package, so Android picks the default browser.
+- The `intent://` form is the link with `intent` as its scheme, followed by `#Intent;scheme={scheme of the link};action=android.intent.action.VIEW;S.browser_fallback_url={the link, percent-encoded};end`. It names no package, so that Android picks the default browser (unverified: the manual matrix of section 8 judges it).
 
 ### Languages
 - The interface and the emails exist in Spanish and English. The SPA takes the browser's preferred language if it is one of them, else Spanish; a switch on every page changes it, and the choice is kept on the device (`localStorage`).
@@ -386,7 +386,7 @@ After slice D and before Implemented, on real phones through a Cloudflare Tunnel
 - **02-MV-01:** Safari: both pathways, session kept.
 - **02-MV-02:** iOS: email code, interstitial, and an in-app browser if one can be had.
 - **02-MV-03:** reloading the code page on a phone.
-- **02-MV-04:** in a webview: the Google button is hidden, the token stays in the address bar and the menu "open in browser" carries the invitation.
+- **02-MV-04:** in a webview: the Google button is hidden, the token stays in the address bar and the menu "open in browser" carries the invitation; on Android, the page's own "open in browser" opens the default browser.
 
 ## 9. ASVS traceability
 | Requirement | AC | Requirement | AC |

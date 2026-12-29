@@ -364,6 +364,128 @@ describe("02AC46 the pages hold what the person is doing", () => {
   });
 });
 
+describe("02AC65 one request at a time", () => {
+  // An answer that waits until the test lets it go.
+  function held() {
+    let release = () => {};
+    const wait = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    return { wait, release };
+  }
+
+  function disabled(name: string) {
+    return (screen.getByRole("button", { name }) as HTMLButtonElement).disabled;
+  }
+
+  const other = "Use another account";
+
+  it.each([
+    {
+      first: "Check the code",
+      locked: [other],
+      rpc: "verifyEmailCode",
+      path: "/sign-in",
+      options: { ...linking, codeAddress: "ann@example.com" },
+    },
+    {
+      first: other,
+      locked: ["Check the code"],
+      rpc: "cancelPendingStep",
+      path: "/sign-in",
+      options: { ...linking, codeAddress: "ann@example.com" },
+    },
+    {
+      first: "Join",
+      locked: ["Do not join", other],
+      rpc: "acceptInvitation",
+      path: "/join",
+      options: joining,
+    },
+    {
+      first: "Do not join",
+      locked: ["Join", other],
+      rpc: "rejectInvitation",
+      path: "/join",
+      options: joining,
+    },
+    {
+      first: other,
+      locked: ["Join", "Do not join"],
+      rpc: "cancelPendingStep",
+      path: "/join",
+      options: joining,
+    },
+  ])(
+    "02AC65 while $first is on its way, $locked wait",
+    async ({ first, locked, rpc, path, options }) => {
+      const gate = held();
+      const { handlers } = server(options);
+      renderAt(path, {
+        ...handlers,
+        [rpc]: async () => {
+          await gate.wait;
+          throw new ConnectError("down", Code.Unavailable);
+        },
+      });
+      await screen.findByRole("button", { name: first });
+      const code = screen.queryByLabelText("8-digit code");
+      if (code) {
+        fireEvent.change(code, { target: { value: "12345678" } });
+      }
+
+      press(first);
+
+      await waitFor(() => expect(disabled(locked[0] as string)).toBe(true));
+      for (const name of locked) {
+        expect(disabled(name)).toBe(true);
+      }
+      gate.release();
+      await waitFor(() => expect(disabled(locked[0] as string)).toBe(false));
+    },
+  );
+});
+
+describe("02AC65 signing out waits too", () => {
+  it("02AC65 not while an acceptance is on its way", async () => {
+    const { state, handlers } = server({ invitationPending: true });
+    state.signedIn = true;
+    renderAt("/join", {
+      ...handlers,
+      acceptInvitation: () => new Promise<never>(() => {}),
+    });
+    await screen.findByLabelText("Your name in the family");
+    type("Your name in the family", "Ann");
+
+    press("Join");
+
+    const signOut = screen.getByRole("button", { name: "Sign out" });
+    await waitFor(() =>
+      expect((signOut as HTMLButtonElement).disabled).toBe(true),
+    );
+  });
+});
+
+describe("02AC46 an error goes away with what it was about", () => {
+  it("02AC46 editing the code drops its message", async () => {
+    const { handlers } = server({ codeAddress: "ann@example.com" });
+    renderAt("/sign-in", {
+      ...handlers,
+      verifyEmailCode: () => {
+        throw new ConnectError("bad", Code.InvalidArgument);
+      },
+    });
+    await screen.findByLabelText("8-digit code");
+    type("8-digit code", "00000000");
+    press("Check the code");
+    await screen.findByRole("alert");
+
+    type("8-digit code", "0000000");
+
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  });
+});
+
 describe("02AC65 using another account", () => {
   it.each([
     { path: "/sign-in", options: linking },
