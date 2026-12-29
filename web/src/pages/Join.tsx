@@ -29,7 +29,7 @@ export function JoinForm({
   const moveOn = useMoveOn();
   const [name, setName] = useState(suggestedName);
   const reject = useMutation(AuthService.method.rejectInvitation, {
-    onSuccess: () => moveOn(signedIn ? "/" : "/sign-in"),
+    onSuccess: () => moveOn(signedIn ? "/" : "leave"),
   });
   const cancel = useMutation(AuthService.method.cancelPendingStep);
   const accept = useMutation(AuthService.method.acceptInvitation, {
