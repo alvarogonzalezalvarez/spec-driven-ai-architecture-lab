@@ -5,6 +5,7 @@ import { type FormEvent, useState } from "react";
 import { AuthService, Locale, Outcome } from "../gen/giftlist/auth/v1/auth_pb";
 import { useI18n } from "../i18n";
 import { outcomeName } from "../outcome";
+import { useBusy } from "./useBusy";
 import { useMoveOn } from "./useMoveOn";
 
 function failedWith(error: Error | null, code: Code) {
@@ -23,6 +24,7 @@ export function EmailCode({
   const { t, language } = useI18n();
   const queryClient = useQueryClient();
   const moveOn = useMoveOn();
+  const busy = useBusy();
   const [address, setAddress] = useState("");
   const [code, setCode] = useState("");
   const [changing, setChanging] = useState(false);
@@ -72,7 +74,7 @@ export function EmailCode({
         <div className="stack">
           <button
             type="button"
-            disabled={start.isPending}
+            disabled={busy}
             onClick={() => start.mutate({ locale })}
           >
             {t.sendCode}
@@ -90,10 +92,16 @@ export function EmailCode({
             autoComplete="email"
             required
             value={address}
-            onChange={(event) => setAddress(event.target.value)}
+            onChange={(event) => {
+              setAddress(event.target.value);
+              // The message was about the earlier value.
+              if (start.isError) {
+                start.reset();
+              }
+            }}
           />
         </label>
-        <button type="submit" disabled={start.isPending}>
+        <button type="submit" disabled={busy}>
           {t.sendCode}
         </button>
         {startError}
@@ -113,10 +121,15 @@ export function EmailCode({
             required
             maxLength={8}
             value={code}
-            onChange={(event) => setCode(event.target.value)}
+            onChange={(event) => {
+              setCode(event.target.value);
+              if (verify.isError) {
+                verify.reset();
+              }
+            }}
           />
         </label>
-        <button type="submit" disabled={verify.isPending}>
+        <button type="submit" disabled={busy}>
           {t.verify}
         </button>
         {verify.isError && (
@@ -129,7 +142,7 @@ export function EmailCode({
       </form>
       <button
         type="button"
-        disabled={start.isPending}
+        disabled={busy}
         onClick={() =>
           start.mutate({ address: linking ? "" : codeAddress, locale })
         }

@@ -79,4 +79,45 @@ describe("02AC45 sign out", () => {
     );
     expect(screen.queryByText("Family: The Lees")).toBeNull();
   });
+
+  it("02AC45 stays away when a later check fails, and returns on sign-in", async () => {
+    let answer: () => ReturnType<typeof viewer> = viewer;
+    const { queryClient } = renderAt("/", { getViewer: () => answer() });
+    await screen.findByRole("button", signOutButton);
+    answer = signedOut;
+    await queryClient.refetchQueries();
+    await screen.findByRole("link", { name: "Sign in" });
+
+    answer = () => {
+      throw new ConnectError("down", Code.Unavailable);
+    };
+    await queryClient.refetchQueries();
+
+    expect(screen.queryByRole("button", signOutButton)).toBeNull();
+    expect(screen.queryByText("Family: The Lees")).toBeNull();
+    expect(screen.getByRole("link", { name: "Sign in" })).toBeDefined();
+
+    answer = viewer;
+    await queryClient.refetchQueries();
+    await screen.findByText("Family: The Lees");
+  });
+
+  it("02AC46 an unknown session offers a retry on the start page", async () => {
+    let down = true;
+    renderAt("/", {
+      getViewer: () => {
+        if (down) {
+          throw new ConnectError("down", Code.Unavailable);
+        }
+        return viewer();
+      },
+    });
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
+
+    down = false;
+    fireEvent.click(retry);
+
+    await screen.findByText("Family: The Lees");
+  });
 });

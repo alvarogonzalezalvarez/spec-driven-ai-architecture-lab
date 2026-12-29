@@ -17,8 +17,8 @@ Engineering work that is known but not yet done. This file only points: each ite
 
 - **Authentication and sessions.** Implement [spec 02](../specs/02-auth.md), one slice at a time. The other follow-ups stay in ADR-003.
   Source: [spec 02](../specs/02-auth.md), section 6; [ADR-003](adr/003-authentication-and-sessions.md), Follow-ups.
-  Why: ADR-003 is Accepted and nothing implements it yet.
-  Trigger: slice A of spec 02.
+  Why: slices E (account) and F (administration) are not implemented.
+  Trigger: slice E of spec 02.
 - **Take the per-user lock in every writer of identities and addresses.**
   Source: `followAddress` in [`internal/auth/googlesignin.go`](../internal/auth/googlesignin.go).
   Why: it updates a user's address under that lock, and a writer without it can interleave.
@@ -61,7 +61,7 @@ Engineering work that is known but not yet done. This file only points: each ite
   Source: [`.github/dependabot.yml`](../.github/dependabot.yml), `docker-compose`; [ADR-002](adr/002-technology-stack.md), version policy.
   Why: while it stands, no new PostgreSQL major is proposed.
   Trigger: the PostgreSQL part of "Re-evaluate PostgreSQL and connect-go majors", below.
-- **Lift the Dependabot `ignore` of `mock-oauth2-server` majors.** Remove it to take the upgrade, in `compose.yaml` and the Go test together, then restore it for the next major. Also check in the first Dependabot `docker-compose` run that it knows the image by the name the entry gives.
+- **Lift the Dependabot `ignore` of `mock-oauth2-server` majors.** To take 7.x, in `compose.yaml` and the Go test together, narrow it so that 8.x stays excluded until it is old enough too, then restore it for the next major. Also check in the first Dependabot `docker-compose` run that it knows the image by the name the entry gives.
   Source: [`.github/dependabot.yml`](../.github/dependabot.yml), `docker-compose`; `mockImage` in [`internal/server/google_mock_integration_test.go`](../internal/server/google_mock_integration_test.go).
   Why: while it stands, no new major of the test provider is proposed; 7.x and 8.x were too recent for ADR-002's version policy on 2026-12-23.
   Trigger: 7.x is about three months old.

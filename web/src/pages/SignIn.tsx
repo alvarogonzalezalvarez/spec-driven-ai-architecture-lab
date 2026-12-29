@@ -7,6 +7,7 @@ import { useI18n } from "../i18n";
 import type { Messages } from "../i18n/es";
 import { CancelStep } from "./CancelStep";
 import { EmailCode } from "./EmailCode";
+import { useBusy } from "./useBusy";
 import { useSignInPath } from "./useMoveOn";
 import { useSignInState } from "./useSignInState";
 import { Waiting } from "./Waiting";
@@ -17,6 +18,7 @@ const route = getRouteApi("/sign-in");
 function GoogleButton({ returnTo }: { returnTo: string }) {
   const { t } = useI18n();
   const { assign } = useContext(BrowserContext);
+  const busy = useBusy();
   const start = useMutation(AuthService.method.startGoogleLogin, {
     onSuccess: ({ authorizationUrl }) => assign(authorizationUrl),
   });
@@ -24,7 +26,7 @@ function GoogleButton({ returnTo }: { returnTo: string }) {
     <>
       <button
         type="button"
-        disabled={start.isPending}
+        disabled={busy}
         onClick={() => start.mutate({ returnTo })}
       >
         {t.google}

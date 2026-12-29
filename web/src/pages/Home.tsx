@@ -1,4 +1,5 @@
 import { useQuery } from "@connectrpc/connect-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { AuthService } from "../gen/giftlist/auth/v1/auth_pb";
 import {
@@ -7,6 +8,7 @@ import {
 } from "../gen/giftlist/health/v1/health_pb";
 import { useI18n } from "../i18n";
 import { useSession, useViewer } from "../session";
+import { Waiting } from "./Waiting";
 
 // An explicit switch instead of the generated enum's reverse mapping, so the
 // text on the page does not depend on how the enum is emitted.
@@ -60,8 +62,12 @@ function Membership() {
 // The way in without a session, and to an invitation that waits.
 function Actions() {
   const { t } = useI18n();
-  const { viewer, isPending } = useSession();
+  const { viewer, isPending, failed } = useSession();
+  const queryClient = useQueryClient();
   const options = useQuery(AuthService.method.getSignInOptions);
+  if (failed) {
+    return <Waiting failed retry={() => queryClient.resetQueries()} />;
+  }
   if (isPending) {
     return null;
   }

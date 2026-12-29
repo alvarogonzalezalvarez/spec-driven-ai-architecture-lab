@@ -236,7 +236,7 @@ func (s *SignIn) googleProof(
 		return s.ownedByAnother(ctx, q, owner.UserID, login)
 	}
 
-	_, pending, stale, err := s.invitation(ctx, q, b)
+	_, pending, stale, err := s.invitation(ctx, q, b, s.inviteToken(b))
 	if err != nil {
 		return none, err
 	}
