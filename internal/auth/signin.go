@@ -244,6 +244,7 @@ type proofResult struct {
 	userID  pgtype.UUID
 	cookies []*http.Cookie
 	opened  openedSession
+	address addressChange
 }
 
 // emailProof is the outcome table of spec 02 for a verified code: rows 1, 2, 5,

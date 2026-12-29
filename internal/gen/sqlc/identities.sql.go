@@ -30,6 +30,34 @@ func (q *Queries) AddressOwner(ctx context.Context, address string) (AddressOwne
 	return i, err
 }
 
+const deleteUnusedAddress = `-- name: DeleteUnusedAddress :exec
+DELETE FROM verified_addresses a
+WHERE a.address = $1
+  AND NOT EXISTS (SELECT 1 FROM identities i WHERE i.verified_email = a.address)
+`
+
+func (q *Queries) DeleteUnusedAddress(ctx context.Context, address string) error {
+	_, err := q.db.Exec(ctx, deleteUnusedAddress, address)
+	return err
+}
+
+const identityAddress = `-- name: IdentityAddress :one
+SELECT verified_email FROM identities
+WHERE issuer = $1 AND subject = $2
+`
+
+type IdentityAddressParams struct {
+	Issuer  string
+	Subject string
+}
+
+func (q *Queries) IdentityAddress(ctx context.Context, arg IdentityAddressParams) (pgtype.Text, error) {
+	row := q.db.QueryRow(ctx, identityAddress, arg.Issuer, arg.Subject)
+	var verified_email pgtype.Text
+	err := row.Scan(&verified_email)
+	return verified_email, err
+}
+
 const identityUser = `-- name: IdentityUser :one
 
 SELECT i.user_id, u.disabled_at
@@ -170,4 +198,20 @@ func (q *Queries) ListIdentities(ctx context.Context, userID pgtype.UUID) ([]Lis
 		return nil, err
 	}
 	return items, nil
+}
+
+const setIdentityAddress = `-- name: SetIdentityAddress :exec
+UPDATE identities SET verified_email = $1
+WHERE issuer = $2 AND subject = $3
+`
+
+type SetIdentityAddressParams struct {
+	VerifiedEmail pgtype.Text
+	Issuer        string
+	Subject       string
+}
+
+func (q *Queries) SetIdentityAddress(ctx context.Context, arg SetIdentityAddressParams) error {
+	_, err := q.db.Exec(ctx, setIdentityAddress, arg.VerifiedEmail, arg.Issuer, arg.Subject)
+	return err
 }
