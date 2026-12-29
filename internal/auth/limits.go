@@ -48,8 +48,7 @@ func clientFrom(ctx context.Context) string {
 }
 
 // reachedLimit returns the name of the sign-in limit that leaves no room for
-// one more code, or "". It runs under the lock of LockCodeSends, after the
-// sends older than a day are deleted.
+// one more code, or "". It runs under the lock of LockCodeSends.
 func reachedLimit(ctx context.Context, q *sqlcgen.Queries, address, client string, now time.Time) (string, error) {
 	sent, err := q.CountSignInSends(ctx, sqlcgen.CountSignInSendsParams{
 		Address: address, Client: client,
