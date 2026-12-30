@@ -19,10 +19,6 @@ Engineering work that is known but not yet done. This file only points: each ite
   Source: [spec 02](../specs/02-auth.md), section 6; [ADR-003](adr/003-authentication-and-sessions.md), Follow-ups.
   Why: slice F (administration) is not implemented.
   Trigger: slice F of spec 02.
-- **A family switcher in the interface.** A member of several families sees the active one and cannot change it.
-  Source: [spec 02](../specs/02-auth.md), the `SwitchFamily` RPC.
-  Why: the server has it, and no acceptance criterion of the sign-in UI asks for a control.
-  Trigger: the first page that depends on the active family.
 
 ## Deployment and operations
 

@@ -58,6 +58,12 @@ export const en: Messages = {
   notFound: "This page does not exist.",
   backHome: "Back to the start",
   account: "Account",
+  familyTitle: "Family",
+  yourFamilies: "Your families",
+  membersOf: (family: string) => `Members of ${family}`,
+  roleAdmin: "Admin",
+  roleMember: "Member",
+  you: "You",
   accountTitle: "Your account",
   verifyIntro: (address: string) =>
     `To see and change your account, confirm that it is you with a code sent to ${address}.`,
