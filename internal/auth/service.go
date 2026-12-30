@@ -78,7 +78,7 @@ func (s *Service) GetViewer(
 			FamilyId:    m.FamilyID.String(),
 			FamilyName:  m.FamilyName,
 			MemberId:    m.MemberID.String(),
-			Role:        role(m.Role),
+			Role:        RoleValue(m.Role),
 			DisplayName: m.DisplayName,
 		})
 	}
@@ -522,13 +522,20 @@ func provider(p string) authv1.Provider {
 }
 
 func (s *Service) fail(ctx context.Context, operation string, err error) error {
-	logStoreError(ctx, s.logger, operation, err)
+	return Unavailable(ctx, s.logger, operation, err)
+}
+
+// Unavailable is what a method answers when the database could not: a fixed
+// message, with the failure of operation logged without its text.
+func Unavailable(ctx context.Context, logger *slog.Logger, operation string, err error) error {
+	logStoreError(ctx, logger, operation, err)
 	return connect.NewError(connect.CodeUnavailable, errUnavailable)
 }
 
 func setCookie(h http.Header, c *http.Cookie) { h.Add("Set-Cookie", c.String()) }
 
-func role(r string) authv1.Role {
+// RoleValue is a stored role in the contract.
+func RoleValue(r string) authv1.Role {
 	switch r {
 	case "admin":
 		return authv1.Role_ROLE_ADMIN

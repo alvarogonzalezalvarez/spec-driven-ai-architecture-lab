@@ -11,12 +11,16 @@ import (
 	"google.golang.org/protobuf/reflect/protoregistry"
 
 	authv1 "github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/gen/proto/giftlist/auth/v1"
+	familyv1 "github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/gen/proto/giftlist/family/v1"
 	optionsv1 "github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/gen/proto/giftlist/options/v1"
 )
 
 // Referencing a package registers its descriptors. healthv1 and optionsv1 are
 // linked through server and the extensions below.
-var _ = authv1.File_giftlist_auth_v1_auth_proto
+var (
+	_ = authv1.File_giftlist_auth_v1_auth_proto
+	_ = familyv1.File_giftlist_family_v1_family_proto
+)
 
 // The tests below see only the descriptors that this test binary links. A proto
 // file whose package nobody imports would pass them unchecked, so every file of

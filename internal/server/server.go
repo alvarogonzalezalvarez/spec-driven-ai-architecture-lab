@@ -19,6 +19,7 @@ import (
 
 	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/auth"
 	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/gen/proto/giftlist/auth/v1/authv1connect"
+	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/gen/proto/giftlist/family/v1/familyv1connect"
 	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/gen/proto/giftlist/health/v1/healthv1connect"
 )
 
@@ -45,6 +46,8 @@ type Deps struct {
 	Health healthv1connect.HealthServiceHandler
 	// Auth is mounted when set.
 	Auth authv1connect.AuthServiceHandler
+	// Family is mounted when set.
+	Family familyv1connect.FamilyServiceHandler
 	// Sessions authenticates every method that is not PUBLIC; without it they
 	// are all refused.
 	Sessions auth.Authenticator
@@ -89,6 +92,10 @@ func NewHandler(d Deps) http.Handler {
 	mux.Handle(route, h)
 	if d.Auth != nil {
 		route, h = authv1connect.NewAuthServiceHandler(d.Auth, options)
+		mux.Handle(route, h)
+	}
+	if d.Family != nil {
+		route, h = familyv1connect.NewFamilyServiceHandler(d.Family, options)
 		mux.Handle(route, h)
 	}
 	if d.Invites != nil {
