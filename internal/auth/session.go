@@ -190,8 +190,14 @@ func lockOwners(ctx context.Context, q *sqlcgen.Queries, in NewSession) error {
 			users = append(users, owner)
 		}
 	}
+	return lockUsers(ctx, q, users...)
+}
+
+// lockUsers takes the lock of each user, once, in the order of their IDs: every
+// transaction that holds several takes them so.
+func lockUsers(ctx context.Context, q *sqlcgen.Queries, users ...pgtype.UUID) error {
 	slices.SortFunc(users, func(a, b pgtype.UUID) int { return bytes.Compare(a.Bytes[:], b.Bytes[:]) })
-	for _, user := range users {
+	for _, user := range slices.Compact(users) {
 		if err := q.LockUserSessions(ctx, user); err != nil {
 			return fmt.Errorf("lock sessions: %w", err)
 		}

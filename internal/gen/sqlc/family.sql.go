@@ -44,3 +44,20 @@ func (q *Queries) ListFamilyMembers(ctx context.Context, familyID pgtype.UUID) (
 	}
 	return items, nil
 }
+
+const memberUser = `-- name: MemberUser :one
+SELECT user_id FROM memberships WHERE id = $1 AND family_id = $2
+`
+
+type MemberUserParams struct {
+	ID       pgtype.UUID
+	FamilyID pgtype.UUID
+}
+
+// The user behind a member of the family, and of no other one.
+func (q *Queries) MemberUser(ctx context.Context, arg MemberUserParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, memberUser, arg.ID, arg.FamilyID)
+	var user_id pgtype.UUID
+	err := row.Scan(&user_id)
+	return user_id, err
+}

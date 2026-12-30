@@ -6,17 +6,24 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	sqlcgen "github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/gen/sqlc"
 )
 
-// The caller's own sessions (spec 02, "Sessions"). A session is named by its
-// row ID, never by its token.
+// The caller's own sessions (spec 02, "Sessions"), and an admin ending those of
+// a member (spec 02, "Administration"). A session is named by its row ID, never
+// by its token.
 
-// ErrUnknownSession means the user has no session with that ID, whether or not
-// someone else has.
-var ErrUnknownSession = errors.New("no such session")
+var (
+	// ErrUnknownSession means the user has no session with that ID, whether or
+	// not someone else has.
+	ErrUnknownSession = errors.New("no such session")
+	// ErrUnknownMember means the family has no member with that ID, whether or
+	// not another one has.
+	ErrUnknownMember = errors.New("no such member")
+)
 
 // SessionInfo is one session of a user.
 type SessionInfo struct {
@@ -78,6 +85,58 @@ func (s *Sessions) EndAll(ctx context.Context, v Viewer) error {
 	return s.endOwn(ctx, v, "signed out everywhere", func(q *sqlcgen.Queries) (int64, error) {
 		return q.EndUserSessions(ctx, v.UserID)
 	})
+}
+
+// EndMember ends every session of a member of the viewer's active family, and
+// reports whether that member is the viewer. The caller has checked that the
+// viewer is a fresh admin.
+func (s *Sessions) EndMember(ctx context.Context, v Viewer, memberID string) (self bool, err error) {
+	var id pgtype.UUID
+	if err := id.Scan(memberID); err != nil {
+		return false, ErrUnknownMember
+	}
+	var user pgtype.UUID
+	var count int64
+	err = s.inTx(ctx, func(q *sqlcgen.Queries) error {
+		find := func() (pgtype.UUID, error) {
+			found, err := q.MemberUser(ctx, sqlcgen.MemberUserParams{ID: id, FamilyID: v.FamilyID})
+			if errors.Is(err, pgx.ErrNoRows) {
+				return found, ErrUnknownMember
+			}
+			if err != nil {
+				return found, fmt.Errorf("find member: %w", err)
+			}
+			return found, nil
+		}
+		var err error
+		if user, err = find(); err != nil {
+			return err
+		}
+		// Both, so that two admins who end each other take turns.
+		if err := lockUsers(ctx, q, v.UserID, user); err != nil {
+			return err
+		}
+		if err := lockSession(ctx, q, v); err != nil {
+			return err
+		}
+		// Deleted while this waited for the lock.
+		if _, err := find(); err != nil {
+			return err
+		}
+		count, err = q.EndUserSessions(ctx, user)
+		if err != nil {
+			return fmt.Errorf("end sessions: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return false, err
+	}
+	if count > 0 {
+		s.logger.InfoContext(ctx, "session ended", "user_id", user.String(),
+			"reason", "ended by an admin", "count", count, "admin_user_id", v.UserID.String())
+	}
+	return user == v.UserID, nil
 }
 
 // endOwn deletes sessions of the viewer's user under the user's lock, so that a
