@@ -210,7 +210,8 @@ func TestIdentity_02AC54_AnAddressOfAnotherUserIsNotAdded(t *testing.T) {
 }
 
 // whileHeld runs calls while a transaction of the owner holds what gate took,
-// and commits it, after then, once every call waits for it.
+// and commits it, after then, once every call waits for it. Each call starts
+// once the earlier ones wait, so that they queue in the order given.
 func (f *signInFixture) whileHeld(t *testing.T, gate, then []string, calls ...func()) {
 	t.Helper()
 	tx, err := f.owner.Begin(t.Context())
@@ -230,19 +231,19 @@ func (f *signInFixture) whileHeld(t *testing.T, gate, then []string, calls ...fu
 		}
 	}
 	run(gate)
-	for _, call := range calls {
+	for i, call := range calls {
 		wg.Go(call)
-	}
-	for deadline := time.Now().Add(3 * time.Second); ; time.Sleep(10 * time.Millisecond) {
-		var n int
-		if err := tx.QueryRow(t.Context(), "SELECT count(*) FROM pg_locks WHERE NOT granted").Scan(&n); err != nil {
-			t.Fatal(err)
-		}
-		if n >= len(calls) {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("%d of %d calls waited", n, len(calls))
+		for deadline := time.Now().Add(3 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+			var n int
+			if err := tx.QueryRow(t.Context(), "SELECT count(*) FROM pg_locks WHERE NOT granted").Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+			if n > i {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("%d of %d calls waited", n, len(calls))
+			}
 		}
 	}
 	run(then)

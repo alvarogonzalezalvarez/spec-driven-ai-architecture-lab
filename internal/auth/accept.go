@@ -107,6 +107,27 @@ func (s *SignIn) Accept(ctx context.Context, b Browser, displayName string) (aut
 				return err
 			}
 		}
+		// The user's lock before any row that refers to them: an operator
+		// command holds it while it changes or deletes the user.
+		if err := lockOwners(ctx, q, NewSession{UserID: done.userID, Previous: b.Session}); err != nil {
+			return err
+		}
+		if signedIn {
+			// Ended since it was authenticated, the user perhaps with it.
+			if err := lockSession(ctx, q, viewer); err != nil {
+				return err
+			}
+		}
+		if !signedIn {
+			// Deleted while this waited for the lock.
+			_, err := q.UserExists(ctx, done.userID)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return refusal{authv1.Outcome_OUTCOME_FAILED, done.userID}
+			}
+			if err != nil {
+				return fmt.Errorf("find user: %w", err)
+			}
+		}
 		done.membershipID, err = q.InsertMembership(ctx, sqlcgen.InsertMembershipParams{
 			UserID: done.userID, FamilyID: claimed.FamilyID, Role: claimed.Role, DisplayName: name, CreatedAt: now,
 		})
