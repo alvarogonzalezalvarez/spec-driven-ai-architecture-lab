@@ -65,9 +65,13 @@ In the two services below, messages of `SESSION`, `FRESH` and `ADMIN` methods ar
 
 | RPC | Access | Purpose |
 |---|---|---|
-| `ListMembers` | SESSION | Member ID, display name and role only |
-| `CreateInvitation`, `ListInvitations`, `RevokeInvitation` | ADMIN | Own family only. The link is returned once, on creation |
-| `EndMemberSessions` | ADMIN | A member of the admin's family |
+| `ListMembers` | SESSION | Member ID, display name and role of the members of the active family, ordered by name |
+| `CreateInvitation` | ADMIN | Takes a role (`member` or `admin`) and an optional label. Returns the link, only this once, and the family name |
+| `ListInvitations` | ADMIN | The pending ones: ID, role, label, creation and expiry |
+| `RevokeInvitation` | ADMIN | A pending one, by ID |
+| `EndMemberSessions` | ADMIN | A member of the admin's family, by member ID |
+
+The family of every `FamilyService` method is the session's active one (section 3, "Administration").
 
 ### Cookies
 All are `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/` with the `__Host-` prefix. All except `__Host-session` are AEAD-encrypted (AES-256-GCM) with the cookie name as additional data and an expiry inside the ciphertext.
@@ -84,7 +88,7 @@ Clearing:
 - `__Host-invite`: on acceptance, on rejection and when found invalid or expired.
 - `__Host-otp`: when its code is verified, and by `CancelPendingStep`.
 - `__Host-pending`: on acceptance, rejection or linking, by `CancelPendingStep`, and whenever a session is created. A Google callback of a flow of the browser replaces or deletes it, and so do an acceptance of a Google proof that ends in `FAILED` and a refused link.
-- `SignOut`, `SignOutEverywhere` and `EndSession` of the current session clear all three and `__Host-session`.
+- `SignOut`, `SignOutEverywhere`, `EndSession` of the current session and `EndMemberSessions` naming oneself clear all three and `__Host-session`.
 - A session takes precedence over a pending proof. `RejectInvitation` only clears cookies: the invitation stays usable.
 
 ### CLI
@@ -93,10 +97,10 @@ Operator commands use `MIGRATE_DATABASE_URL` (`giftlist_owner`), so the running 
 | Command | Behavior |
 |---|---|
 | `app admin bootstrap --family <name>` | Creates the family if it does not exist, revokes its unused bootstrap invitations and prints one new admin invitation link |
-| `app user list` | User ID, families, display names, roles, disabled state |
-| `app user disable\|enable\|delete --user <id>` | Disabling and deleting end the user's sessions |
+| `app user list` | User ID, disabled state, family, role and display name, one line per membership; no address |
+| `app user disable\|enable\|delete --user <id>` | Disabling and deleting end the user's sessions and revoke the pending invitations they created |
 | `app user sessions end --user <id>\|--all` | Ends one user's sessions, or all of them |
-| `app user recover --user <id> --remove google\|email\|all --email <address>` | Account recovery (section 3) |
+| `app user recover --user <id> --remove google\|email\|all --email <address>` | Account recovery (section 3): also ends sessions and revokes the pending invitations the user created |
 
 ### Configuration
 Added to the table of spec 01:
@@ -127,7 +131,7 @@ One or more goose migrations. IDs default to `uuidv7()`. Each migration grants `
 | `memberships` | `user_id`, `family_id`, `role` (`admin`, `member`), `display_name`; unique `(user_id, family_id)` and `(id, user_id)`. Its ID is the `member_id` | SELECT, INSERT |
 | `verified_addresses` | `address` primary key, `user_id`; unique `(address, user_id)` | SELECT, INSERT, DELETE |
 | `identities` | `user_id`, `provider` (`google`, `email`), `issuer`, `subject`, `verified_email`; unique `(issuer, subject)` and `(user_id, provider)`; `(verified_email, user_id)` references `verified_addresses` | SELECT, INSERT, DELETE, UPDATE of `verified_email` |
-| `invitations` | `family_id`, `role`, `token_hash` unique, `created_by`, `expires_at`, `accepted_at`, `accepted_by`, `revoked_at`, `codes_sent` | SELECT, INSERT, UPDATE of the last four only |
+| `invitations` | `family_id`, `role`, `label` (from slice F), `token_hash` unique, `created_by`, `expires_at`, `accepted_at`, `accepted_by`, `revoked_at`, `codes_sent` | SELECT, INSERT, UPDATE of the last four only |
 | `sessions` | `token_hash` unique, `user_id`, `membership_id`, `created_at`, `last_seen_at`, `fresh_at`, `user_agent` (truncated); `(membership_id, user_id)` references `memberships` | SELECT, INSERT, DELETE, UPDATE of `token_hash`, `membership_id`, `last_seen_at`, `fresh_at` |
 | `login_codes` | flow ID, `purpose`, `address`, `mac`, `session_id`, `expires_at`, `attempts` | SELECT, INSERT, DELETE, UPDATE of `attempts` |
 | `code_sends` | `kind`, `address`, client IP or /64 prefix, `user_id`, `session_id`, `sent_at` | SELECT, INSERT, DELETE |
@@ -229,9 +233,20 @@ The rows are the values of one enum, `Outcome`: `FAILED` (1), `SIGNED_IN` (2), `
 ### Account recovery
 For a lost Google account, a recreated one (new `sub`) or a lost mailbox:
 - The operator confirms the person and the new address through a channel already known (in person or by phone), never only by a message from the new address.
-- `app user recover` removes the identities named by `--remove`, adds or replaces the email identity and ends every session, in one transaction. It changes nothing if the address belongs to another user.
+- `app user recover` removes the identities named by `--remove`, adds or replaces the email identity, ends every session and revokes the pending invitations the user created, in one transaction. It changes nothing if the address belongs to another user.
 - There is no self-service path for a lost mailbox, even while Google sign-in still works: fresh login goes to that mailbox, and skipping it would let a stolen session change identities.
 - For the same reason, unlinking is refused if it would leave no verified address.
+
+### Administration
+- No `FamilyService` request carries a family ID: the family is the session's active one.
+- An admin chooses the role of each invitation, `member` or `admin`; the form offers `member`. A request without a role, or with a label that is too long or has control characters, is refused with `InvalidArgument`.
+- The label tells the admins whom an invitation is for: trimmed, 0–80 characters, no control characters. Only admins of the family get it. It stays with the invitation when its creator is deleted.
+- `RevokeInvitation` answers the same `NotFound` for an invitation of another family, one that does not exist and one that is no longer pending.
+- `EndMemberSessions` answers the same `NotFound` for a member of another family and a nonexistent ID. An admin may name themself: the cookies are then cleared as section 2 says ("Cookies").
+- `app user disable`, `delete`, `sessions end` and `recover` exclude logins in flight, so that no session slips past them.
+- Creating an invitation and disabling, deleting or recovering its creator exclude each other, so that none of theirs stays pending.
+- `app user enable` only lets the user sign in again: ended sessions and revoked invitations do not come back.
+- A member of several families changes the active one on the family page; with a single family there is no control.
 
 ### Failures
 - **Google unreachable or misconfigured discovery:** the server starts, email sign-in works and a Google attempt fails with the generic error. Discovery is retried on the next attempt.
@@ -256,6 +271,10 @@ Approved with the spec. 1–4 settle the gaps in ADR-003's follow-ups.
 12. **Rate limits live in PostgreSQL**, so a restart does not reset them.
 13. **Interface and emails are in Spanish and English** (section 3, "Languages"). `AGENTS.md` records it as an exception to English-only repository text.
 14. **Development mail and identity provider:** [Mailpit](https://mailpit.axllent.org/) in `compose.yaml` from slice B, and `mock-oauth2-server` (version in ADR-003) under a test profile from slice D. Approving this spec approves these two infrastructure changes. The first Mailpit version, chosen in slice B, was v1.35.1 (the [releases page](https://github.com/axllent/mailpit/releases) dated it 13 December, without a year; accessed 2026-12-28); `compose.yaml` holds the current pin. Go integration tests use an in-process SMTP sink.
+15. **An admin invites members or admins.** A role cannot be changed later from the app, and a second admin needs no operator.
+16. **Disabling, deleting or recovering a user revokes the pending invitations they created.** Their links stop working, also one that whoever held a lost account kept, and a pending invitation without a creator is always a bootstrap one.
+17. **The family switch is part of slice F:** the family page shows the active family, so a member of several needs to change it.
+18. **Invitations carry an optional label:** the link is shown once, and pending invitations could not be told apart otherwise.
 
 **Unverified, to check in the slice named:** the email provider's daily quota against 170 (B).
 
@@ -339,12 +358,15 @@ The health status of spec 01 (AC-16, AC-19) stays on `/`.
 - **AC-67** Given a fresh-login or add-email code that waits, when the account page loads again, then `GetViewer` returns its purpose and address only to the session that asked for it, and `GetSignInOptions` returns the address of no code of those purposes.
 
 ### Slice F: administration
-- **AC-59** Given an admin, after a fresh login, when they create, list or revoke invitations, then only their family's are affected; a member, or an admin of another family, cannot.
+- **AC-59** Given an admin, after a fresh login, when they create (with a role and an optional label), list or revoke invitations, then only their family's are affected, and an accepted one gives the role chosen; a member, or an admin of another family, cannot. A request without a role or with an invalid label gets `InvalidArgument`, and revoking another family's invitation, a nonexistent one or one no longer pending gets the same `NotFound`.
 - **AC-60** Given an admin, when they end a member's sessions, then all of that person's sessions end; a member of another family gets the same `NotFound` as a nonexistent ID.
 - **AC-61** Given the operator command, when it names a user or `--all`, then those sessions end; the command is logged as a security event.
-- **AC-62** Given a user who is disabled or deleted, when they use a session or try to sign in, then their sessions are refused and neither pathway gives them a new one; the command is logged as a security event.
-- **AC-63** Given a user who lost a Google account or a mailbox, when the operator runs `app user recover`, then the new address signs in, the removed identities do not, every session ends and a `--remove` value is required; with another user's address, nothing changes; the command is logged as a security event.
+- **AC-62** Given a user who is disabled or deleted, when they use a session or try to sign in, also while the command runs, then their sessions are refused and neither pathway gives them a new one; the command is logged as a security event.
+- **AC-63** Given a user who lost a Google account or a mailbox, when the operator runs `app user recover`, then the new address signs in, the removed identities do not, every session ends, the pending invitations they created are revoked and a `--remove` value is required; with another user's address, nothing changes; the command is logged as a security event.
 - **AC-64** Given any member, when they list members, then each entry holds only member ID, display name and role: no address, timestamp field or activity. The ID (UUIDv7) does reveal when the membership was created, which is accepted.
+- **AC-68** Given a member of several families, when they choose another on the family page, then it shows that family and nothing of the previous one; given a single family, then there is no control to choose.
+- **AC-69** Given pending invitations of a user, when the operator disables, deletes or recovers them, also while the user creates one, then none of those can be accepted any more, and the invitations of others stay usable.
+- **AC-70** Given the operator, when they run `app user list`, then it shows what section 2 ("CLI") lists and no address; and when they enable a disabled user, then that user can sign in again, and no ended session or revoked invitation comes back.
 
 ## 6. Slices and merge order
 One short-lived branch and PR per slice, in this order; each leaves `main` green.
@@ -383,8 +405,9 @@ Test names carry the spec and AC, for example `TestSession_02AC04_IdleTimeout` a
 | AC-65 | unit (the authorization request); integration; Vitest for the UI | `internal/auth`, `internal/server`, `web/` |
 | AC-47 | e2e | `web/e2e` (`mise run e2e`, local only) |
 | AC-49, AC-50, AC-51, AC-52, AC-53, AC-54, AC-55, AC-56, AC-57, AC-58, AC-67 | integration; Vitest for the UI | `internal/auth`, `internal/server`, `web/` |
-| AC-59, AC-60, AC-64 | integration; Vitest for the UI | `internal/family`, `web/` |
-| AC-61, AC-62, AC-63 | integration | `cmd/app`, `internal/auth` |
+| AC-59, AC-60, AC-64 | integration; Vitest for the UI | `internal/family`, `internal/server`, `web/` |
+| AC-61, AC-62, AC-63, AC-69, AC-70 | integration | `cmd/app`, `internal/auth`, `internal/server` |
+| AC-68 | Vitest | `web/` |
 
 ## 8. Manual verification (not an AC; does not gate CI)
 After slice D and before Implemented, on real phones through a Cloudflare Tunnel, with a real Google OAuth client and mail provider. Record date, versions and result here.
