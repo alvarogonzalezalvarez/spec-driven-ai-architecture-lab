@@ -55,12 +55,11 @@ export function Invitations({
 
   // Whether the session still holds this family: only its members have the
   // caller's member ID.
-  const stillHere = async (signal?: AbortSignal) => {
+  const stillHere = async () => {
     const { members } = await callUnaryMethod(
       transport,
       FamilyService.method.listMembers,
       {},
-      { signal },
     );
     return members.some((m) => m.memberId === active.memberId);
   };
@@ -68,15 +67,15 @@ export function Invitations({
   const list = useQuery({
     queryKey: [...invitationsKey, active.familyId],
     queryFn: async ({ signal }) => {
-      const { invitations } = await callUnaryMethod(
+      const { invitations, familyId } = await callUnaryMethod(
         transport,
         FamilyService.method.listInvitations,
         {},
         { signal },
       );
       // The answer is for the family the session holds, which another tab may
-      // have switched: asked next, the members say which one that is.
-      return (await stillHere(signal)) ? invitations : null;
+      // have switched.
+      return familyId === active.familyId ? invitations : null;
     },
   });
   // The session stopped being fresh, ended or is in another family: asking again
@@ -153,7 +152,6 @@ export function Invitations({
         <label className="stack">
           {t.inviteLabel}
           <input
-            maxLength={80}
             value={label}
             onChange={(event) => setLabel(event.target.value)}
           />

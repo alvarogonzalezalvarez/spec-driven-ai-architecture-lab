@@ -95,7 +95,6 @@ export function JoinForm({
           <input
             autoComplete="name"
             required
-            maxLength={80}
             value={name}
             onChange={(event) => {
               setName(event.target.value);

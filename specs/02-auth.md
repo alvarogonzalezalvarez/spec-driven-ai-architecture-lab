@@ -67,7 +67,7 @@ In the two services below, messages of `SESSION`, `FRESH` and `ADMIN` methods ar
 |---|---|---|
 | `ListMembers` | SESSION | Member ID, display name and role of the members of the active family, ordered by name |
 | `CreateInvitation` | ADMIN | Takes a role (`member` or `admin`) and an optional label. Returns the link, only this once, and the family name |
-| `ListInvitations` | ADMIN | The pending ones: ID, role, label, creation and expiry |
+| `ListInvitations` | ADMIN | The pending ones: ID, role, label, creation and expiry, with the ID of the family they are of |
 | `RevokeInvitation` | ADMIN | A pending one, by ID |
 | `EndMemberSessions` | ADMIN | A member of the admin's family, by member ID |
 
