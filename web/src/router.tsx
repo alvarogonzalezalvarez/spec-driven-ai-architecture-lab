@@ -42,6 +42,7 @@ const accountRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/account",
   component: Account,
+  validateSearch: outcomeSearch,
 });
 
 const joinRoute = createRoute({
