@@ -395,7 +395,10 @@ func (*ListInvitationsRequest) Descriptor() ([]byte, []int) {
 type ListInvitationsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The newest first.
-	Invitations   []*Invitation `protobuf:"bytes,1,rep,name=invitations,proto3" json:"invitations,omitempty"`
+	Invitations []*Invitation `protobuf:"bytes,1,rep,name=invitations,proto3" json:"invitations,omitempty"`
+	// The family they are of: that of the session, which another tab may have
+	// switched since the page last asked who the caller is.
+	FamilyId      string `protobuf:"bytes,2,opt,name=family_id,json=familyId,proto3" json:"family_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -435,6 +438,13 @@ func (x *ListInvitationsResponse) GetInvitations() []*Invitation {
 		return x.Invitations
 	}
 	return nil
+}
+
+func (x *ListInvitationsResponse) GetFamilyId() string {
+	if x != nil {
+		return x.FamilyId
+	}
+	return ""
 }
 
 type RevokeInvitationRequest struct {
@@ -625,9 +635,10 @@ const file_giftlist_family_v1_family_proto_rawDesc = "" +
 	"\x04link\x18\x01 \x01(\tR\x04link\x12\x1f\n" +
 	"\vfamily_name\x18\x02 \x01(\tR\n" +
 	"familyName:\x04\x88\xb5\x18\x02\"\x1e\n" +
-	"\x16ListInvitationsRequest:\x04\x88\xb5\x18\x02\"a\n" +
+	"\x16ListInvitationsRequest:\x04\x88\xb5\x18\x02\"~\n" +
 	"\x17ListInvitationsResponse\x12@\n" +
-	"\vinvitations\x18\x01 \x03(\v2\x1e.giftlist.family.v1.InvitationR\vinvitations:\x04\x88\xb5\x18\x02\"D\n" +
+	"\vinvitations\x18\x01 \x03(\v2\x1e.giftlist.family.v1.InvitationR\vinvitations\x12\x1b\n" +
+	"\tfamily_id\x18\x02 \x01(\tR\bfamilyId:\x04\x88\xb5\x18\x02\"D\n" +
 	"\x17RevokeInvitationRequest\x12#\n" +
 	"\rinvitation_id\x18\x01 \x01(\tR\finvitationId:\x04\x88\xb5\x18\x02\" \n" +
 	"\x18RevokeInvitationResponse:\x04\x88\xb5\x18\x02\"=\n" +

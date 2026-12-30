@@ -68,6 +68,9 @@ message ListInvitationsResponse {
 
   // The newest first.
   repeated Invitation invitations = 1;
+  // The family they are of: that of the session, which another tab may have
+  // switched since the page last asked who the caller is.
+  string family_id = 2;
 }
 
 message RevokeInvitationRequest {

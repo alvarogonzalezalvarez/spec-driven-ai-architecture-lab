@@ -50,7 +50,11 @@ func (s *Service) ListInvitations(
 	if err != nil {
 		return nil, s.invitationFailure(ctx, "list invitations", err)
 	}
-	out := &familyv1.ListInvitationsResponse{Invitations: make([]*familyv1.Invitation, len(pending))}
+	out := &familyv1.ListInvitationsResponse{
+		// The one that scoped the query.
+		FamilyId:    v.FamilyID.String(),
+		Invitations: make([]*familyv1.Invitation, len(pending)),
+	}
 	for i, p := range pending {
 		out.Invitations[i] = &familyv1.Invitation{
 			InvitationId: p.ID.String(), Role: auth.RoleValue(p.Role), Label: p.Label,

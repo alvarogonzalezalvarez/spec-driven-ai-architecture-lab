@@ -79,6 +79,18 @@ func TestInvitations_02AC59_AnAdminCreatesListsAndRevokes(t *testing.T) {
 	if got := ann.labels(t); !slices.Equal(got, []string{"Aunt May", ""}) {
 		t.Errorf("labels = %q", got)
 	}
+	listed, err := send(t.Context(), ann, f.family.ListInvitations, &familyv1.ListInvitationsRequest{})
+	if err != nil {
+		t.Fatalf("ListInvitations: %v", err)
+	}
+	var lees string
+	if err := f.owner.QueryRow(t.Context(), "SELECT id::text FROM families WHERE name = 'The Lees'").
+		Scan(&lees); err != nil {
+		t.Fatal(err)
+	}
+	if got := listed.Msg.GetFamilyId(); got != lees {
+		t.Errorf("family = %q, want %q", got, lees)
+	}
 	made := ann.invitations(t)[0]
 	if made.GetRole() != authv1.Role_ROLE_ADMIN ||
 		made.GetExpiresAt().AsTime().Sub(f.clock()) != auth.InvitationLifetime {

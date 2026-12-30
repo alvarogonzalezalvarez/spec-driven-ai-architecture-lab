@@ -66,7 +66,10 @@ function server({ role = Role.ADMIN, fresh = true } = {}) {
         { memberId: "member-2", displayName: "Gil", role: Role.MEMBER },
       ],
     })),
-    listInvitations: vi.fn(() => ({ invitations: state.invitations })),
+    listInvitations: vi.fn(() => ({
+      familyId: state.member === "member-1" ? "family-1" : "family-2",
+      invitations: state.invitations,
+    })),
     createInvitation: vi.fn((_: { role: Role; label: string }) => ({
       link,
       familyName: "The Lees",
@@ -258,6 +261,19 @@ describe("family page, admin", () => {
     );
   });
 
+  // The other tab switched away and back around the request for the list.
+  it("02AC59 judges a list by the family it names", async () => {
+    const { state, auth, family } = server();
+    family.listInvitations.mockImplementation(() => ({
+      familyId: "family-2",
+      invitations: state.invitations,
+    }));
+    renderAt("/family", auth, family);
+    await screen.findByText("Gil");
+    await screen.findByRole("button", { name: "Retry" });
+    expect(screen.queryByText("Aunt May")).toBeNull();
+  });
+
   it("02AC59 offers to ask again for a list of another family", async () => {
     const { state, auth, family } = server();
     state.member = "member-9";
@@ -354,6 +370,7 @@ function twoFamilies() {
       ],
     }),
     listInvitations: () => ({
+      familyId: state.active,
       invitations: [invitation("i-1", active().label)],
     }),
     createInvitation: () => {
