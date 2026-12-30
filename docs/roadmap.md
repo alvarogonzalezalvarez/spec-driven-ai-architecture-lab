@@ -17,12 +17,12 @@ Engineering work that is known but not yet done. This file only points: each ite
 
 - **Authentication and sessions.** Implement [spec 02](../specs/02-auth.md), one slice at a time. The other follow-ups stay in ADR-003.
   Source: [spec 02](../specs/02-auth.md), section 6; [ADR-003](adr/003-authentication-and-sessions.md), Follow-ups.
-  Why: slices E (account) and F (administration) are not implemented.
-  Trigger: slice E of spec 02.
+  Why: slice F (administration) is not implemented.
+  Trigger: slice F of spec 02.
 - **Take the per-user lock in every writer of identities and addresses.**
-  Source: `followAddress` in [`internal/auth/googlesignin.go`](../internal/auth/googlesignin.go).
-  Why: it updates a user's address under that lock, and a writer without it can interleave.
-  Trigger: slices E and F of spec 02.
+  Source: `followAddress` in [`internal/auth/googlesignin.go`](../internal/auth/googlesignin.go) and `Sessions.change` in [`internal/auth/session.go`](../internal/auth/session.go).
+  Why: both write a user's identities and addresses under that lock, and a writer without it can interleave.
+  Trigger: slice F of spec 02.
 - **A family switcher in the interface.** A member of several families sees the active one and cannot change it.
   Source: [spec 02](../specs/02-auth.md), the `SwitchFamily` RPC.
   Why: the server has it, and no acceptance criterion of the sign-in UI asks for a control.
