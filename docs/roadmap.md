@@ -15,10 +15,17 @@ Engineering work that is known but not yet done. This file only points: each ite
 
 ## Features
 
-- **Authentication and sessions.** Implement [spec 02](../specs/02-auth.md), one slice at a time. The other follow-ups stay in ADR-003.
-  Source: [spec 02](../specs/02-auth.md), section 6; [ADR-003](adr/003-authentication-and-sessions.md), Follow-ups.
-  Why: slice F (administration) is not implemented.
-  Trigger: slice F of spec 02.
+- **Manual verification of authentication.** Run 02-MV-01 to 02-MV-04, record the results in the spec and set it to Implemented.
+  Source: [spec 02](../specs/02-auth.md), section 8.
+  Why: it needs real phones, a tunnel, a Google OAuth client and a mail provider.
+  Trigger: before the app is opened to the family.
+- **Google and mail setup for production.** An OAuth client with the redirect URIs of the subdomain, the OAuth app published (with brand verification to show its name and logo) and SPF, DKIM and DMARC for the sending domain.
+  Source: [ADR-003](adr/003-authentication-and-sessions.md), Consequences and Follow-ups; [spec 02](../specs/02-auth.md), section 10.
+  Why: spec 02 leaves them out of scope, and the client of the manual verification is not the production one.
+  Trigger: before the app is opened to the family.
+- **Passkeys.** To be reconsidered; no time is set.
+  Source: [ADR-003](adr/003-authentication-and-sessions.md), Follow-ups.
+  Why: they are not part of the first authentication.
 
 ## Deployment and operations
 
