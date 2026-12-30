@@ -73,7 +73,12 @@ func (s *SignIn) GoogleCallback(ctx context.Context, h http.Header, query url.Va
 	if s.google == nil {
 		return outcomeLocation(authv1.Outcome_OUTCOME_FAILED), forgetProof()
 	}
-	login, err := s.google.Finish(ctx, b.OIDC, query)
+	flow := s.google.openFlow(b.OIDC)
+	login, err := s.google.finish(ctx, flow, query)
+	if flow.Purpose == flowLink {
+		location, result := s.linkCallback(ctx, b, flow.Session, login, err)
+		return location, forgetProof(result...)
+	}
 	if err != nil {
 		// The text is one of a few fixed causes (google.go).
 		s.logger.InfoContext(ctx, "sign-in failed", "pathway", providerGoogle, "cause", err.Error())

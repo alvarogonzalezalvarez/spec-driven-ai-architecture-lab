@@ -31,9 +31,9 @@ const (
 	maxReturnTo = 512 // bytes, so that the flow cookie stays small
 	maxSubject  = 255 // bytes, the limit of OpenID Connect Core
 
-	// flowSignIn is the purpose of a flow that signs in. Linking while signed
-	// in (slice E) adds another.
+	// The purposes of a flow: signing in, or linking while signed in.
 	flowSignIn = "sign_in"
+	flowLink   = "link"
 )
 
 var (
@@ -98,6 +98,8 @@ type oidcFlow struct {
 	Verifier string `json:"v"`
 	ReturnTo string `json:"r"`
 	Purpose  string `json:"p"`
+	// Session is the row ID of the session that started a link.
+	Session []byte `json:"i,omitempty"`
 }
 
 // GoogleLogin is what a completed flow proves.
@@ -110,17 +112,35 @@ type GoogleLogin struct {
 	ReturnTo string
 }
 
+// openFlow reads the flow cookie. It returns the zero flow, of no purpose, if
+// there is nothing to read.
+func (g *Google) openFlow(cookie string) oidcFlow {
+	var flow oidcFlow
+	data, err := g.sealer.Open(OIDCCookie, cookie)
+	if err != nil || json.Unmarshal(data, &flow) != nil {
+		return oidcFlow{}
+	}
+	return flow
+}
+
 // Start returns the URL of the provider and the cookie that binds its answer to
 // this browser.
 func (g *Google) Start(ctx context.Context, returnTo string) (string, *http.Cookie, error) {
+	return g.start(ctx, oidcFlow{Purpose: flowSignIn, ReturnTo: localPath(returnTo)})
+}
+
+// StartLink is Start for a flow that links the account to the user of the
+// session with that row ID.
+func (g *Google) StartLink(ctx context.Context, session []byte) (string, *http.Cookie, error) {
+	return g.start(ctx, oidcFlow{Purpose: flowLink, Session: session})
+}
+
+func (g *Google) start(ctx context.Context, flow oidcFlow) (string, *http.Cookie, error) {
 	provider, err := g.discover(ctx)
 	if err != nil {
 		return "", nil, err
 	}
-	flow := oidcFlow{
-		State: rand.Text(), Nonce: rand.Text(), Verifier: oauth2.GenerateVerifier(),
-		ReturnTo: localPath(returnTo), Purpose: flowSignIn,
-	}
+	flow.State, flow.Nonce, flow.Verifier = rand.Text(), rand.Text(), oauth2.GenerateVerifier()
 	cookie := g.flowCookie(flow)
 	config := g.oauth(provider)
 	return config.AuthCodeURL(flow.State, oidc.Nonce(flow.Nonce), oauth2.S256ChallengeOption(flow.Verifier),
@@ -142,13 +162,17 @@ func (g *Google) flowCookie(flow oidcFlow) *http.Cookie {
 // code and checks the ID token. Every refusal is ErrGoogleFlow or
 // ErrGoogleUnavailable. The caller deletes the cookie whatever it returns.
 func (g *Google) Finish(ctx context.Context, cookie string, query url.Values) (GoogleLogin, error) {
+	return g.finish(ctx, g.openFlow(cookie), query)
+}
+
+// finish is Finish for a flow already read, for a caller that decides by its
+// purpose: a second read could find the cookie expired.
+func (g *Google) finish(ctx context.Context, flow oidcFlow, query url.Values) (GoogleLogin, error) {
 	var none GoogleLogin
-	var flow oidcFlow
-	data, err := g.sealer.Open(OIDCCookie, cookie)
-	if err != nil || json.Unmarshal(data, &flow) != nil {
+	if flow.State == "" {
 		return none, flowFailed("no flow cookie")
 	}
-	if flow.Purpose != flowSignIn {
+	if flow.Purpose != flowSignIn && flow.Purpose != flowLink {
 		return none, flowFailed("another purpose")
 	}
 	if !equalSecret(query.Get("state"), flow.State) {

@@ -389,6 +389,29 @@ func (s *Service) StartGoogleLogin(
 		[]*http.Cookie{cookie}), nil
 }
 
+// StartGoogleLink begins linking a Google account to the caller's user.
+func (s *Service) StartGoogleLink(
+	ctx context.Context,
+	_ *connect.Request[authv1.StartGoogleLinkRequest],
+) (*connect.Response[authv1.StartGoogleLinkResponse], error) {
+	v, err := viewer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	location, cookie, err := s.signIn.StartGoogleLink(ctx, v)
+	switch {
+	case errors.Is(err, ErrGoogleOff):
+		return nil, connect.NewError(connect.CodeFailedPrecondition, ErrGoogleOff)
+	case errors.Is(err, ErrGoogleUnavailable):
+		s.logger.WarnContext(ctx, "link refused", "pathway", providerGoogle, "cause", err.Error())
+		return nil, connect.NewError(connect.CodeUnavailable, ErrGoogleUnavailable)
+	case err != nil:
+		return nil, s.fail(ctx, "start google link", err)
+	}
+	return withCookies(&authv1.StartGoogleLinkResponse{AuthorizationUrl: location},
+		[]*http.Cookie{cookie}), nil
+}
+
 // StartEmailCode emails a code if the address may get one. The answer does not
 // say which.
 func (s *Service) StartEmailCode(
