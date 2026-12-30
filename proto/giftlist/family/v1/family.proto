@@ -1,0 +1,36 @@
+syntax = "proto3";
+
+// The members of a family and, for its admins, its invitations (spec 02).
+// Methods arrive with the commit that implements them. No request names a
+// family: it is the session's active one.
+package giftlist.family.v1;
+
+import "giftlist/auth/v1/auth.proto";
+import "giftlist/options/v1/audience.proto";
+
+// Member is what the members of a family see of each other: no address, time or
+// activity.
+message Member {
+  option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
+
+  string member_id = 1;
+  string display_name = 2;
+  giftlist.auth.v1.Role role = 3;
+}
+
+message ListMembersRequest {
+  option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
+}
+
+message ListMembersResponse {
+  option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
+
+  // Ordered by name.
+  repeated Member members = 1;
+}
+
+service FamilyService {
+  rpc ListMembers(ListMembersRequest) returns (ListMembersResponse) {
+    option (giftlist.options.v1.access) = ACCESS_SESSION;
+  }
+}

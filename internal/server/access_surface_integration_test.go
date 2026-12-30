@@ -52,7 +52,7 @@ func routes(t *testing.T) []string {
 // until someone decides that it cannot give a session without a proof.
 func TestAccess_02AC39_NothingGivesASessionWithoutAProof(t *testing.T) {
 	// "route" is a Connect service: its methods are checked below.
-	want := []string{"callbackPattern", "invitePattern", "route", "route", "spaPattern"}
+	want := []string{"callbackPattern", "invitePattern", "route", "route", "route", "spaPattern"}
 	if got := routes(t); !slices.Equal(got, want) {
 		t.Errorf("routes = %v, want %v", got, want)
 	}

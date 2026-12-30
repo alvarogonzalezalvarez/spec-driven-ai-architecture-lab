@@ -20,6 +20,7 @@ import (
 
 	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/auth"
 	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/config"
+	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/family"
 	sqlcgen "github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/gen/sqlc"
 	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/health"
 	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/healthcheck"
@@ -126,6 +127,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger, stder
 	handler := server.NewHandler(server.Deps{
 		Health:   health.NewService(pinger, logger),
 		Auth:     auth.NewService(sessions, signIn, logger),
+		Family:   family.NewService(pool, logger),
 		Sessions: sessions,
 		Invites:  invites,
 		Google:   signIn,

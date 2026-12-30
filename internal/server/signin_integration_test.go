@@ -26,8 +26,10 @@ import (
 
 	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/auth"
 	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/auth/fakeoidc"
+	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/family"
 	authv1 "github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/gen/proto/giftlist/auth/v1"
 	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/gen/proto/giftlist/auth/v1/authv1connect"
+	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/gen/proto/giftlist/family/v1/familyv1connect"
 	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/mail"
 	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/migrate"
 	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/server"
@@ -63,6 +65,7 @@ const (
 type signInFixture struct {
 	url      string
 	client   authv1connect.AuthServiceClient
+	family   familyv1connect.FamilyServiceClient
 	sessions *auth.Sessions
 	owner    *pgx.Conn
 	mails    *outbox
@@ -181,13 +184,14 @@ func newSignInFixtureWith(
 	signIn := auth.NewSignIn(appURL, pool, sealer, []byte(codeKey), f.mails, google, sessions, invites, logger, f.clock)
 	ts := httptest.NewServer(server.NewHandler(server.Deps{
 		Health: okService(), Auth: auth.NewService(sessions, signIn, logger), Sessions: sessions,
-		Invites: invites, Google: signIn, Logger: logger, Static: spaFS(), Now: f.clock,
+		Family: family.NewService(pool, logger), Invites: invites, Google: signIn, Logger: logger, Static: spaFS(), Now: f.clock,
 		// The test is its own proxy, so that it can name the client.
 		TrustedProxy: netip.MustParsePrefix("127.0.0.0/8"),
 	}))
 	t.Cleanup(ts.Close)
 	f.url = ts.URL
 	f.client = authv1connect.NewAuthServiceClient(ts.Client(), ts.URL)
+	f.family = familyv1connect.NewFamilyServiceClient(ts.Client(), ts.URL)
 	return f
 }
 
