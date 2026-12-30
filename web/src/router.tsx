@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-router";
 import { Layout } from "./Layout";
 import { Account } from "./pages/Account";
+import { Family } from "./pages/Family";
 import { Home } from "./pages/Home";
 import { Invite } from "./pages/Invite";
 import { Join } from "./pages/Join";
@@ -45,6 +46,12 @@ const accountRoute = createRoute({
   validateSearch: outcomeSearch,
 });
 
+const familyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/family",
+  component: Family,
+});
+
 const joinRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/join",
@@ -66,6 +73,7 @@ const routeTree = rootRoute.addChildren([
   joinRoute,
   inviteRoute,
   accountRoute,
+  familyRoute,
 ]);
 
 export function createAppRouter(history?: RouterHistory) {

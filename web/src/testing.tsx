@@ -14,6 +14,7 @@ import {
   GetViewerResponseSchema,
   Role,
 } from "./gen/giftlist/auth/v1/auth_pb";
+import { FamilyService } from "./gen/giftlist/family/v1/family_pb";
 import {
   HealthService,
   ServingStatus,
@@ -44,6 +45,7 @@ export function viewer() {
 export function renderAt(
   path: string,
   auth: Partial<ServiceImpl<typeof AuthService>> = {},
+  family: Partial<ServiceImpl<typeof FamilyService>> = {},
 ) {
   const transport = createRouterTransport(({ service }) => {
     service(HealthService, {
@@ -53,6 +55,7 @@ export function renderAt(
       }),
     });
     service(AuthService, { getViewer: signedOut, ...auth });
+    service(FamilyService, family);
   });
   const history = createMemoryHistory({ initialEntries: [path] });
   const queryClient = newQueryClient();

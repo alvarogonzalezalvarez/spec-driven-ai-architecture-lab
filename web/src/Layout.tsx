@@ -73,6 +73,7 @@ export function Layout() {
         <LanguageSwitch />
         {viewer && (
           <>
+            <Link to="/family">{t.familyTitle}</Link>
             <Link to="/account">{t.account}</Link>
             <SignOut />
           </>

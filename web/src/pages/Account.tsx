@@ -2,10 +2,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, Navigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { useI18n } from "../i18n";
-import { useSession, viewerKey } from "../session";
+import { useSession } from "../session";
 import { EndOthersOffer } from "./EndOthersOffer";
 import { FreshLogin } from "./FreshLogin";
 import { Identities } from "./Identities";
+import { Outdated } from "./Outdated";
 import { Sessions } from "./Sessions";
 import { Waiting } from "./Waiting";
 
@@ -55,19 +56,7 @@ export function Account() {
       </h2>
       {/* A code may have been sent that the page does not know of: asking
           again who the caller is shows it, without sending another. */}
-      {outdated && (
-        <div className="stack">
-          <p role="alert">{t.refreshFailed}</p>
-          <button
-            type="button"
-            onClick={() =>
-              queryClient.invalidateQueries({ queryKey: viewerKey })
-            }
-          >
-            {t.retry}
-          </button>
-        </div>
-      )}
+      {outdated && <Outdated />}
       {outcome === "linked" && <p role="status">{t.linked}</p>}
       {outcome === "link_refused" && <p role="alert">{t.linkRefused}</p>}
       {offered && (

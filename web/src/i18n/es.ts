@@ -59,6 +59,12 @@ export const es = {
   backHome: "Volver al inicio",
   account: "Cuenta",
   accountTitle: "Tu cuenta",
+  familyTitle: "Familia",
+  yourFamilies: "Tus familias",
+  membersOf: (family: string) => `Miembros de la familia ${family}`,
+  roleAdmin: "Administra",
+  roleMember: "Miembro",
+  you: "Tú",
   verifyIntro: (address: string) =>
     `Para ver y cambiar tu cuenta, confirma que eres tú con un código enviado a ${address}.`,
   noAddress:
