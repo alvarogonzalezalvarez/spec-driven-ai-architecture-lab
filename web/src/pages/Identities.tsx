@@ -1,7 +1,7 @@
 import { Code } from "@connectrpc/connect";
 import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useContext, useState } from "react";
+import { type FormEvent, useContext, useRef, useState } from "react";
 import { BrowserContext } from "../browser";
 import {
   AuthService,
@@ -14,6 +14,7 @@ import {
 import { useI18n } from "../i18n";
 import { CodeForm, failedWith } from "./CodeForm";
 import { useBusy } from "./useBusy";
+import { Waiting } from "./Waiting";
 
 type Changed = { onChanged: () => void };
 
@@ -39,12 +40,16 @@ function AddEmail({
 
   const current = viewer.identities.find((i) => i.provider === Provider.EMAIL);
 
+  // Noted when the code is submitted: by the time of the answer, a refresh may
+  // already show the new address as the current one.
+  const changes = useRef(false);
+
   const refresh = () => queryClient.invalidateQueries();
   const verify = useMutation(AuthService.method.verifyAddEmail, {
     onSuccess: () => {
       setAddress("");
       // Verifying the address they already had changes no way in.
-      if (waiting !== current?.email) {
+      if (changes.current) {
         onChanged();
       }
     },
@@ -109,7 +114,10 @@ function AddEmail({
                 verify.reset();
               }
             }}
-            onCheck={(value) => verify.mutate({ code: value })}
+            onCheck={(value) => {
+              changes.current = waiting !== current?.email;
+              verify.mutate({ code: value });
+            }}
             disabled={busy}
             // A taken address is told below: the code is gone by then.
             error={taken ? null : verify.error}
@@ -138,6 +146,10 @@ function LinkGoogle({ onStart }: { onStart: () => void }) {
     onSuccess: ({ authorizationUrl }) => assign(authorizationUrl),
     onError: () => queryClient.invalidateQueries(),
   });
+  // Without an answer there is no telling whether linking is offered.
+  if (options.isError && !options.data) {
+    return <Waiting failed retry={() => options.refetch()} />;
+  }
   // Google refuses the browsers of other apps.
   if (!options.data?.googleEnabled || options.data.embeddedWebview) {
     return null;

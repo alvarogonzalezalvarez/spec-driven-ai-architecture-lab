@@ -40,6 +40,8 @@ export function useSession() {
     // client, and must not blank a page that already shows one.
     isPending: isPending && errorUpdateCount === 0,
     failed: error !== null && data === undefined,
+    // What the page shows is from before a refresh that failed.
+    outdated: error !== null && data !== undefined && data !== null,
   };
 }
 

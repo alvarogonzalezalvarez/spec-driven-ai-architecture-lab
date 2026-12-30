@@ -80,6 +80,7 @@ export const es = {
   addEmail: "Añadir un correo",
   changeEmail: "Cambiar el correo",
   sendCodeThere: "Enviar un código a esa dirección",
+  refreshFailed: "No se ha podido actualizar la página.",
   addressTaken: "Esa dirección es de otra cuenta.",
   linkGoogle: "Enlazar con Google",
   linked: "Cuenta de Google enlazada.",

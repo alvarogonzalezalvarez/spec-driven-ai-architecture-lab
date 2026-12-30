@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, Navigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { useI18n } from "../i18n";
-import { useSession } from "../session";
+import { useSession, viewerKey } from "../session";
 import { EndOthersOffer } from "./EndOthersOffer";
 import { FreshLogin } from "./FreshLogin";
 import { Identities } from "./Identities";
@@ -13,7 +13,7 @@ const route = getRouteApi("/account");
 
 export function Account() {
   const { t } = useI18n();
-  const { viewer, isPending, failed } = useSession();
+  const { viewer, isPending, failed, outdated } = useSession();
   const queryClient = useQueryClient();
   // Where a link with Google ends (spec 02, "How an outcome reaches the SPA").
   const { outcome } = route.useSearch();
@@ -53,6 +53,21 @@ export function Account() {
       <h2 ref={title} tabIndex={-1}>
         {t.accountTitle}
       </h2>
+      {/* A code may have been sent that the page does not know of: asking
+          again who the caller is shows it, without sending another. */}
+      {outdated && (
+        <div className="stack">
+          <p role="alert">{t.refreshFailed}</p>
+          <button
+            type="button"
+            onClick={() =>
+              queryClient.invalidateQueries({ queryKey: viewerKey })
+            }
+          >
+            {t.retry}
+          </button>
+        </div>
+      )}
       {outcome === "linked" && <p role="status">{t.linked}</p>}
       {outcome === "link_refused" && <p role="alert">{t.linkRefused}</p>}
       {offered && (

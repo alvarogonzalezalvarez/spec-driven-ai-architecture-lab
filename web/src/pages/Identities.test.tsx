@@ -320,6 +320,48 @@ describe("identities", () => {
     expect(screen.queryByText(offer)).toBeNull();
   });
 
+  it("02AC57 offers it though a refresh showed the change first", async () => {
+    const { state, handlers } = server();
+    state.pending = "new@example.com";
+    let answer = () => {};
+    handlers.verifyAddEmail.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answer = () => resolve({});
+        }),
+    );
+    const { queryClient } = renderAt("/account", handlers);
+    await screen.findByLabelText("8-digit code");
+    type("8-digit code", "12345678");
+    press("Check the code");
+    await waitFor(() => expect(handlers.verifyAddEmail).toHaveBeenCalled());
+
+    // The address is already the identity's, and the code still waits.
+    state.identities = [identity(Provider.EMAIL, "new@example.com")];
+    await queryClient.refetchQueries();
+    await screen.findByText("new@example.com");
+    state.pending = "";
+    answer();
+
+    expect(await screen.findByText(offer)).toBeTruthy();
+  });
+
+  it("02AC55 offers to ask again whether linking is possible", async () => {
+    const { handlers } = server();
+    handlers.getSignInOptions.mockImplementationOnce(() => {
+      throw new ConnectError("down", Code.Unavailable);
+    });
+    renderAt("/account", handlers);
+
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    press("Retry");
+
+    expect(
+      await screen.findByRole("button", { name: "Link Google" }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("02AC56 takes an identity that was already gone as unlinked", async () => {
     const { state, handlers } = server([email, google]);
     handlers.unlinkIdentity.mockImplementationOnce(() => {
