@@ -36,10 +36,12 @@ export function useSession() {
   return {
     // null is a refused session.
     viewer: data ?? undefined,
+    isPending,
     // A refetch after a failure with no answer is "pending" again to the query
-    // client, and must not blank a page that already shows one.
-    isPending: isPending && errorUpdateCount === 0,
-    failed: error !== null && data === undefined,
+    // client, with no error: it is still a failure until an answer arrives, or
+    // the page would take the caller for one without a session. So look at
+    // this before isPending.
+    failed: data === undefined && errorUpdateCount > 0,
     // What the page shows is from before a refresh that failed.
     outdated: error !== null && data !== undefined && data !== null,
   };
