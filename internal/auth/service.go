@@ -103,11 +103,11 @@ func (s *Service) SignOut(
 	if err := s.sessions.End(ctx, v); err != nil {
 		return nil, s.fail(ctx, "sign out", err)
 	}
-	return withCookies(&authv1.SignOutResponse{}, signedOutCookies()), nil
+	return withCookies(&authv1.SignOutResponse{}, SignedOutCookies()), nil
 }
 
-// signedOutCookies clears every sign-in cookie (spec 02, "Cookies").
-func signedOutCookies() []*http.Cookie {
+// SignedOutCookies clears every sign-in cookie (spec 02, "Cookies").
+func SignedOutCookies() []*http.Cookie {
 	return []*http.Cookie{
 		ClearCookie(SessionCookie), ClearCookie(InviteCookie), ClearCookie(OTPCookie), ClearCookie(PendingCookie),
 	}
@@ -153,7 +153,7 @@ func (s *Service) EndSession(
 		return nil, s.endFailure(ctx, "end session", err)
 	}
 	if current {
-		return withCookies(&authv1.EndSessionResponse{}, signedOutCookies()), nil
+		return withCookies(&authv1.EndSessionResponse{}, SignedOutCookies()), nil
 	}
 	return connect.NewResponse(&authv1.EndSessionResponse{}), nil
 }
@@ -185,7 +185,7 @@ func (s *Service) SignOutEverywhere(
 	if err := s.sessions.EndAll(ctx, v); err != nil {
 		return nil, s.endFailure(ctx, "sign out everywhere", err)
 	}
-	return withCookies(&authv1.SignOutEverywhereResponse{}, signedOutCookies()), nil
+	return withCookies(&authv1.SignOutEverywhereResponse{}, SignedOutCookies()), nil
 }
 
 // endFailure is what a request that ends sessions answers when it cannot.

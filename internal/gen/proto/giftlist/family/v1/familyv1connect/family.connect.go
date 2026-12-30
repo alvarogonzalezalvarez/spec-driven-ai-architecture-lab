@@ -39,6 +39,9 @@ const (
 	// FamilyServiceListMembersProcedure is the fully-qualified name of the FamilyService's ListMembers
 	// RPC.
 	FamilyServiceListMembersProcedure = "/giftlist.family.v1.FamilyService/ListMembers"
+	// FamilyServiceEndMemberSessionsProcedure is the fully-qualified name of the FamilyService's
+	// EndMemberSessions RPC.
+	FamilyServiceEndMemberSessionsProcedure = "/giftlist.family.v1.FamilyService/EndMemberSessions"
 	// FamilyServiceCreateInvitationProcedure is the fully-qualified name of the FamilyService's
 	// CreateInvitation RPC.
 	FamilyServiceCreateInvitationProcedure = "/giftlist.family.v1.FamilyService/CreateInvitation"
@@ -53,6 +56,8 @@ const (
 // FamilyServiceClient is a client for the giftlist.family.v1.FamilyService service.
 type FamilyServiceClient interface {
 	ListMembers(context.Context, *connect.Request[v1.ListMembersRequest]) (*connect.Response[v1.ListMembersResponse], error)
+	// An admin may name themself: their cookies are then cleared.
+	EndMemberSessions(context.Context, *connect.Request[v1.EndMemberSessionsRequest]) (*connect.Response[v1.EndMemberSessionsResponse], error)
 	CreateInvitation(context.Context, *connect.Request[v1.CreateInvitationRequest]) (*connect.Response[v1.CreateInvitationResponse], error)
 	ListInvitations(context.Context, *connect.Request[v1.ListInvitationsRequest]) (*connect.Response[v1.ListInvitationsResponse], error)
 	RevokeInvitation(context.Context, *connect.Request[v1.RevokeInvitationRequest]) (*connect.Response[v1.RevokeInvitationResponse], error)
@@ -73,6 +78,12 @@ func NewFamilyServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			httpClient,
 			baseURL+FamilyServiceListMembersProcedure,
 			connect.WithSchema(familyServiceMethods.ByName("ListMembers")),
+			connect.WithClientOptions(opts...),
+		),
+		endMemberSessions: connect.NewClient[v1.EndMemberSessionsRequest, v1.EndMemberSessionsResponse](
+			httpClient,
+			baseURL+FamilyServiceEndMemberSessionsProcedure,
+			connect.WithSchema(familyServiceMethods.ByName("EndMemberSessions")),
 			connect.WithClientOptions(opts...),
 		),
 		createInvitation: connect.NewClient[v1.CreateInvitationRequest, v1.CreateInvitationResponse](
@@ -98,15 +109,21 @@ func NewFamilyServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 
 // familyServiceClient implements FamilyServiceClient.
 type familyServiceClient struct {
-	listMembers      *connect.Client[v1.ListMembersRequest, v1.ListMembersResponse]
-	createInvitation *connect.Client[v1.CreateInvitationRequest, v1.CreateInvitationResponse]
-	listInvitations  *connect.Client[v1.ListInvitationsRequest, v1.ListInvitationsResponse]
-	revokeInvitation *connect.Client[v1.RevokeInvitationRequest, v1.RevokeInvitationResponse]
+	listMembers       *connect.Client[v1.ListMembersRequest, v1.ListMembersResponse]
+	endMemberSessions *connect.Client[v1.EndMemberSessionsRequest, v1.EndMemberSessionsResponse]
+	createInvitation  *connect.Client[v1.CreateInvitationRequest, v1.CreateInvitationResponse]
+	listInvitations   *connect.Client[v1.ListInvitationsRequest, v1.ListInvitationsResponse]
+	revokeInvitation  *connect.Client[v1.RevokeInvitationRequest, v1.RevokeInvitationResponse]
 }
 
 // ListMembers calls giftlist.family.v1.FamilyService.ListMembers.
 func (c *familyServiceClient) ListMembers(ctx context.Context, req *connect.Request[v1.ListMembersRequest]) (*connect.Response[v1.ListMembersResponse], error) {
 	return c.listMembers.CallUnary(ctx, req)
+}
+
+// EndMemberSessions calls giftlist.family.v1.FamilyService.EndMemberSessions.
+func (c *familyServiceClient) EndMemberSessions(ctx context.Context, req *connect.Request[v1.EndMemberSessionsRequest]) (*connect.Response[v1.EndMemberSessionsResponse], error) {
+	return c.endMemberSessions.CallUnary(ctx, req)
 }
 
 // CreateInvitation calls giftlist.family.v1.FamilyService.CreateInvitation.
@@ -127,6 +144,8 @@ func (c *familyServiceClient) RevokeInvitation(ctx context.Context, req *connect
 // FamilyServiceHandler is an implementation of the giftlist.family.v1.FamilyService service.
 type FamilyServiceHandler interface {
 	ListMembers(context.Context, *connect.Request[v1.ListMembersRequest]) (*connect.Response[v1.ListMembersResponse], error)
+	// An admin may name themself: their cookies are then cleared.
+	EndMemberSessions(context.Context, *connect.Request[v1.EndMemberSessionsRequest]) (*connect.Response[v1.EndMemberSessionsResponse], error)
 	CreateInvitation(context.Context, *connect.Request[v1.CreateInvitationRequest]) (*connect.Response[v1.CreateInvitationResponse], error)
 	ListInvitations(context.Context, *connect.Request[v1.ListInvitationsRequest]) (*connect.Response[v1.ListInvitationsResponse], error)
 	RevokeInvitation(context.Context, *connect.Request[v1.RevokeInvitationRequest]) (*connect.Response[v1.RevokeInvitationResponse], error)
@@ -143,6 +162,12 @@ func NewFamilyServiceHandler(svc FamilyServiceHandler, opts ...connect.HandlerOp
 		FamilyServiceListMembersProcedure,
 		svc.ListMembers,
 		connect.WithSchema(familyServiceMethods.ByName("ListMembers")),
+		connect.WithHandlerOptions(opts...),
+	)
+	familyServiceEndMemberSessionsHandler := connect.NewUnaryHandler(
+		FamilyServiceEndMemberSessionsProcedure,
+		svc.EndMemberSessions,
+		connect.WithSchema(familyServiceMethods.ByName("EndMemberSessions")),
 		connect.WithHandlerOptions(opts...),
 	)
 	familyServiceCreateInvitationHandler := connect.NewUnaryHandler(
@@ -167,6 +192,8 @@ func NewFamilyServiceHandler(svc FamilyServiceHandler, opts ...connect.HandlerOp
 		switch r.URL.Path {
 		case FamilyServiceListMembersProcedure:
 			familyServiceListMembersHandler.ServeHTTP(w, r)
+		case FamilyServiceEndMemberSessionsProcedure:
+			familyServiceEndMemberSessionsHandler.ServeHTTP(w, r)
 		case FamilyServiceCreateInvitationProcedure:
 			familyServiceCreateInvitationHandler.ServeHTTP(w, r)
 		case FamilyServiceListInvitationsProcedure:
@@ -184,6 +211,10 @@ type UnimplementedFamilyServiceHandler struct{}
 
 func (UnimplementedFamilyServiceHandler) ListMembers(context.Context, *connect.Request[v1.ListMembersRequest]) (*connect.Response[v1.ListMembersResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("giftlist.family.v1.FamilyService.ListMembers is not implemented"))
+}
+
+func (UnimplementedFamilyServiceHandler) EndMemberSessions(context.Context, *connect.Request[v1.EndMemberSessionsRequest]) (*connect.Response[v1.EndMemberSessionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("giftlist.family.v1.FamilyService.EndMemberSessions is not implemented"))
 }
 
 func (UnimplementedFamilyServiceHandler) CreateInvitation(context.Context, *connect.Request[v1.CreateInvitationRequest]) (*connect.Response[v1.CreateInvitationResponse], error) {

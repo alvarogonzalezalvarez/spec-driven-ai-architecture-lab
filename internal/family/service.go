@@ -17,8 +17,9 @@ import (
 // Service implements FamilyService. The family of every method is that of the
 // viewer's session, never one that the request names.
 type Service struct {
-	pool    *pgxpool.Pool
-	invites *auth.Invites
+	pool     *pgxpool.Pool
+	sessions *auth.Sessions
+	invites  *auth.Invites
 	// appURL is the public base URL, for the invitation links.
 	appURL string
 	logger *slog.Logger
@@ -27,8 +28,10 @@ type Service struct {
 var errSignIn = errors.New("sign in required")
 
 // NewService returns the handler over pool, as giftlist_app.
-func NewService(pool *pgxpool.Pool, invites *auth.Invites, appURL string, logger *slog.Logger) *Service {
-	return &Service{pool: pool, invites: invites, appURL: appURL, logger: logger}
+func NewService(
+	pool *pgxpool.Pool, sessions *auth.Sessions, invites *auth.Invites, appURL string, logger *slog.Logger,
+) *Service {
+	return &Service{pool: pool, sessions: sessions, invites: invites, appURL: appURL, logger: logger}
 }
 
 // viewer fails closed if a method is ever reached without the interceptor.
@@ -60,4 +63,32 @@ func (s *Service) ListMembers(
 		}
 	}
 	return connect.NewResponse(out), nil
+}
+
+// EndMemberSessions ends every session of a member of the active family. The
+// interceptor lets only a fresh admin of it reach this.
+func (s *Service) EndMemberSessions(
+	ctx context.Context,
+	req *connect.Request[familyv1.EndMemberSessionsRequest],
+) (*connect.Response[familyv1.EndMemberSessionsResponse], error) {
+	v, err := viewer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	self, err := s.sessions.EndMember(ctx, v, req.Msg.GetMemberId())
+	switch {
+	case errors.Is(err, auth.ErrUnknownMember):
+		return nil, connect.NewError(connect.CodeNotFound, auth.ErrUnknownMember)
+	case errors.Is(err, auth.ErrNoSession):
+		return nil, connect.NewError(connect.CodeUnauthenticated, errSignIn)
+	case err != nil:
+		return nil, auth.Unavailable(ctx, s.logger, "end member sessions", err)
+	}
+	res := connect.NewResponse(&familyv1.EndMemberSessionsResponse{})
+	if self {
+		for _, c := range auth.SignedOutCookies() {
+			res.Header().Add("Set-Cookie", c.String())
+		}
+	}
+	return res, nil
 }

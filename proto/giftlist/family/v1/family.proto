@@ -80,9 +80,23 @@ message RevokeInvitationResponse {
   option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
 }
 
+message EndMemberSessionsRequest {
+  option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
+
+  string member_id = 1;
+}
+
+message EndMemberSessionsResponse {
+  option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
+}
+
 service FamilyService {
   rpc ListMembers(ListMembersRequest) returns (ListMembersResponse) {
     option (giftlist.options.v1.access) = ACCESS_SESSION;
+  }
+  // An admin may name themself: their cookies are then cleared.
+  rpc EndMemberSessions(EndMemberSessionsRequest) returns (EndMemberSessionsResponse) {
+    option (giftlist.options.v1.access) = ACCESS_ADMIN;
   }
   rpc CreateInvitation(CreateInvitationRequest) returns (CreateInvitationResponse) {
     option (giftlist.options.v1.access) = ACCESS_ADMIN;

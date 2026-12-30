@@ -517,6 +517,86 @@ func (*RevokeInvitationResponse) Descriptor() ([]byte, []int) {
 	return file_giftlist_family_v1_family_proto_rawDescGZIP(), []int{9}
 }
 
+type EndMemberSessionsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	MemberId      string                 `protobuf:"bytes,1,opt,name=member_id,json=memberId,proto3" json:"member_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EndMemberSessionsRequest) Reset() {
+	*x = EndMemberSessionsRequest{}
+	mi := &file_giftlist_family_v1_family_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EndMemberSessionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EndMemberSessionsRequest) ProtoMessage() {}
+
+func (x *EndMemberSessionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_giftlist_family_v1_family_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EndMemberSessionsRequest.ProtoReflect.Descriptor instead.
+func (*EndMemberSessionsRequest) Descriptor() ([]byte, []int) {
+	return file_giftlist_family_v1_family_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *EndMemberSessionsRequest) GetMemberId() string {
+	if x != nil {
+		return x.MemberId
+	}
+	return ""
+}
+
+type EndMemberSessionsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EndMemberSessionsResponse) Reset() {
+	*x = EndMemberSessionsResponse{}
+	mi := &file_giftlist_family_v1_family_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EndMemberSessionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EndMemberSessionsResponse) ProtoMessage() {}
+
+func (x *EndMemberSessionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_giftlist_family_v1_family_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EndMemberSessionsResponse.ProtoReflect.Descriptor instead.
+func (*EndMemberSessionsResponse) Descriptor() ([]byte, []int) {
+	return file_giftlist_family_v1_family_proto_rawDescGZIP(), []int{11}
+}
+
 var File_giftlist_family_v1_family_proto protoreflect.FileDescriptor
 
 const file_giftlist_family_v1_family_proto_rawDesc = "" +
@@ -550,9 +630,13 @@ const file_giftlist_family_v1_family_proto_rawDesc = "" +
 	"\vinvitations\x18\x01 \x03(\v2\x1e.giftlist.family.v1.InvitationR\vinvitations:\x04\x88\xb5\x18\x02\"D\n" +
 	"\x17RevokeInvitationRequest\x12#\n" +
 	"\rinvitation_id\x18\x01 \x01(\tR\finvitationId:\x04\x88\xb5\x18\x02\" \n" +
-	"\x18RevokeInvitationResponse:\x04\x88\xb5\x18\x022\xd1\x03\n" +
+	"\x18RevokeInvitationResponse:\x04\x88\xb5\x18\x02\"=\n" +
+	"\x18EndMemberSessionsRequest\x12\x1b\n" +
+	"\tmember_id\x18\x01 \x01(\tR\bmemberId:\x04\x88\xb5\x18\x02\"!\n" +
+	"\x19EndMemberSessionsResponse:\x04\x88\xb5\x18\x022\xc9\x04\n" +
 	"\rFamilyService\x12d\n" +
-	"\vListMembers\x12&.giftlist.family.v1.ListMembersRequest\x1a'.giftlist.family.v1.ListMembersResponse\"\x04\xa0\xb5\x18\x02\x12s\n" +
+	"\vListMembers\x12&.giftlist.family.v1.ListMembersRequest\x1a'.giftlist.family.v1.ListMembersResponse\"\x04\xa0\xb5\x18\x02\x12v\n" +
+	"\x11EndMemberSessions\x12,.giftlist.family.v1.EndMemberSessionsRequest\x1a-.giftlist.family.v1.EndMemberSessionsResponse\"\x04\xa0\xb5\x18\x04\x12s\n" +
 	"\x10CreateInvitation\x12+.giftlist.family.v1.CreateInvitationRequest\x1a,.giftlist.family.v1.CreateInvitationResponse\"\x04\xa0\xb5\x18\x04\x12p\n" +
 	"\x0fListInvitations\x12*.giftlist.family.v1.ListInvitationsRequest\x1a+.giftlist.family.v1.ListInvitationsResponse\"\x04\xa0\xb5\x18\x04\x12s\n" +
 	"\x10RevokeInvitation\x12+.giftlist.family.v1.RevokeInvitationRequest\x1a,.giftlist.family.v1.RevokeInvitationResponse\"\x04\xa0\xb5\x18\x04B\x80\x02\n" +
@@ -570,39 +654,43 @@ func file_giftlist_family_v1_family_proto_rawDescGZIP() []byte {
 	return file_giftlist_family_v1_family_proto_rawDescData
 }
 
-var file_giftlist_family_v1_family_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_giftlist_family_v1_family_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_giftlist_family_v1_family_proto_goTypes = []any{
-	(*Member)(nil),                   // 0: giftlist.family.v1.Member
-	(*ListMembersRequest)(nil),       // 1: giftlist.family.v1.ListMembersRequest
-	(*ListMembersResponse)(nil),      // 2: giftlist.family.v1.ListMembersResponse
-	(*Invitation)(nil),               // 3: giftlist.family.v1.Invitation
-	(*CreateInvitationRequest)(nil),  // 4: giftlist.family.v1.CreateInvitationRequest
-	(*CreateInvitationResponse)(nil), // 5: giftlist.family.v1.CreateInvitationResponse
-	(*ListInvitationsRequest)(nil),   // 6: giftlist.family.v1.ListInvitationsRequest
-	(*ListInvitationsResponse)(nil),  // 7: giftlist.family.v1.ListInvitationsResponse
-	(*RevokeInvitationRequest)(nil),  // 8: giftlist.family.v1.RevokeInvitationRequest
-	(*RevokeInvitationResponse)(nil), // 9: giftlist.family.v1.RevokeInvitationResponse
-	(v1.Role)(0),                     // 10: giftlist.auth.v1.Role
-	(*timestamppb.Timestamp)(nil),    // 11: google.protobuf.Timestamp
+	(*Member)(nil),                    // 0: giftlist.family.v1.Member
+	(*ListMembersRequest)(nil),        // 1: giftlist.family.v1.ListMembersRequest
+	(*ListMembersResponse)(nil),       // 2: giftlist.family.v1.ListMembersResponse
+	(*Invitation)(nil),                // 3: giftlist.family.v1.Invitation
+	(*CreateInvitationRequest)(nil),   // 4: giftlist.family.v1.CreateInvitationRequest
+	(*CreateInvitationResponse)(nil),  // 5: giftlist.family.v1.CreateInvitationResponse
+	(*ListInvitationsRequest)(nil),    // 6: giftlist.family.v1.ListInvitationsRequest
+	(*ListInvitationsResponse)(nil),   // 7: giftlist.family.v1.ListInvitationsResponse
+	(*RevokeInvitationRequest)(nil),   // 8: giftlist.family.v1.RevokeInvitationRequest
+	(*RevokeInvitationResponse)(nil),  // 9: giftlist.family.v1.RevokeInvitationResponse
+	(*EndMemberSessionsRequest)(nil),  // 10: giftlist.family.v1.EndMemberSessionsRequest
+	(*EndMemberSessionsResponse)(nil), // 11: giftlist.family.v1.EndMemberSessionsResponse
+	(v1.Role)(0),                      // 12: giftlist.auth.v1.Role
+	(*timestamppb.Timestamp)(nil),     // 13: google.protobuf.Timestamp
 }
 var file_giftlist_family_v1_family_proto_depIdxs = []int32{
-	10, // 0: giftlist.family.v1.Member.role:type_name -> giftlist.auth.v1.Role
+	12, // 0: giftlist.family.v1.Member.role:type_name -> giftlist.auth.v1.Role
 	0,  // 1: giftlist.family.v1.ListMembersResponse.members:type_name -> giftlist.family.v1.Member
-	10, // 2: giftlist.family.v1.Invitation.role:type_name -> giftlist.auth.v1.Role
-	11, // 3: giftlist.family.v1.Invitation.created_at:type_name -> google.protobuf.Timestamp
-	11, // 4: giftlist.family.v1.Invitation.expires_at:type_name -> google.protobuf.Timestamp
-	10, // 5: giftlist.family.v1.CreateInvitationRequest.role:type_name -> giftlist.auth.v1.Role
+	12, // 2: giftlist.family.v1.Invitation.role:type_name -> giftlist.auth.v1.Role
+	13, // 3: giftlist.family.v1.Invitation.created_at:type_name -> google.protobuf.Timestamp
+	13, // 4: giftlist.family.v1.Invitation.expires_at:type_name -> google.protobuf.Timestamp
+	12, // 5: giftlist.family.v1.CreateInvitationRequest.role:type_name -> giftlist.auth.v1.Role
 	3,  // 6: giftlist.family.v1.ListInvitationsResponse.invitations:type_name -> giftlist.family.v1.Invitation
 	1,  // 7: giftlist.family.v1.FamilyService.ListMembers:input_type -> giftlist.family.v1.ListMembersRequest
-	4,  // 8: giftlist.family.v1.FamilyService.CreateInvitation:input_type -> giftlist.family.v1.CreateInvitationRequest
-	6,  // 9: giftlist.family.v1.FamilyService.ListInvitations:input_type -> giftlist.family.v1.ListInvitationsRequest
-	8,  // 10: giftlist.family.v1.FamilyService.RevokeInvitation:input_type -> giftlist.family.v1.RevokeInvitationRequest
-	2,  // 11: giftlist.family.v1.FamilyService.ListMembers:output_type -> giftlist.family.v1.ListMembersResponse
-	5,  // 12: giftlist.family.v1.FamilyService.CreateInvitation:output_type -> giftlist.family.v1.CreateInvitationResponse
-	7,  // 13: giftlist.family.v1.FamilyService.ListInvitations:output_type -> giftlist.family.v1.ListInvitationsResponse
-	9,  // 14: giftlist.family.v1.FamilyService.RevokeInvitation:output_type -> giftlist.family.v1.RevokeInvitationResponse
-	11, // [11:15] is the sub-list for method output_type
-	7,  // [7:11] is the sub-list for method input_type
+	10, // 8: giftlist.family.v1.FamilyService.EndMemberSessions:input_type -> giftlist.family.v1.EndMemberSessionsRequest
+	4,  // 9: giftlist.family.v1.FamilyService.CreateInvitation:input_type -> giftlist.family.v1.CreateInvitationRequest
+	6,  // 10: giftlist.family.v1.FamilyService.ListInvitations:input_type -> giftlist.family.v1.ListInvitationsRequest
+	8,  // 11: giftlist.family.v1.FamilyService.RevokeInvitation:input_type -> giftlist.family.v1.RevokeInvitationRequest
+	2,  // 12: giftlist.family.v1.FamilyService.ListMembers:output_type -> giftlist.family.v1.ListMembersResponse
+	11, // 13: giftlist.family.v1.FamilyService.EndMemberSessions:output_type -> giftlist.family.v1.EndMemberSessionsResponse
+	5,  // 14: giftlist.family.v1.FamilyService.CreateInvitation:output_type -> giftlist.family.v1.CreateInvitationResponse
+	7,  // 15: giftlist.family.v1.FamilyService.ListInvitations:output_type -> giftlist.family.v1.ListInvitationsResponse
+	9,  // 16: giftlist.family.v1.FamilyService.RevokeInvitation:output_type -> giftlist.family.v1.RevokeInvitationResponse
+	12, // [12:17] is the sub-list for method output_type
+	7,  // [7:12] is the sub-list for method input_type
 	7,  // [7:7] is the sub-list for extension type_name
 	7,  // [7:7] is the sub-list for extension extendee
 	0,  // [0:7] is the sub-list for field type_name
@@ -619,7 +707,7 @@ func file_giftlist_family_v1_family_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_giftlist_family_v1_family_proto_rawDesc), len(file_giftlist_family_v1_family_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   10,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
