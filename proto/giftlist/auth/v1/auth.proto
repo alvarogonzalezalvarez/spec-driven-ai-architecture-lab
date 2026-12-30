@@ -284,6 +284,17 @@ message UnlinkIdentityResponse {
   option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
 }
 
+message StartGoogleLinkRequest {
+  option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
+}
+
+message StartGoogleLinkResponse {
+  option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
+
+  // Where to send the browser.
+  string authorization_url = 1;
+}
+
 message SwitchFamilyRequest {
   option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
 
@@ -379,6 +390,11 @@ service AuthService {
   // Removes an identity and issues a new session ID; FailedPrecondition if the
   // account would be left without an identity or a verified address.
   rpc UnlinkIdentity(UnlinkIdentityRequest) returns (UnlinkIdentityResponse) {
+    option (giftlist.options.v1.access) = ACCESS_FRESH;
+  }
+  // Begins linking a Google account; FailedPrecondition if Google is off. The
+  // callback ends at /account with the outcome.
+  rpc StartGoogleLink(StartGoogleLinkRequest) returns (StartGoogleLinkResponse) {
     option (giftlist.options.v1.access) = ACCESS_FRESH;
   }
   // The caller's sessions that have not expired.

@@ -75,6 +75,9 @@ const (
 	// AuthServiceUnlinkIdentityProcedure is the fully-qualified name of the AuthService's
 	// UnlinkIdentity RPC.
 	AuthServiceUnlinkIdentityProcedure = "/giftlist.auth.v1.AuthService/UnlinkIdentity"
+	// AuthServiceStartGoogleLinkProcedure is the fully-qualified name of the AuthService's
+	// StartGoogleLink RPC.
+	AuthServiceStartGoogleLinkProcedure = "/giftlist.auth.v1.AuthService/StartGoogleLink"
 	// AuthServiceListSessionsProcedure is the fully-qualified name of the AuthService's ListSessions
 	// RPC.
 	AuthServiceListSessionsProcedure = "/giftlist.auth.v1.AuthService/ListSessions"
@@ -126,6 +129,9 @@ type AuthServiceClient interface {
 	// Removes an identity and issues a new session ID; FailedPrecondition if the
 	// account would be left without an identity or a verified address.
 	UnlinkIdentity(context.Context, *connect.Request[v1.UnlinkIdentityRequest]) (*connect.Response[v1.UnlinkIdentityResponse], error)
+	// Begins linking a Google account; FailedPrecondition if Google is off. The
+	// callback ends at /account with the outcome.
+	StartGoogleLink(context.Context, *connect.Request[v1.StartGoogleLinkRequest]) (*connect.Response[v1.StartGoogleLinkResponse], error)
 	// The caller's sessions that have not expired.
 	ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error)
 	// Ends one of the caller's sessions; NotFound for any other ID.
@@ -233,6 +239,12 @@ func NewAuthServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(authServiceMethods.ByName("UnlinkIdentity")),
 			connect.WithClientOptions(opts...),
 		),
+		startGoogleLink: connect.NewClient[v1.StartGoogleLinkRequest, v1.StartGoogleLinkResponse](
+			httpClient,
+			baseURL+AuthServiceStartGoogleLinkProcedure,
+			connect.WithSchema(authServiceMethods.ByName("StartGoogleLink")),
+			connect.WithClientOptions(opts...),
+		),
 		listSessions: connect.NewClient[v1.ListSessionsRequest, v1.ListSessionsResponse](
 			httpClient,
 			baseURL+AuthServiceListSessionsProcedure,
@@ -282,6 +294,7 @@ type authServiceClient struct {
 	startAddEmail     *connect.Client[v1.StartAddEmailRequest, v1.StartAddEmailResponse]
 	verifyAddEmail    *connect.Client[v1.VerifyAddEmailRequest, v1.VerifyAddEmailResponse]
 	unlinkIdentity    *connect.Client[v1.UnlinkIdentityRequest, v1.UnlinkIdentityResponse]
+	startGoogleLink   *connect.Client[v1.StartGoogleLinkRequest, v1.StartGoogleLinkResponse]
 	listSessions      *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
 	endSession        *connect.Client[v1.EndSessionRequest, v1.EndSessionResponse]
 	endOtherSessions  *connect.Client[v1.EndOtherSessionsRequest, v1.EndOtherSessionsResponse]
@@ -359,6 +372,11 @@ func (c *authServiceClient) UnlinkIdentity(ctx context.Context, req *connect.Req
 	return c.unlinkIdentity.CallUnary(ctx, req)
 }
 
+// StartGoogleLink calls giftlist.auth.v1.AuthService.StartGoogleLink.
+func (c *authServiceClient) StartGoogleLink(ctx context.Context, req *connect.Request[v1.StartGoogleLinkRequest]) (*connect.Response[v1.StartGoogleLinkResponse], error) {
+	return c.startGoogleLink.CallUnary(ctx, req)
+}
+
 // ListSessions calls giftlist.auth.v1.AuthService.ListSessions.
 func (c *authServiceClient) ListSessions(ctx context.Context, req *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error) {
 	return c.listSessions.CallUnary(ctx, req)
@@ -419,6 +437,9 @@ type AuthServiceHandler interface {
 	// Removes an identity and issues a new session ID; FailedPrecondition if the
 	// account would be left without an identity or a verified address.
 	UnlinkIdentity(context.Context, *connect.Request[v1.UnlinkIdentityRequest]) (*connect.Response[v1.UnlinkIdentityResponse], error)
+	// Begins linking a Google account; FailedPrecondition if Google is off. The
+	// callback ends at /account with the outcome.
+	StartGoogleLink(context.Context, *connect.Request[v1.StartGoogleLinkRequest]) (*connect.Response[v1.StartGoogleLinkResponse], error)
 	// The caller's sessions that have not expired.
 	ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error)
 	// Ends one of the caller's sessions; NotFound for any other ID.
@@ -522,6 +543,12 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(authServiceMethods.ByName("UnlinkIdentity")),
 		connect.WithHandlerOptions(opts...),
 	)
+	authServiceStartGoogleLinkHandler := connect.NewUnaryHandler(
+		AuthServiceStartGoogleLinkProcedure,
+		svc.StartGoogleLink,
+		connect.WithSchema(authServiceMethods.ByName("StartGoogleLink")),
+		connect.WithHandlerOptions(opts...),
+	)
 	authServiceListSessionsHandler := connect.NewUnaryHandler(
 		AuthServiceListSessionsProcedure,
 		svc.ListSessions,
@@ -582,6 +609,8 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 			authServiceVerifyAddEmailHandler.ServeHTTP(w, r)
 		case AuthServiceUnlinkIdentityProcedure:
 			authServiceUnlinkIdentityHandler.ServeHTTP(w, r)
+		case AuthServiceStartGoogleLinkProcedure:
+			authServiceStartGoogleLinkHandler.ServeHTTP(w, r)
 		case AuthServiceListSessionsProcedure:
 			authServiceListSessionsHandler.ServeHTTP(w, r)
 		case AuthServiceEndSessionProcedure:
@@ -655,6 +684,10 @@ func (UnimplementedAuthServiceHandler) VerifyAddEmail(context.Context, *connect.
 
 func (UnimplementedAuthServiceHandler) UnlinkIdentity(context.Context, *connect.Request[v1.UnlinkIdentityRequest]) (*connect.Response[v1.UnlinkIdentityResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("giftlist.auth.v1.AuthService.UnlinkIdentity is not implemented"))
+}
+
+func (UnimplementedAuthServiceHandler) StartGoogleLink(context.Context, *connect.Request[v1.StartGoogleLinkRequest]) (*connect.Response[v1.StartGoogleLinkResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("giftlist.auth.v1.AuthService.StartGoogleLink is not implemented"))
 }
 
 func (UnimplementedAuthServiceHandler) ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error) {

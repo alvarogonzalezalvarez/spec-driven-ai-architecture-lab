@@ -48,6 +48,8 @@ type Provider struct {
 	WrongKey bool
 	// Claims changes the claims of the next ID token; a nil value removes one.
 	Claims map[string]any
+	// Exchanging, when set, runs while a code is being exchanged.
+	Exchanging func()
 
 	now        func() time.Time
 	key, other *rsa.PrivateKey
@@ -164,6 +166,9 @@ func (p *Provider) discovery(w http.ResponseWriter) {
 }
 
 func (p *Provider) token(w http.ResponseWriter, r *http.Request) {
+	if p.Exchanging != nil {
+		p.Exchanging()
+	}
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
 		w.WriteHeader(http.StatusBadRequest)
