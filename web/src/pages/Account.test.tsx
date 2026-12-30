@@ -64,6 +64,7 @@ function server({ fresh = false, address = "ann@example.com" } = {}) {
       state.pending = false;
       return {};
     }),
+    getSignInOptions: () => ({}),
     listSessions: vi.fn(() => ({ sessions: state.sessions })),
     endSession: vi.fn((request: { sessionId: string }) => {
       state.sessions = state.sessions.filter((s) => s.id !== request.sessionId);
@@ -323,6 +324,33 @@ describe("account", () => {
     expect(await screen.findByLabelText("Código de 8 dígitos")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Tu cuenta" })).toBeTruthy();
     expect(handlers.startFreshLogin.mock.calls[0]?.[0].locale).toBe(Locale.ES);
+  });
+
+  it("02AC67 shows the code that was sent once the page can be updated", async () => {
+    const { handlers } = server();
+    const answer = handlers.getViewer;
+    let asked = 0;
+    renderAt("/account", {
+      ...handlers,
+      // The refresh after sending fails once.
+      getViewer: () => {
+        if (++asked === 2) {
+          throw new ConnectError("down", Code.Unavailable);
+        }
+        return answer();
+      },
+    });
+    await screen.findByRole("button", sendCode);
+
+    press("Email me a code");
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "We could not update the page.",
+    );
+    press("Retry");
+
+    expect(await screen.findByLabelText("8-digit code")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(handlers.startFreshLogin).toHaveBeenCalledOnce();
   });
 
   it("sends a browser without a session to the sign-in page", async () => {

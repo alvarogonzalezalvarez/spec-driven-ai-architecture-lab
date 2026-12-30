@@ -80,6 +80,7 @@ export const en: Messages = {
   addEmail: "Add an email address",
   changeEmail: "Change the email address",
   sendCodeThere: "Email a code to that address",
+  refreshFailed: "We could not update the page.",
   addressTaken: "That address belongs to another account.",
   linkGoogle: "Link Google",
   linked: "Google account linked.",
