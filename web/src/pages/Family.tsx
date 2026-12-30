@@ -31,7 +31,14 @@ const membersKey = createConnectQueryKey({
 });
 
 // Only for a member of several families (spec 02, AC-68).
-function FamilySwitcher({ viewer }: { viewer: GetViewerResponse }) {
+function FamilySwitcher({
+  viewer,
+  onSwitching,
+}: {
+  viewer: GetViewerResponse;
+  // What the page says about the family it leaves goes with it.
+  onSwitching: () => void;
+}) {
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const busy = useBusy();
@@ -55,6 +62,7 @@ function FamilySwitcher({ viewer }: { viewer: GetViewerResponse }) {
           aria-pressed={membership.familyId === viewer.activeFamilyId}
           onClick={() => {
             if (membership.familyId !== viewer.activeFamilyId) {
+              onSwitching();
               switchFamily.mutate({ familyId: membership.familyId });
             }
           }}
@@ -223,7 +231,12 @@ export function Family() {
     <div className="stack">
       <h2>{t.familyTitle}</h2>
       {outdated && <Outdated />}
-      {viewer.memberships.length > 1 && <FamilySwitcher viewer={viewer} />}
+      {viewer.memberships.length > 1 && (
+        <FamilySwitcher
+          viewer={viewer}
+          onSwitching={() => setNotRevoked(false)}
+        />
+      )}
       <Members
         key={`members-${viewer.activeFamilyId}`}
         viewer={viewer}
@@ -251,15 +264,17 @@ export function Family() {
             onRevoking={() => setNotRevoked(false)}
             onSwitched={() => setNotRevoked(true)}
             creating={{
+              // The promise, not a callback of mutate(): the form's family can
+              // change before the answer, and resetting the mutation then
+              // would drop the callback and with it the link.
               create: (role, label, done) =>
-                create.mutate(
-                  { role, label },
-                  {
-                    onSuccess: ({ link, familyName }) => {
-                      setCreated({ link, familyName, by: active.memberId });
-                      done();
-                    },
+                void create.mutateAsync({ role, label }).then(
+                  ({ link, familyName }) => {
+                    setCreated({ link, familyName, by: active.memberId });
+                    done();
                   },
+                  // Shown from create.error.
+                  () => {},
                 ),
               error: create.error,
             }}

@@ -360,7 +360,7 @@ function twoFamilies() {
       throw new ConnectError("no", Code.Unavailable);
     },
   } satisfies Partial<ServiceImpl<typeof FamilyService>>;
-  return { auth, family };
+  return { state, auth, family };
 }
 
 describe("family page, admin of two families", () => {
@@ -385,5 +385,47 @@ describe("family page, admin of two families", () => {
     // React reports two siblings with one key there.
     expect(errors).not.toHaveBeenCalled();
     errors.mockRestore();
+  });
+
+  it("02AC59 shows the link of an invitation made in a family switched to elsewhere", async () => {
+    const { state, auth, family } = twoFamilies();
+    // The caller is answered before the lists, as over a network: the page
+    // moves to the other family while the creation is still settling.
+    let slow = 0;
+    renderAt("/family", auth, {
+      ...family,
+      listMembers: async () => {
+        await new Promise((resolve) => setTimeout(resolve, slow));
+        return family.listMembers();
+      },
+      createInvitation: () => {
+        state.active = "family-2";
+        slow = 50;
+        return { link, familyName: "The Parks" };
+      },
+    });
+    await screen.findByText("Aunt May");
+    press("Create invitation");
+    await screen.findByText("Uncle Ben");
+    await screen.findByText(/^Invitation to The Parks\./);
+    screen.getByLabelText("Invitation link");
+  });
+
+  it("02AC68 drops the notice about a revoke when the family is switched", async () => {
+    const { state, auth, family } = twoFamilies();
+    renderAt("/family", auth, {
+      ...family,
+      revokeInvitation: () => {
+        state.active = "family-2";
+        throw new ConnectError("no", Code.NotFound);
+      },
+    });
+    await screen.findByText("Aunt May");
+    press("Revoke");
+    await screen.findByText(/The invitation was not revoked/);
+    await screen.findByText("Uncle Ben");
+    press("The Lees");
+    await screen.findByText("Aunt May");
+    expect(screen.queryByText(/The invitation was not revoked/)).toBeNull();
   });
 });

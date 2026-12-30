@@ -406,7 +406,7 @@ Test names carry the spec and AC, for example `TestSession_02AC04_IdleTimeout` a
 | AC-47 | e2e | `web/e2e` (`mise run e2e`, local only) |
 | AC-49, AC-50, AC-51, AC-52, AC-53, AC-54, AC-55, AC-56, AC-57, AC-58, AC-67 | integration; Vitest for the UI | `internal/auth`, `internal/server`, `web/` |
 | AC-59, AC-60, AC-64 | integration; Vitest for the UI | `internal/family`, `internal/server`, `web/` |
-| AC-61, AC-62, AC-63, AC-69, AC-70 | integration | `cmd/app`, `internal/auth`, `internal/server` |
+| AC-61, AC-62, AC-63, AC-69, AC-70 | integration | `cmd/app`, `internal/server` |
 | AC-68 | Vitest | `web/` |
 
 ## 8. Manual verification (not an AC; does not gate CI)

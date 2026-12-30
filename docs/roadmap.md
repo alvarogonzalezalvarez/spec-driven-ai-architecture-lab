@@ -19,7 +19,7 @@ Engineering work that is known but not yet done. This file only points: each ite
   Source: [spec 02](../specs/02-auth.md), section 8.
   Why: it needs real phones, a tunnel, a Google OAuth client and a mail provider.
   Trigger: before the app is opened to the family.
-- **Google and mail setup for production.** An OAuth client with the redirect URIs of the subdomain, the OAuth app published (with brand verification to show its name and logo) and SPF, DKIM and DMARC for the sending domain.
+- **Google and mail setup for production.** The choice of the transactional mail provider, an OAuth client with the redirect URIs of the subdomain, the OAuth app published (with brand verification to show its name and logo) and SPF, DKIM and DMARC for the sending domain.
   Source: [ADR-003](adr/003-authentication-and-sessions.md), Consequences and Follow-ups; [spec 02](../specs/02-auth.md), section 10.
   Why: spec 02 leaves them out of scope, and the client of the manual verification is not the production one.
   Trigger: before the app is opened to the family.
