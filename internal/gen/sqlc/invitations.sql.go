@@ -60,16 +60,17 @@ func (q *Queries) CountInvitationCode(ctx context.Context, arg CountInvitationCo
 }
 
 const createInvitation = `-- name: CreateInvitation :exec
-INSERT INTO invitations (family_id, role, token_hash, created_by, expires_at)
+INSERT INTO invitations (family_id, role, label, token_hash, created_by, expires_at)
 VALUES (
-    $1, $2, $3,
-    $4, $5
+    $1, $2, $3, $4,
+    $5, $6
 )
 `
 
 type CreateInvitationParams struct {
 	FamilyID  pgtype.UUID
 	Role      string
+	Label     string
 	TokenHash []byte
 	CreatedBy pgtype.UUID
 	ExpiresAt pgtype.Timestamptz
@@ -79,6 +80,7 @@ func (q *Queries) CreateInvitation(ctx context.Context, arg CreateInvitationPara
 	_, err := q.db.Exec(ctx, createInvitation,
 		arg.FamilyID,
 		arg.Role,
+		arg.Label,
 		arg.TokenHash,
 		arg.CreatedBy,
 		arg.ExpiresAt,
@@ -86,8 +88,70 @@ func (q *Queries) CreateInvitation(ctx context.Context, arg CreateInvitationPara
 	return err
 }
 
-const pendingInvitation = `-- name: PendingInvitation :one
+const familyName = `-- name: FamilyName :one
 
+SELECT name FROM families WHERE id = $1
+`
+
+// The queries below run as giftlist_app. An invitation is pending until it is
+// accepted, revoked or expired.
+func (q *Queries) FamilyName(ctx context.Context, id pgtype.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, familyName, id)
+	var name string
+	err := row.Scan(&name)
+	return name, err
+}
+
+const listInvitations = `-- name: ListInvitations :many
+SELECT id, role, label, created_at, expires_at
+FROM invitations
+WHERE family_id = $1
+  AND accepted_at IS NULL
+  AND revoked_at IS NULL
+  AND expires_at > $2
+ORDER BY created_at DESC, id DESC
+`
+
+type ListInvitationsParams struct {
+	FamilyID pgtype.UUID
+	Now      pgtype.Timestamptz
+}
+
+type ListInvitationsRow struct {
+	ID        pgtype.UUID
+	Role      string
+	Label     string
+	CreatedAt pgtype.Timestamptz
+	ExpiresAt pgtype.Timestamptz
+}
+
+func (q *Queries) ListInvitations(ctx context.Context, arg ListInvitationsParams) ([]ListInvitationsRow, error) {
+	rows, err := q.db.Query(ctx, listInvitations, arg.FamilyID, arg.Now)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListInvitationsRow
+	for rows.Next() {
+		var i ListInvitationsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Role,
+			&i.Label,
+			&i.CreatedAt,
+			&i.ExpiresAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const pendingInvitation = `-- name: PendingInvitation :one
 SELECT i.id, i.family_id, f.name AS family_name, i.role, i.codes_sent
 FROM invitations i
 JOIN families f ON f.id = i.family_id
@@ -110,8 +174,6 @@ type PendingInvitationRow struct {
 	CodesSent  int32
 }
 
-// The queries below run as giftlist_app. An invitation is pending until it is
-// accepted, revoked or expired.
 func (q *Queries) PendingInvitation(ctx context.Context, arg PendingInvitationParams) (PendingInvitationRow, error) {
 	row := q.db.QueryRow(ctx, pendingInvitation, arg.TokenHash, arg.Now)
 	var i PendingInvitationRow
@@ -140,6 +202,29 @@ type RevokeBootstrapInvitationsParams struct {
 
 func (q *Queries) RevokeBootstrapInvitations(ctx context.Context, arg RevokeBootstrapInvitationsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, revokeBootstrapInvitations, arg.Now, arg.FamilyID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const revokeInvitation = `-- name: RevokeInvitation :execrows
+UPDATE invitations SET revoked_at = $1
+WHERE id = $2
+  AND family_id = $3
+  AND accepted_at IS NULL
+  AND revoked_at IS NULL
+  AND expires_at > $1
+`
+
+type RevokeInvitationParams struct {
+	Now      pgtype.Timestamptz
+	ID       pgtype.UUID
+	FamilyID pgtype.UUID
+}
+
+func (q *Queries) RevokeInvitation(ctx context.Context, arg RevokeInvitationParams) (int64, error) {
+	result, err := q.db.Exec(ctx, revokeInvitation, arg.Now, arg.ID, arg.FamilyID)
 	if err != nil {
 		return 0, err
 	}

@@ -127,7 +127,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger, stder
 	handler := server.NewHandler(server.Deps{
 		Health:   health.NewService(pinger, logger),
 		Auth:     auth.NewService(sessions, signIn, logger),
-		Family:   family.NewService(pool, logger),
+		Family:   family.NewService(pool, invites, cfg.PublicBaseURL, logger),
 		Sessions: sessions,
 		Invites:  invites,
 		Google:   signIn,

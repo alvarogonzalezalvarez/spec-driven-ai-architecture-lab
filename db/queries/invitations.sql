@@ -16,14 +16,34 @@ WHERE family_id = sqlc.arg(family_id)
   AND revoked_at IS NULL;
 
 -- name: CreateInvitation :exec
-INSERT INTO invitations (family_id, role, token_hash, created_by, expires_at)
+INSERT INTO invitations (family_id, role, label, token_hash, created_by, expires_at)
 VALUES (
-    sqlc.arg(family_id), sqlc.arg(role), sqlc.arg(token_hash),
+    sqlc.arg(family_id), sqlc.arg(role), sqlc.arg(label), sqlc.arg(token_hash),
     sqlc.narg(created_by), sqlc.arg(expires_at)
 );
 
 -- The queries below run as giftlist_app. An invitation is pending until it is
 -- accepted, revoked or expired.
+
+-- name: FamilyName :one
+SELECT name FROM families WHERE id = $1;
+
+-- name: ListInvitations :many
+SELECT id, role, label, created_at, expires_at
+FROM invitations
+WHERE family_id = sqlc.arg(family_id)
+  AND accepted_at IS NULL
+  AND revoked_at IS NULL
+  AND expires_at > sqlc.arg(now)
+ORDER BY created_at DESC, id DESC;
+
+-- name: RevokeInvitation :execrows
+UPDATE invitations SET revoked_at = sqlc.arg(now)
+WHERE id = sqlc.arg(id)
+  AND family_id = sqlc.arg(family_id)
+  AND accepted_at IS NULL
+  AND revoked_at IS NULL
+  AND expires_at > sqlc.arg(now);
 
 -- name: PendingInvitation :one
 SELECT i.id, i.family_id, f.name AS family_name, i.role, i.codes_sent

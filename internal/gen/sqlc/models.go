@@ -46,6 +46,7 @@ type Invitation struct {
 	AcceptedBy pgtype.UUID
 	RevokedAt  pgtype.Timestamptz
 	CodesSent  int32
+	Label      string
 }
 
 type LoginCode struct {

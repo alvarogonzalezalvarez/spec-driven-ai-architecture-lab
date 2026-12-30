@@ -39,11 +39,23 @@ const (
 	// FamilyServiceListMembersProcedure is the fully-qualified name of the FamilyService's ListMembers
 	// RPC.
 	FamilyServiceListMembersProcedure = "/giftlist.family.v1.FamilyService/ListMembers"
+	// FamilyServiceCreateInvitationProcedure is the fully-qualified name of the FamilyService's
+	// CreateInvitation RPC.
+	FamilyServiceCreateInvitationProcedure = "/giftlist.family.v1.FamilyService/CreateInvitation"
+	// FamilyServiceListInvitationsProcedure is the fully-qualified name of the FamilyService's
+	// ListInvitations RPC.
+	FamilyServiceListInvitationsProcedure = "/giftlist.family.v1.FamilyService/ListInvitations"
+	// FamilyServiceRevokeInvitationProcedure is the fully-qualified name of the FamilyService's
+	// RevokeInvitation RPC.
+	FamilyServiceRevokeInvitationProcedure = "/giftlist.family.v1.FamilyService/RevokeInvitation"
 )
 
 // FamilyServiceClient is a client for the giftlist.family.v1.FamilyService service.
 type FamilyServiceClient interface {
 	ListMembers(context.Context, *connect.Request[v1.ListMembersRequest]) (*connect.Response[v1.ListMembersResponse], error)
+	CreateInvitation(context.Context, *connect.Request[v1.CreateInvitationRequest]) (*connect.Response[v1.CreateInvitationResponse], error)
+	ListInvitations(context.Context, *connect.Request[v1.ListInvitationsRequest]) (*connect.Response[v1.ListInvitationsResponse], error)
+	RevokeInvitation(context.Context, *connect.Request[v1.RevokeInvitationRequest]) (*connect.Response[v1.RevokeInvitationResponse], error)
 }
 
 // NewFamilyServiceClient constructs a client for the giftlist.family.v1.FamilyService service. By
@@ -63,12 +75,33 @@ func NewFamilyServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(familyServiceMethods.ByName("ListMembers")),
 			connect.WithClientOptions(opts...),
 		),
+		createInvitation: connect.NewClient[v1.CreateInvitationRequest, v1.CreateInvitationResponse](
+			httpClient,
+			baseURL+FamilyServiceCreateInvitationProcedure,
+			connect.WithSchema(familyServiceMethods.ByName("CreateInvitation")),
+			connect.WithClientOptions(opts...),
+		),
+		listInvitations: connect.NewClient[v1.ListInvitationsRequest, v1.ListInvitationsResponse](
+			httpClient,
+			baseURL+FamilyServiceListInvitationsProcedure,
+			connect.WithSchema(familyServiceMethods.ByName("ListInvitations")),
+			connect.WithClientOptions(opts...),
+		),
+		revokeInvitation: connect.NewClient[v1.RevokeInvitationRequest, v1.RevokeInvitationResponse](
+			httpClient,
+			baseURL+FamilyServiceRevokeInvitationProcedure,
+			connect.WithSchema(familyServiceMethods.ByName("RevokeInvitation")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // familyServiceClient implements FamilyServiceClient.
 type familyServiceClient struct {
-	listMembers *connect.Client[v1.ListMembersRequest, v1.ListMembersResponse]
+	listMembers      *connect.Client[v1.ListMembersRequest, v1.ListMembersResponse]
+	createInvitation *connect.Client[v1.CreateInvitationRequest, v1.CreateInvitationResponse]
+	listInvitations  *connect.Client[v1.ListInvitationsRequest, v1.ListInvitationsResponse]
+	revokeInvitation *connect.Client[v1.RevokeInvitationRequest, v1.RevokeInvitationResponse]
 }
 
 // ListMembers calls giftlist.family.v1.FamilyService.ListMembers.
@@ -76,9 +109,27 @@ func (c *familyServiceClient) ListMembers(ctx context.Context, req *connect.Requ
 	return c.listMembers.CallUnary(ctx, req)
 }
 
+// CreateInvitation calls giftlist.family.v1.FamilyService.CreateInvitation.
+func (c *familyServiceClient) CreateInvitation(ctx context.Context, req *connect.Request[v1.CreateInvitationRequest]) (*connect.Response[v1.CreateInvitationResponse], error) {
+	return c.createInvitation.CallUnary(ctx, req)
+}
+
+// ListInvitations calls giftlist.family.v1.FamilyService.ListInvitations.
+func (c *familyServiceClient) ListInvitations(ctx context.Context, req *connect.Request[v1.ListInvitationsRequest]) (*connect.Response[v1.ListInvitationsResponse], error) {
+	return c.listInvitations.CallUnary(ctx, req)
+}
+
+// RevokeInvitation calls giftlist.family.v1.FamilyService.RevokeInvitation.
+func (c *familyServiceClient) RevokeInvitation(ctx context.Context, req *connect.Request[v1.RevokeInvitationRequest]) (*connect.Response[v1.RevokeInvitationResponse], error) {
+	return c.revokeInvitation.CallUnary(ctx, req)
+}
+
 // FamilyServiceHandler is an implementation of the giftlist.family.v1.FamilyService service.
 type FamilyServiceHandler interface {
 	ListMembers(context.Context, *connect.Request[v1.ListMembersRequest]) (*connect.Response[v1.ListMembersResponse], error)
+	CreateInvitation(context.Context, *connect.Request[v1.CreateInvitationRequest]) (*connect.Response[v1.CreateInvitationResponse], error)
+	ListInvitations(context.Context, *connect.Request[v1.ListInvitationsRequest]) (*connect.Response[v1.ListInvitationsResponse], error)
+	RevokeInvitation(context.Context, *connect.Request[v1.RevokeInvitationRequest]) (*connect.Response[v1.RevokeInvitationResponse], error)
 }
 
 // NewFamilyServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -94,10 +145,34 @@ func NewFamilyServiceHandler(svc FamilyServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(familyServiceMethods.ByName("ListMembers")),
 		connect.WithHandlerOptions(opts...),
 	)
+	familyServiceCreateInvitationHandler := connect.NewUnaryHandler(
+		FamilyServiceCreateInvitationProcedure,
+		svc.CreateInvitation,
+		connect.WithSchema(familyServiceMethods.ByName("CreateInvitation")),
+		connect.WithHandlerOptions(opts...),
+	)
+	familyServiceListInvitationsHandler := connect.NewUnaryHandler(
+		FamilyServiceListInvitationsProcedure,
+		svc.ListInvitations,
+		connect.WithSchema(familyServiceMethods.ByName("ListInvitations")),
+		connect.WithHandlerOptions(opts...),
+	)
+	familyServiceRevokeInvitationHandler := connect.NewUnaryHandler(
+		FamilyServiceRevokeInvitationProcedure,
+		svc.RevokeInvitation,
+		connect.WithSchema(familyServiceMethods.ByName("RevokeInvitation")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/giftlist.family.v1.FamilyService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case FamilyServiceListMembersProcedure:
 			familyServiceListMembersHandler.ServeHTTP(w, r)
+		case FamilyServiceCreateInvitationProcedure:
+			familyServiceCreateInvitationHandler.ServeHTTP(w, r)
+		case FamilyServiceListInvitationsProcedure:
+			familyServiceListInvitationsHandler.ServeHTTP(w, r)
+		case FamilyServiceRevokeInvitationProcedure:
+			familyServiceRevokeInvitationHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -109,4 +184,16 @@ type UnimplementedFamilyServiceHandler struct{}
 
 func (UnimplementedFamilyServiceHandler) ListMembers(context.Context, *connect.Request[v1.ListMembersRequest]) (*connect.Response[v1.ListMembersResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("giftlist.family.v1.FamilyService.ListMembers is not implemented"))
+}
+
+func (UnimplementedFamilyServiceHandler) CreateInvitation(context.Context, *connect.Request[v1.CreateInvitationRequest]) (*connect.Response[v1.CreateInvitationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("giftlist.family.v1.FamilyService.CreateInvitation is not implemented"))
+}
+
+func (UnimplementedFamilyServiceHandler) ListInvitations(context.Context, *connect.Request[v1.ListInvitationsRequest]) (*connect.Response[v1.ListInvitationsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("giftlist.family.v1.FamilyService.ListInvitations is not implemented"))
+}
+
+func (UnimplementedFamilyServiceHandler) RevokeInvitation(context.Context, *connect.Request[v1.RevokeInvitationRequest]) (*connect.Response[v1.RevokeInvitationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("giftlist.family.v1.FamilyService.RevokeInvitation is not implemented"))
 }
