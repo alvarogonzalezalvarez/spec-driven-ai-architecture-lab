@@ -65,6 +65,29 @@ export const es = {
   roleAdmin: "Administra",
   roleMember: "Miembro",
   you: "Tú",
+  adminVerifyIntro: (address: string) =>
+    `Para invitar o cerrar sesiones de la familia, confirma que eres tú con un código enviado a ${address}.`,
+  invitations: "Invitaciones",
+  inviteRole: "Entrará como",
+  inviteAsMember: "Miembro",
+  inviteAsAdmin: "Quien administra",
+  done: "Hecho",
+  notRevoked:
+    "No se ha anulado la invitación: la familia activa ha cambiado en otra pestaña.",
+  inviteLabel: "Para quién es (opcional)",
+  createInvitation: "Crear invitación",
+  invalidLabel: "Esa etiqueta no es válida: hasta 80 caracteres.",
+  invitationFor: (family: string) =>
+    `Invitación a la familia ${family}. Copia el enlace ahora: no se volverá a mostrar.`,
+  invitationLink: "Enlace de invitación",
+  noInvitations: "No hay invitaciones pendientes.",
+  noLabel: "Sin etiqueta",
+  createdAt: (date: string) => `Creada: ${date}`,
+  expiresAt: (date: string) => `Caduca: ${date}`,
+  revoke: "Anular",
+  endMemberSessions: "Cerrar sus sesiones",
+  memberSessionsEnded: (name: string) =>
+    `Se han cerrado las sesiones de ${name}.`,
   verifyIntro: (address: string) =>
     `Para ver y cambiar tu cuenta, confirma que eres tú con un código enviado a ${address}.`,
   noAddress:

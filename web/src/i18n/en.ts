@@ -64,6 +64,28 @@ export const en: Messages = {
   roleAdmin: "Admin",
   roleMember: "Member",
   you: "You",
+  adminVerifyIntro: (address: string) =>
+    `To invite or to end sessions of the family, confirm that it is you with a code sent to ${address}.`,
+  invitations: "Invitations",
+  inviteRole: "Joins as",
+  inviteAsMember: "Member",
+  inviteAsAdmin: "Admin",
+  done: "Done",
+  notRevoked:
+    "The invitation was not revoked: the active family changed in another tab.",
+  inviteLabel: "Who it is for (optional)",
+  createInvitation: "Create invitation",
+  invalidLabel: "That label is not valid: up to 80 characters.",
+  invitationFor: (family: string) =>
+    `Invitation to ${family}. Copy the link now: it will not be shown again.`,
+  invitationLink: "Invitation link",
+  noInvitations: "No pending invitations.",
+  noLabel: "No label",
+  createdAt: (date: string) => `Created: ${date}`,
+  expiresAt: (date: string) => `Expires: ${date}`,
+  revoke: "Revoke",
+  endMemberSessions: "End their sessions",
+  memberSessionsEnded: (name: string) => `The sessions of ${name} have ended.`,
   accountTitle: "Your account",
   verifyIntro: (address: string) =>
     `To see and change your account, confirm that it is you with a code sent to ${address}.`,

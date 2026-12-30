@@ -14,7 +14,14 @@ import { useBusy } from "./useBusy";
 
 // Asks a signed-in person to prove their mailbox again, before anything of the
 // account can be seen or changed (spec 02, AC-49).
-export function FreshLogin({ viewer }: { viewer: GetViewerResponse }) {
+export function FreshLogin({
+  viewer,
+  intro,
+}: {
+  viewer: GetViewerResponse;
+  // Why the page asks, if not for the account.
+  intro?: (address: string) => string;
+}) {
   const { t, language } = useI18n();
   const queryClient = useQueryClient();
   const busy = useBusy();
@@ -48,7 +55,7 @@ export function FreshLogin({ viewer }: { viewer: GetViewerResponse }) {
   }
   return (
     <div className="stack">
-      <p>{t.verifyIntro(viewer.address)}</p>
+      <p>{(intro ?? t.verifyIntro)(viewer.address)}</p>
       {waiting === "" ? (
         <button type="button" disabled={busy} onClick={send}>
           {t.sendCode}
