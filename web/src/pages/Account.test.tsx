@@ -363,6 +363,29 @@ describe("account", () => {
     expect(await screen.findByText("Loading…")).toBeTruthy();
   });
 
+  it("keeps the failure while it asks again who the caller is", async () => {
+    const getViewer = vi
+      .fn()
+      .mockImplementationOnce(() => {
+        throw new ConnectError("down", Code.Unavailable);
+      })
+      .mockImplementation(() => new Promise<never>(() => {}));
+    const { history, queryClient } = renderAt("/account", {
+      getSignInOptions: () => ({}),
+      getViewer,
+    });
+    await screen.findByRole("alert");
+
+    // As when the window gets the focus again.
+    void queryClient.refetchQueries();
+    await waitFor(() => expect(getViewer).toHaveBeenCalledTimes(2));
+    // The query client tells the page on a later tick.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(history.location.pathname).toBe("/account");
+    expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+  });
+
   it("sends a browser without a session to the sign-in page", async () => {
     const { history } = renderAt("/account", {
       getSignInOptions: () => ({}),
