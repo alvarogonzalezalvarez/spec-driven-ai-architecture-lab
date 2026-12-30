@@ -26,7 +26,7 @@ export function Account() {
     return <Waiting failed retry={() => queryClient.resetQueries()} />;
   }
   if (isPending) {
-    return null;
+    return <p>{t.loading}</p>;
   }
   if (!viewer) {
     return <Navigate to="/sign-in" replace />;

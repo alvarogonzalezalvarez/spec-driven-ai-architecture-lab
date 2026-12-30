@@ -353,6 +353,16 @@ describe("account", () => {
     expect(handlers.startFreshLogin).toHaveBeenCalledOnce();
   });
 
+  it("says that it is loading until it knows who the caller is", async () => {
+    const { handlers } = server();
+    renderAt("/account", {
+      ...handlers,
+      getViewer: () => new Promise<never>(() => {}),
+    });
+
+    expect(await screen.findByText("Loading…")).toBeTruthy();
+  });
+
   it("sends a browser without a session to the sign-in page", async () => {
     const { history } = renderAt("/account", {
       getSignInOptions: () => ({}),
