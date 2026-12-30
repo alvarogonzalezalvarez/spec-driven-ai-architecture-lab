@@ -71,4 +71,23 @@ export const en: Messages = {
   endSession: "End",
   endOtherSessions: "End the other sessions",
   signOutEverywhere: "Sign out everywhere",
+  identities: "Ways to sign in",
+  emailIdentity: "Emailed code",
+  noVerifiedAddress: "No verified address",
+  unlink: "Unlink",
+  lastIdentity:
+    "What would leave your account without a way in or a verified address cannot be removed.",
+  addEmail: "Add an email address",
+  changeEmail: "Change the email address",
+  sendCodeThere: "Email a code to that address",
+  addressTaken: "That address belongs to another account.",
+  linkGoogle: "Link Google",
+  linked: "Google account linked.",
+  linkRefused: "We could not link that Google account. Nothing has changed.",
+  offerEndOthers:
+    "You changed how you sign in. Do you want to end your other sessions?",
+  verifyFirst: "To end them, first confirm that it is you.",
+  endThem: "Yes, end them",
+  keepThem: "No, keep them",
+  othersEnded: "Your other sessions have ended.",
 };

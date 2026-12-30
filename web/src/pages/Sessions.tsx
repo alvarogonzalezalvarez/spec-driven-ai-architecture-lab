@@ -75,7 +75,7 @@ export function Sessions() {
     <section className="stack">
       <h3>{t.sessions}</h3>
       {list.data ? (
-        <ul className="sessions">
+        <ul className="entries">
           {list.data.sessions.map((session) => (
             <li key={session.id} className="stack">
               <strong id={`device-${session.id}`}>

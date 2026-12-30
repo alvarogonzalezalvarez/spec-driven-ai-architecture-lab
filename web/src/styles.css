@@ -58,7 +58,7 @@ form,
   white-space: nowrap;
 }
 
-.sessions {
+.entries {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -67,7 +67,7 @@ form,
   gap: 1rem;
 }
 
-.sessions li {
+.entries li {
   gap: 0.25rem;
   overflow-wrap: anywhere;
 }

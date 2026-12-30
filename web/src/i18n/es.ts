@@ -71,6 +71,26 @@ export const es = {
   endSession: "Terminar",
   endOtherSessions: "Cerrar las demás sesiones",
   signOutEverywhere: "Cerrar todas las sesiones",
+  identities: "Formas de entrar",
+  emailIdentity: "Código por correo",
+  noVerifiedAddress: "Sin dirección verificada",
+  unlink: "Desenlazar",
+  lastIdentity:
+    "No se puede quitar lo que dejaría tu cuenta sin forma de entrar o sin una dirección verificada.",
+  addEmail: "Añadir un correo",
+  changeEmail: "Cambiar el correo",
+  sendCodeThere: "Enviar un código a esa dirección",
+  addressTaken: "Esa dirección es de otra cuenta.",
+  linkGoogle: "Enlazar con Google",
+  linked: "Cuenta de Google enlazada.",
+  linkRefused:
+    "No se ha podido enlazar esa cuenta de Google. No ha cambiado nada.",
+  offerEndOthers:
+    "Has cambiado cómo entras. ¿Quieres cerrar tus demás sesiones?",
+  verifyFirst: "Para cerrarlas, confirma primero que eres tú.",
+  endThem: "Sí, cerrarlas",
+  keepThem: "No, dejarlas abiertas",
+  othersEnded: "Las demás sesiones se han cerrado.",
 };
 
 export type Messages = typeof es;
