@@ -7,6 +7,7 @@ package giftlist.family.v1;
 
 import "giftlist/auth/v1/auth.proto";
 import "giftlist/options/v1/audience.proto";
+import "google/protobuf/timestamp.proto";
 
 // Member is what the members of a family see of each other: no address, time or
 // activity.
@@ -29,8 +30,67 @@ message ListMembersResponse {
   repeated Member members = 1;
 }
 
+// Invitation is a pending one, as the admins of its family see it. Its link
+// cannot be shown again: only the hash of the token is stored.
+message Invitation {
+  option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
+
+  string invitation_id = 1;
+  giftlist.auth.v1.Role role = 2;
+  // Whom it is for, as the admin who created it wrote it. It can be empty.
+  string label = 3;
+  google.protobuf.Timestamp created_at = 4;
+  google.protobuf.Timestamp expires_at = 5;
+}
+
+message CreateInvitationRequest {
+  option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
+
+  giftlist.auth.v1.Role role = 1;
+  string label = 2;
+}
+
+message CreateInvitationResponse {
+  option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
+
+  // Returned only this once.
+  string link = 1;
+  // The family it invites to, which another tab may have switched to.
+  string family_name = 2;
+}
+
+message ListInvitationsRequest {
+  option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
+}
+
+message ListInvitationsResponse {
+  option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
+
+  // The newest first.
+  repeated Invitation invitations = 1;
+}
+
+message RevokeInvitationRequest {
+  option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
+
+  string invitation_id = 1;
+}
+
+message RevokeInvitationResponse {
+  option (giftlist.options.v1.audience) = AUDIENCE_OWNER;
+}
+
 service FamilyService {
   rpc ListMembers(ListMembersRequest) returns (ListMembersResponse) {
     option (giftlist.options.v1.access) = ACCESS_SESSION;
+  }
+  rpc CreateInvitation(CreateInvitationRequest) returns (CreateInvitationResponse) {
+    option (giftlist.options.v1.access) = ACCESS_ADMIN;
+  }
+  rpc ListInvitations(ListInvitationsRequest) returns (ListInvitationsResponse) {
+    option (giftlist.options.v1.access) = ACCESS_ADMIN;
+  }
+  rpc RevokeInvitation(RevokeInvitationRequest) returns (RevokeInvitationResponse) {
+    option (giftlist.options.v1.access) = ACCESS_ADMIN;
   }
 }

@@ -62,21 +62,22 @@ func TestMigrate_AC07_UpDownUpUpOnAFreshDatabase(t *testing.T) {
 	}
 
 	// Down reverts one migration at a time, the latest first.
-	if got := run("down"); !strings.Contains(got, "reverted 00003_email_codes.sql") {
-		t.Fatalf("down: output %q, want it to report 00003_email_codes.sql as reverted", got)
-	}
-	if got := run("down"); !strings.Contains(got, "reverted 00002_auth.sql") {
-		t.Fatalf("second down: output %q, want it to report 00002_auth.sql as reverted", got)
-	}
-	if got := run("down"); !strings.Contains(got, "reverted 00001_init.sql") {
-		t.Fatalf("third down: output %q, want it to report 00001_init.sql as reverted", got)
+	for _, name := range []string{
+		"00004_invitation_label.sql", "00003_email_codes.sql", "00002_auth.sql", "00001_init.sql",
+	} {
+		if got := run("down"); !strings.Contains(got, "reverted "+name) {
+			t.Fatalf("down: output %q, want it to report %s as reverted", got, name)
+		}
 	}
 	if appUsage() {
 		t.Fatal("after down: giftlist_app still has USAGE on the schema")
 	}
 
 	got := run("up")
-	for _, want := range []string{"applied 00001_init.sql", "applied 00002_auth.sql", "applied 00003_email_codes.sql"} {
+	for _, want := range []string{
+		"applied 00001_init.sql", "applied 00002_auth.sql", "applied 00003_email_codes.sql",
+		"applied 00004_invitation_label.sql",
+	} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("second up: output %q, want %q", got, want)
 		}
@@ -91,7 +92,9 @@ func TestMigrate_AC07_UpDownUpUpOnAFreshDatabase(t *testing.T) {
 		t.Fatal("a repeated up changed the migration state or the privileges")
 	}
 	status := run("status")
-	for _, name := range []string{"00001_init.sql", "00002_auth.sql", "00003_email_codes.sql"} {
+	for _, name := range []string{
+		"00001_init.sql", "00002_auth.sql", "00003_email_codes.sql", "00004_invitation_label.sql",
+	} {
 		if !regexp.MustCompile(`(?m)^applied\s+.*` + regexp.QuoteMeta(name) + `$`).MatchString(status) {
 			t.Fatalf("status: output %q, want %s applied", status, name)
 		}
@@ -104,7 +107,8 @@ func TestMigrate_AC07_DownWithNothingToRevertSucceeds(t *testing.T) {
 	d := testdb.Start(t)
 
 	var out bytes.Buffer
-	for _, action := range []string{"up", "down", "down", "down"} {
+	// One down for each migration.
+	for _, action := range []string{"up", "down", "down", "down", "down"} {
 		out.Reset()
 		if err := migrate.Run(t.Context(), d.OwnerDSN(), action, &out); err != nil {
 			t.Fatalf("migrate %s: %v", action, err)

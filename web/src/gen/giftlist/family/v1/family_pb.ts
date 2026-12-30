@@ -11,13 +11,15 @@ import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2
 import type { Role } from "../../auth/v1/auth_pb";
 import { file_giftlist_auth_v1_auth } from "../../auth/v1/auth_pb";
 import { file_giftlist_options_v1_audience } from "../../options/v1/audience_pb";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file giftlist/family/v1/family.proto.
  */
 export const file_giftlist_family_v1_family: GenFile = /*@__PURE__*/
-  fileDesc("Ch9naWZ0bGlzdC9mYW1pbHkvdjEvZmFtaWx5LnByb3RvEhJnaWZ0bGlzdC5mYW1pbHkudjEiXQoGTWVtYmVyEhEKCW1lbWJlcl9pZBgBIAEoCRIUCgxkaXNwbGF5X25hbWUYAiABKAkSJAoEcm9sZRgDIAEoDjIWLmdpZnRsaXN0LmF1dGgudjEuUm9sZToEiLUYAiIaChJMaXN0TWVtYmVyc1JlcXVlc3Q6BIi1GAIiSAoTTGlzdE1lbWJlcnNSZXNwb25zZRIrCgdtZW1iZXJzGAEgAygLMhouZ2lmdGxpc3QuZmFtaWx5LnYxLk1lbWJlcjoEiLUYAjJ1Cg1GYW1pbHlTZXJ2aWNlEmQKC0xpc3RNZW1iZXJzEiYuZ2lmdGxpc3QuZmFtaWx5LnYxLkxpc3RNZW1iZXJzUmVxdWVzdBonLmdpZnRsaXN0LmZhbWlseS52MS5MaXN0TWVtYmVyc1Jlc3BvbnNlIgSgtRgCQoACChZjb20uZ2lmdGxpc3QuZmFtaWx5LnYxQgtGYW1pbHlQcm90b1ABWm9naXRodWIuY29tL2FsdmFyb2dvbnphbGV6YWx2YXJlei9zcGVjLWRyaXZlbi1haS1hcmNoaXRlY3R1cmUtbGFiL2ludGVybmFsL2dlbi9wcm90by9naWZ0bGlzdC9mYW1pbHkvdjE7ZmFtaWx5djGiAgNHRliqAhJHaWZ0bGlzdC5GYW1pbHkuVjHKAhJHaWZ0bGlzdFxGYW1pbHlcVjHiAh5HaWZ0bGlzdFxGYW1pbHlcVjFcR1BCTWV0YWRhdGHqAhRHaWZ0bGlzdDo6RmFtaWx5OjpWMWIGcHJvdG8z", [file_giftlist_auth_v1_auth, file_giftlist_options_v1_audience]);
+  fileDesc("Ch9naWZ0bGlzdC9mYW1pbHkvdjEvZmFtaWx5LnByb3RvEhJnaWZ0bGlzdC5mYW1pbHkudjEiXQoGTWVtYmVyEhEKCW1lbWJlcl9pZBgBIAEoCRIUCgxkaXNwbGF5X25hbWUYAiABKAkSJAoEcm9sZRgDIAEoDjIWLmdpZnRsaXN0LmF1dGgudjEuUm9sZToEiLUYAiIaChJMaXN0TWVtYmVyc1JlcXVlc3Q6BIi1GAIiSAoTTGlzdE1lbWJlcnNSZXNwb25zZRIrCgdtZW1iZXJzGAEgAygLMhouZ2lmdGxpc3QuZmFtaWx5LnYxLk1lbWJlcjoEiLUYAiK+AQoKSW52aXRhdGlvbhIVCg1pbnZpdGF0aW9uX2lkGAEgASgJEiQKBHJvbGUYAiABKA4yFi5naWZ0bGlzdC5hdXRoLnYxLlJvbGUSDQoFbGFiZWwYAyABKAkSLgoKY3JlYXRlZF9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKZXhwaXJlc19hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXA6BIi1GAIiVAoXQ3JlYXRlSW52aXRhdGlvblJlcXVlc3QSJAoEcm9sZRgBIAEoDjIWLmdpZnRsaXN0LmF1dGgudjEuUm9sZRINCgVsYWJlbBgCIAEoCToEiLUYAiJDChhDcmVhdGVJbnZpdGF0aW9uUmVzcG9uc2USDAoEbGluaxgBIAEoCRITCgtmYW1pbHlfbmFtZRgCIAEoCToEiLUYAiIeChZMaXN0SW52aXRhdGlvbnNSZXF1ZXN0OgSItRgCIlQKF0xpc3RJbnZpdGF0aW9uc1Jlc3BvbnNlEjMKC2ludml0YXRpb25zGAEgAygLMh4uZ2lmdGxpc3QuZmFtaWx5LnYxLkludml0YXRpb246BIi1GAIiNgoXUmV2b2tlSW52aXRhdGlvblJlcXVlc3QSFQoNaW52aXRhdGlvbl9pZBgBIAEoCToEiLUYAiIgChhSZXZva2VJbnZpdGF0aW9uUmVzcG9uc2U6BIi1GAIy0QMKDUZhbWlseVNlcnZpY2USZAoLTGlzdE1lbWJlcnMSJi5naWZ0bGlzdC5mYW1pbHkudjEuTGlzdE1lbWJlcnNSZXF1ZXN0GicuZ2lmdGxpc3QuZmFtaWx5LnYxLkxpc3RNZW1iZXJzUmVzcG9uc2UiBKC1GAIScwoQQ3JlYXRlSW52aXRhdGlvbhIrLmdpZnRsaXN0LmZhbWlseS52MS5DcmVhdGVJbnZpdGF0aW9uUmVxdWVzdBosLmdpZnRsaXN0LmZhbWlseS52MS5DcmVhdGVJbnZpdGF0aW9uUmVzcG9uc2UiBKC1GAQScAoPTGlzdEludml0YXRpb25zEiouZ2lmdGxpc3QuZmFtaWx5LnYxLkxpc3RJbnZpdGF0aW9uc1JlcXVlc3QaKy5naWZ0bGlzdC5mYW1pbHkudjEuTGlzdEludml0YXRpb25zUmVzcG9uc2UiBKC1GAQScwoQUmV2b2tlSW52aXRhdGlvbhIrLmdpZnRsaXN0LmZhbWlseS52MS5SZXZva2VJbnZpdGF0aW9uUmVxdWVzdBosLmdpZnRsaXN0LmZhbWlseS52MS5SZXZva2VJbnZpdGF0aW9uUmVzcG9uc2UiBKC1GARCgAIKFmNvbS5naWZ0bGlzdC5mYW1pbHkudjFCC0ZhbWlseVByb3RvUAFab2dpdGh1Yi5jb20vYWx2YXJvZ29uemFsZXphbHZhcmV6L3NwZWMtZHJpdmVuLWFpLWFyY2hpdGVjdHVyZS1sYWIvaW50ZXJuYWwvZ2VuL3Byb3RvL2dpZnRsaXN0L2ZhbWlseS92MTtmYW1pbHl2MaICA0dGWKoCEkdpZnRsaXN0LkZhbWlseS5WMcoCEkdpZnRsaXN0XEZhbWlseVxWMeICHkdpZnRsaXN0XEZhbWlseVxWMVxHUEJNZXRhZGF0YeoCFEdpZnRsaXN0OjpGYW1pbHk6OlYxYgZwcm90bzM", [file_giftlist_auth_v1_auth, file_giftlist_options_v1_audience, file_google_protobuf_timestamp]);
 
 /**
  * Member is what the members of a family see of each other: no address, time or
@@ -82,6 +84,158 @@ export const ListMembersResponseSchema: GenMessage<ListMembersResponse> = /*@__P
   messageDesc(file_giftlist_family_v1_family, 2);
 
 /**
+ * Invitation is a pending one, as the admins of its family see it. Its link
+ * cannot be shown again: only the hash of the token is stored.
+ *
+ * @generated from message giftlist.family.v1.Invitation
+ */
+export type Invitation = Message<"giftlist.family.v1.Invitation"> & {
+  /**
+   * @generated from field: string invitation_id = 1;
+   */
+  invitationId: string;
+
+  /**
+   * @generated from field: giftlist.auth.v1.Role role = 2;
+   */
+  role: Role;
+
+  /**
+   * Whom it is for, as the admin who created it wrote it. It can be empty.
+   *
+   * @generated from field: string label = 3;
+   */
+  label: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp created_at = 4;
+   */
+  createdAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp expires_at = 5;
+   */
+  expiresAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message giftlist.family.v1.Invitation.
+ * Use `create(InvitationSchema)` to create a new message.
+ */
+export const InvitationSchema: GenMessage<Invitation> = /*@__PURE__*/
+  messageDesc(file_giftlist_family_v1_family, 3);
+
+/**
+ * @generated from message giftlist.family.v1.CreateInvitationRequest
+ */
+export type CreateInvitationRequest = Message<"giftlist.family.v1.CreateInvitationRequest"> & {
+  /**
+   * @generated from field: giftlist.auth.v1.Role role = 1;
+   */
+  role: Role;
+
+  /**
+   * @generated from field: string label = 2;
+   */
+  label: string;
+};
+
+/**
+ * Describes the message giftlist.family.v1.CreateInvitationRequest.
+ * Use `create(CreateInvitationRequestSchema)` to create a new message.
+ */
+export const CreateInvitationRequestSchema: GenMessage<CreateInvitationRequest> = /*@__PURE__*/
+  messageDesc(file_giftlist_family_v1_family, 4);
+
+/**
+ * @generated from message giftlist.family.v1.CreateInvitationResponse
+ */
+export type CreateInvitationResponse = Message<"giftlist.family.v1.CreateInvitationResponse"> & {
+  /**
+   * Returned only this once.
+   *
+   * @generated from field: string link = 1;
+   */
+  link: string;
+
+  /**
+   * The family it invites to, which another tab may have switched to.
+   *
+   * @generated from field: string family_name = 2;
+   */
+  familyName: string;
+};
+
+/**
+ * Describes the message giftlist.family.v1.CreateInvitationResponse.
+ * Use `create(CreateInvitationResponseSchema)` to create a new message.
+ */
+export const CreateInvitationResponseSchema: GenMessage<CreateInvitationResponse> = /*@__PURE__*/
+  messageDesc(file_giftlist_family_v1_family, 5);
+
+/**
+ * @generated from message giftlist.family.v1.ListInvitationsRequest
+ */
+export type ListInvitationsRequest = Message<"giftlist.family.v1.ListInvitationsRequest"> & {
+};
+
+/**
+ * Describes the message giftlist.family.v1.ListInvitationsRequest.
+ * Use `create(ListInvitationsRequestSchema)` to create a new message.
+ */
+export const ListInvitationsRequestSchema: GenMessage<ListInvitationsRequest> = /*@__PURE__*/
+  messageDesc(file_giftlist_family_v1_family, 6);
+
+/**
+ * @generated from message giftlist.family.v1.ListInvitationsResponse
+ */
+export type ListInvitationsResponse = Message<"giftlist.family.v1.ListInvitationsResponse"> & {
+  /**
+   * The newest first.
+   *
+   * @generated from field: repeated giftlist.family.v1.Invitation invitations = 1;
+   */
+  invitations: Invitation[];
+};
+
+/**
+ * Describes the message giftlist.family.v1.ListInvitationsResponse.
+ * Use `create(ListInvitationsResponseSchema)` to create a new message.
+ */
+export const ListInvitationsResponseSchema: GenMessage<ListInvitationsResponse> = /*@__PURE__*/
+  messageDesc(file_giftlist_family_v1_family, 7);
+
+/**
+ * @generated from message giftlist.family.v1.RevokeInvitationRequest
+ */
+export type RevokeInvitationRequest = Message<"giftlist.family.v1.RevokeInvitationRequest"> & {
+  /**
+   * @generated from field: string invitation_id = 1;
+   */
+  invitationId: string;
+};
+
+/**
+ * Describes the message giftlist.family.v1.RevokeInvitationRequest.
+ * Use `create(RevokeInvitationRequestSchema)` to create a new message.
+ */
+export const RevokeInvitationRequestSchema: GenMessage<RevokeInvitationRequest> = /*@__PURE__*/
+  messageDesc(file_giftlist_family_v1_family, 8);
+
+/**
+ * @generated from message giftlist.family.v1.RevokeInvitationResponse
+ */
+export type RevokeInvitationResponse = Message<"giftlist.family.v1.RevokeInvitationResponse"> & {
+};
+
+/**
+ * Describes the message giftlist.family.v1.RevokeInvitationResponse.
+ * Use `create(RevokeInvitationResponseSchema)` to create a new message.
+ */
+export const RevokeInvitationResponseSchema: GenMessage<RevokeInvitationResponse> = /*@__PURE__*/
+  messageDesc(file_giftlist_family_v1_family, 9);
+
+/**
  * @generated from service giftlist.family.v1.FamilyService
  */
 export const FamilyService: GenService<{
@@ -92,6 +246,30 @@ export const FamilyService: GenService<{
     methodKind: "unary";
     input: typeof ListMembersRequestSchema;
     output: typeof ListMembersResponseSchema;
+  },
+  /**
+   * @generated from rpc giftlist.family.v1.FamilyService.CreateInvitation
+   */
+  createInvitation: {
+    methodKind: "unary";
+    input: typeof CreateInvitationRequestSchema;
+    output: typeof CreateInvitationResponseSchema;
+  },
+  /**
+   * @generated from rpc giftlist.family.v1.FamilyService.ListInvitations
+   */
+  listInvitations: {
+    methodKind: "unary";
+    input: typeof ListInvitationsRequestSchema;
+    output: typeof ListInvitationsResponseSchema;
+  },
+  /**
+   * @generated from rpc giftlist.family.v1.FamilyService.RevokeInvitation
+   */
+  revokeInvitation: {
+    methodKind: "unary";
+    input: typeof RevokeInvitationRequestSchema;
+    output: typeof RevokeInvitationResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_giftlist_family_v1_family, 0);

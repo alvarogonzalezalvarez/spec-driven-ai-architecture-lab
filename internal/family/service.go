@@ -17,20 +17,25 @@ import (
 // Service implements FamilyService. The family of every method is that of the
 // viewer's session, never one that the request names.
 type Service struct {
-	pool   *pgxpool.Pool
+	pool    *pgxpool.Pool
+	invites *auth.Invites
+	// appURL is the public base URL, for the invitation links.
+	appURL string
 	logger *slog.Logger
 }
 
+var errSignIn = errors.New("sign in required")
+
 // NewService returns the handler over pool, as giftlist_app.
-func NewService(pool *pgxpool.Pool, logger *slog.Logger) *Service {
-	return &Service{pool: pool, logger: logger}
+func NewService(pool *pgxpool.Pool, invites *auth.Invites, appURL string, logger *slog.Logger) *Service {
+	return &Service{pool: pool, invites: invites, appURL: appURL, logger: logger}
 }
 
 // viewer fails closed if a method is ever reached without the interceptor.
 func viewer(ctx context.Context) (auth.Viewer, error) {
 	v, ok := auth.ViewerFrom(ctx)
 	if !ok {
-		return auth.Viewer{}, connect.NewError(connect.CodeUnauthenticated, errors.New("sign in required"))
+		return auth.Viewer{}, connect.NewError(connect.CodeUnauthenticated, errSignIn)
 	}
 	return v, nil
 }
