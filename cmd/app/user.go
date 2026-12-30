@@ -18,14 +18,17 @@ import (
 
 const userUsage = `usage: app user list
        app user disable|enable|delete --user <id>
+       app user recover --user <id> --remove google|email|all --email <address>
        app user sessions end --user <id>|--all`
 
 // userCommand is a parsed `app user` command line.
 type userCommand struct {
-	// name is list, disable, enable, delete or sessions end.
+	// name is list, disable, enable, delete, sessions end or recover.
 	name string
 	// user is unset for list and for sessions end --all.
 	user pgtype.UUID
+	// remove and email are those of recover.
+	remove, email string
 }
 
 // runUser runs the operator commands on users, as giftlist_owner.
@@ -71,6 +74,11 @@ func execUser(ctx context.Context, dsn string, c userCommand, logger *slog.Logge
 	case "delete":
 		ended, err = auth.DeleteUser(ctx, dsn, c.user, time.Now())
 		event = append(event, "ended_sessions", ended.Sessions, "revoked_invitations", ended.Invitations)
+	case "recover":
+		ended, err = auth.RecoverUser(ctx, dsn, c.user, c.remove, c.email, time.Now())
+		// The address is personal data: it is not logged.
+		event = append(event, "removed", c.remove,
+			"ended_sessions", ended.Sessions, "revoked_invitations", ended.Invitations)
 	case "sessions end":
 		var count int64
 		if c.user.Valid {
@@ -114,7 +122,7 @@ func parseUserCommand(args []string) (userCommand, bool) {
 	switch c.name {
 	case "list":
 		return c, len(args) == 0
-	case "disable", "enable", "delete":
+	case "disable", "enable", "delete", "recover":
 	case "sessions":
 		if len(args) == 0 || args[0] != "end" {
 			return none, false
@@ -128,8 +136,12 @@ func parseUserCommand(args []string) (userCommand, bool) {
 	flags.SetOutput(io.Discard)
 	user := flags.String("user", "", "")
 	var all *bool
-	if c.name == "sessions end" {
+	switch c.name {
+	case "sessions end":
 		all = flags.Bool("all", false, "")
+	case "recover":
+		flags.StringVar(&c.remove, "remove", "", "")
+		flags.StringVar(&c.email, "email", "", "")
 	}
 	if err := flags.Parse(args); err != nil || flags.NArg() != 0 {
 		return none, false
@@ -139,6 +151,14 @@ func parseUserCommand(args []string) (userCommand, bool) {
 	}
 	if err := c.user.Scan(*user); err != nil {
 		return none, false
+	}
+	if c.name == "recover" {
+		switch c.remove {
+		case auth.RemoveGoogle, auth.RemoveEmail, auth.RemoveAll:
+		default:
+			return none, false
+		}
+		return c, c.email != ""
 	}
 	return c, true
 }

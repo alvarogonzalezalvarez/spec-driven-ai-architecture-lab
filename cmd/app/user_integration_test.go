@@ -11,7 +11,7 @@ import (
 	"github.com/alvarogonzalezalvarez/spec-driven-ai-architecture-lab/internal/testdb"
 )
 
-func TestApp_02AC61_02AC70_TheOperatorManagesUsers(t *testing.T) {
+func TestApp_02AC61_02AC63_02AC70_TheOperatorManagesUsers(t *testing.T) {
 	d := testdb.Start(t)
 	if err := migrate.Run(t.Context(), d.OwnerDSN(), "up", io.Discard); err != nil {
 		t.Fatalf("migrate up: %v", err)
@@ -100,6 +100,28 @@ func TestApp_02AC61_02AC70_TheOperatorManagesUsers(t *testing.T) {
 	logged(stderr, `"command":"user enable"`, ana)
 	if stdout, _ = user("list"); stdout != want {
 		t.Errorf("after enable: %q", stdout)
+	}
+
+	recovery := func(address string) []string {
+		return []string{"recover", "--user", ana, "--remove", "all", "--email", address}
+	}
+	signIn(ana, "a")
+	_, stderr = user(recovery("  Ana.New@Example.com ")...)
+	logged(stderr, `"command":"user recover"`, ana, `"removed":"all"`, `"ended_sessions":1`)
+	if strings.Contains(strings.ToLower(stderr), "example.com") {
+		t.Errorf("the event holds an address: %s", stderr)
+	}
+	if got := id("SELECT subject FROM identities WHERE user_id = $1", ana); got != "ana.new@example.com" {
+		t.Errorf("email identity of %q", got)
+	}
+	for address, want := range map[string]string{
+		"luis@example.com": "belongs to another account",
+		"not an address":   "invalid email address",
+	} {
+		code, stdout, stderr := runApp(t, vars, append([]string{"user"}, recovery(address)...)...)
+		if code != 1 || stdout != "" || !strings.Contains(stderr, want) || strings.Contains(stderr, address) {
+			t.Errorf("recover to %q: exit %d, stderr %q; want %q", address, code, stderr, want)
+		}
 	}
 
 	_, stderr = user("delete", "--user", ana)

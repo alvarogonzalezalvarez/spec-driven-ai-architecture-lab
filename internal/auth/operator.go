@@ -23,8 +23,18 @@ const (
 	deadlockDetected = "40P01"
 )
 
-// ErrNoUser means there is no user with that ID.
-var ErrNoUser = errors.New("no such user")
+// The identities that a recovery removes.
+const (
+	RemoveGoogle = providerGoogle
+	RemoveEmail  = providerEmail
+	RemoveAll    = "all"
+)
+
+var (
+	// ErrNoUser means there is no user with that ID.
+	ErrNoUser = errors.New("no such user")
+	errRemove = errors.New("a recovery removes google, email or all")
+)
 
 // UserMembership is one line of `app user list`: a user in one family. Family,
 // Role and DisplayName are empty for a user without any.
@@ -44,12 +54,15 @@ type Ended struct {
 
 // ownerTx runs fn in one transaction of giftlist_owner, whose DSN is dsn.
 //
+// fn runs once more, so it must not keep state of an earlier run, in two cases.
 // An acceptance in flight can hold an invitation that the command revokes while
-// it waits for the user's lock. If PostgreSQL then ends the command's side of the
-// deadlock, fn runs once more, so it must not keep state of an earlier run.
+// it waits for the user's lock, and PostgreSQL may end the command's side of
+// that deadlock. Another transaction can take the address that a recovery is
+// about to store: the second run finds its owner.
 //
 // Errors are fixed messages with at most a SQLSTATE: the driver's text can
-// carry the connection settings. ErrNoUser passes as it is.
+// carry the connection settings. ErrNoUser and ErrAddressTaken pass as they
+// are.
 func ownerTx(ctx context.Context, dsn, command string, fn func(*sqlcgen.Queries) error) error {
 	connectCtx, cancel := context.WithTimeout(ctx, connectTimeout)
 	defer cancel()
@@ -65,10 +78,11 @@ func ownerTx(ctx context.Context, dsn, command string, fn func(*sqlcgen.Queries)
 		})
 	}
 	err = run()
-	if pgErr := (*pgconn.PgError)(nil); errors.As(err, &pgErr) && pgErr.Code == deadlockDetected {
+	if pgErr := (*pgconn.PgError)(nil); errors.As(err, &pgErr) &&
+		(pgErr.Code == deadlockDetected || pgErr.Code == uniqueViolation) {
 		err = run()
 	}
-	if err == nil || errors.Is(err, ErrNoUser) {
+	if err == nil || errors.Is(err, ErrNoUser) || errors.Is(err, ErrAddressTaken) {
 		return err
 	}
 	var pgErr *pgconn.PgError
@@ -184,6 +198,67 @@ func EndAllSessions(ctx context.Context, dsn string) (int64, error) {
 		return nil
 	})
 	return count, err
+}
+
+// RecoverUser recovers the account of a user who lost a Google account or a
+// mailbox (spec 02, "Account recovery"): it removes the identities that remove
+// names, makes address the email identity, ends every session and revokes the
+// pending invitations the user created. The operator has confirmed the address,
+// so no code proves it. ErrAddressTaken: it is another user's, and nothing
+// changed.
+func RecoverUser(
+	ctx context.Context, dsn string, user pgtype.UUID, remove, address string, now time.Time,
+) (Ended, error) {
+	var ended Ended
+	if remove != RemoveGoogle && remove != RemoveEmail && remove != RemoveAll {
+		return ended, errRemove
+	}
+	address, err := normalizeAddress(address)
+	if err != nil {
+		return ended, err
+	}
+	err = ownerTx(ctx, dsn, "user recover", func(q *sqlcgen.Queries) error {
+		if err := lockUser(ctx, q, user); err != nil {
+			return err
+		}
+		// First: it refuses a taken address before any write. It also replaces
+		// an earlier email identity, which is all that RemoveEmail asks for.
+		if _, err := setEmailIdentity(ctx, q, user, address); err != nil {
+			return err
+		}
+		if remove != RemoveEmail {
+			if err := removeGoogle(ctx, q, user); err != nil {
+				return err
+			}
+		}
+		var err error
+		ended, err = endUser(ctx, q, user, now)
+		return err
+	})
+	return ended, err
+}
+
+// removeGoogle deletes the Google identity of user, if any, and its address if
+// nothing else uses it.
+func removeGoogle(ctx context.Context, q *sqlcgen.Queries, user pgtype.UUID) error {
+	identities, err := q.ListIdentities(ctx, user)
+	if err != nil {
+		return fmt.Errorf("list identities: %w", err)
+	}
+	for _, i := range identities {
+		if i.Provider != providerGoogle {
+			continue
+		}
+		if err := q.DeleteIdentity(ctx, sqlcgen.DeleteIdentityParams{UserID: user, Provider: providerGoogle}); err != nil {
+			return fmt.Errorf("delete identity: %w", err)
+		}
+		if i.VerifiedEmail.Valid {
+			if err := q.DeleteUnusedAddress(ctx, i.VerifiedEmail.String); err != nil {
+				return fmt.Errorf("delete the address: %w", err)
+			}
+		}
+	}
+	return nil
 }
 
 // lockUser takes the user's lock and fails if there is no such user.

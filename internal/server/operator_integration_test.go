@@ -5,6 +5,7 @@ package server_test
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"testing"
 	"time"
 
@@ -43,7 +44,10 @@ func (f *signInFixture) usable(t *testing.T, token string) bool {
 	return setCookies(getPage(t, f.url+"/invite/"+token).header)[auth.InviteCookie] != nil
 }
 
-var operatorCommands = map[string]func(context.Context, string, pgtype.UUID) error{
+type operatorCommand func(context.Context, string, pgtype.UUID) error
+
+// accessCommands are those after which the user cannot sign in as before.
+var accessCommands = map[string]operatorCommand{
 	"disable": func(ctx context.Context, dsn string, user pgtype.UUID) error {
 		_, err := auth.DisableUser(ctx, dsn, user, time.Now())
 		return err
@@ -54,8 +58,18 @@ var operatorCommands = map[string]func(context.Context, string, pgtype.UUID) err
 	},
 }
 
+// operatorCommands are those that act on one user and end their sessions.
+var operatorCommands = map[string]operatorCommand{
+	"disable": accessCommands["disable"],
+	"delete":  accessCommands["delete"],
+	"recover": func(ctx context.Context, dsn string, user pgtype.UUID) error {
+		_, err := auth.RecoverUser(ctx, dsn, user, auth.RemoveAll, "recovered@example.com", time.Now())
+		return err
+	},
+}
+
 func TestOperator_02AC62_ADisabledOrDeletedUserGetsNoSession(t *testing.T) {
-	for name, command := range operatorCommands {
+	for name, command := range accessCommands {
 		t.Run(name, func(t *testing.T) {
 			f := newSignInFixture(t)
 			ann, gils := f.signedIn(t, "ann@example.com"), f.googled(t)
@@ -274,5 +288,139 @@ func TestOperator_02AC70_EnablingBringsNothingBack(t *testing.T) {
 	}
 	if !f.signedIn(t, "ann@example.com").alive(t) {
 		t.Error("the enabled user cannot sign in")
+	}
+}
+
+func TestOperator_02AC63_ARecoveredAccountSignsInWithTheNewAddressOnly(t *testing.T) {
+	for name, tc := range map[string]struct {
+		// lost is the address of the user before; google whether their identity
+		// is Google's.
+		lost, remove string
+		google       bool
+	}{
+		"a lost Google account": {gil.email, auth.RemoveGoogle, true},
+		"a lost mailbox":        {"ann@example.com", auth.RemoveEmail, false},
+		"both":                  {gil.email, auth.RemoveAll, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newSignInFixture(t)
+			var old *browser
+			if tc.google {
+				old = f.googled(t)
+			} else {
+				old = f.signedIn(t, tc.lost)
+			}
+			user := f.userID(t, tc.lost)
+			ended, err := auth.RecoverUser(t.Context(), f.ownerDSN(), user, tc.remove, "Back@Example.com", time.Now())
+			if err != nil || ended.Sessions != 1 {
+				t.Fatalf("RecoverUser: %+v, %v", ended, err)
+			}
+			if old.alive(t) {
+				t.Error("the old session still works")
+			}
+			if tc.google {
+				if got := f.browser().google(t, gil); got != outcomePage("needs_invitation") {
+					t.Errorf("the removed Google account: %q", got)
+				}
+			} else {
+				sent := len(f.mails.sent())
+				f.browser().ask(t, tc.lost)
+				if len(f.mails.sent()) != sent {
+					t.Error("a code was sent to the lost address")
+				}
+			}
+			if f.userID(t, "back@example.com") != user {
+				t.Error("the new address is not the user's")
+			}
+			if !f.signedIn(t, "back@example.com").alive(t) {
+				t.Error("the new address does not sign in")
+			}
+		})
+	}
+}
+
+func TestOperator_02AC63_AnAddressOfAnotherUserChangesNothing(t *testing.T) {
+	f := newSignInFixture(t)
+	f.invitationBy(t, gil.email, "by-gil")
+	b := f.googled(t)
+	before := f.everything(t)
+	_, err := auth.RecoverUser(t.Context(), f.ownerDSN(), f.userID(t, gil.email),
+		auth.RemoveAll, "ann@example.com", time.Now())
+	if !errors.Is(err, auth.ErrAddressTaken) {
+		t.Fatalf("RecoverUser: %v", err)
+	}
+	if after := f.everything(t); after != before {
+		t.Errorf("identities: %q, were %q", after, before)
+	}
+	if !b.alive(t) || !f.usable(t, "by-gil") {
+		t.Error("a session or an invitation was ended")
+	}
+}
+
+// Of a user with both identities, only those named go.
+func TestOperator_02AC63_OnlyTheNamedIdentitiesAreRemoved(t *testing.T) {
+	for _, remove := range []string{auth.RemoveEmail, auth.RemoveGoogle, auth.RemoveAll} {
+		for name, address := range map[string]string{
+			"one address": "ann@example.com", "two addresses": "other@example.com",
+		} {
+			t.Run(remove+", "+name, func(t *testing.T) {
+				f := newSignInFixture(t)
+				if address == "ann@example.com" {
+					f.giveAnnGoogle(t, address)
+				} else {
+					f.giveAnnOtherGoogle(t)
+				}
+				user := f.userID(t, "ann@example.com")
+				if _, err := auth.RecoverUser(t.Context(), f.ownerDSN(), user, remove,
+					"back@example.com", time.Now()); err != nil {
+					t.Fatalf("RecoverUser: %v", err)
+				}
+
+				// Read before Google signs in, which can change its address.
+				var addresses string
+				if err := f.owner.QueryRow(t.Context(), `SELECT string_agg(address, ',' ORDER BY address)
+					FROM verified_addresses WHERE user_id = $1`, user).Scan(&addresses); err != nil {
+					t.Fatal(err)
+				}
+				wantAddresses, wantGoogle := "back@example.com", outcomePage("needs_invitation")
+				if remove == auth.RemoveEmail {
+					// The Google identity keeps its address.
+					wantAddresses, wantGoogle = address+",back@example.com", "/"
+					if address > "back@example.com" {
+						wantAddresses = "back@example.com," + address
+					}
+				}
+				if addresses != wantAddresses {
+					t.Errorf("addresses %q, want %q", addresses, wantAddresses)
+				}
+				// A code for the lost address signs nobody in by email.
+				if got := f.count(t, "SELECT count(*) FROM identities WHERE subject = 'ann@example.com'"); got != 0 {
+					t.Error("the old email identity stayed")
+				}
+				if got := f.browser().google(t, person{sub: "sub-ann", email: address}); got != wantGoogle {
+					t.Errorf("by Google: %q, want %q", got, wantGoogle)
+				}
+			})
+		}
+	}
+}
+
+// Another transaction takes the address while the recovery stores it.
+func TestOperator_02AC63_AnAddressTakenMeanwhileChangesNothing(t *testing.T) {
+	f := newSignInFixture(t)
+	b := f.signedIn(t, "ann@example.com")
+	user := f.userID(t, "ann@example.com")
+	var err error
+	f.whileHeld(t, []string{`WITH u AS (INSERT INTO users DEFAULT VALUES RETURNING id)
+		INSERT INTO verified_addresses (address, user_id) SELECT 'back@example.com', id FROM u`}, nil,
+		func() {
+			_, err = auth.RecoverUser(context.Background(), f.ownerDSN(), user, auth.RemoveAll,
+				"back@example.com", time.Now())
+		})
+	if !errors.Is(err, auth.ErrAddressTaken) {
+		t.Fatalf("RecoverUser: %v", err)
+	}
+	if !b.alive(t) {
+		t.Error("the session ended")
 	}
 }

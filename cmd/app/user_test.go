@@ -7,7 +7,7 @@ import (
 
 const someUser = "0190a000-0000-7000-8000-000000000001"
 
-func TestApp_02AC61_UserUsageErrors(t *testing.T) {
+func TestApp_02AC61_02AC63_UserUsageErrors(t *testing.T) {
 	for name, args := range map[string][]string{
 		"no verb":            {"user"},
 		"unknown verb":       {"user", "create"},
@@ -19,6 +19,9 @@ func TestApp_02AC61_UserUsageErrors(t *testing.T) {
 		"sessions alone":     {"user", "sessions"},
 		"sessions no target": {"user", "sessions", "end"},
 		"both targets":       {"user", "sessions", "end", "--all", "--user", someUser},
+		"recover no remove":  {"user", "recover", "--user", someUser, "--email", "a@example.com"},
+		"recover bad remove": {"user", "recover", "--user", someUser, "--remove", "x", "--email", "a@example.com"},
+		"recover no email":   {"user", "recover", "--user", someUser, "--remove", "all"},
 	} {
 		code, stdout, stderr := runApp(t, nil, args...)
 		if code != 2 || stdout != "" || !strings.Contains(stderr, "usage:") {
