@@ -57,6 +57,20 @@ export const es = {
   copied: "Enlace copiado.",
   notFound: "Esta página no existe.",
   backHome: "Volver al inicio",
+  account: "Cuenta",
+  accountTitle: "Tu cuenta",
+  verifyIntro: (address: string) =>
+    `Para ver y cambiar tu cuenta, confirma que eres tú con un código enviado a ${address}.`,
+  noAddress:
+    "Tu cuenta no tiene ninguna dirección de correo verificada. Pide ayuda a quien administra la aplicación.",
+  sessions: "Sesiones abiertas",
+  thisSession: "Esta sesión",
+  unknownDevice: "Dispositivo desconocido",
+  signedInAt: (date: string) => `Iniciada: ${date}`,
+  lastUsedAt: (date: string) => `Último uso: ${date}`,
+  endSession: "Terminar",
+  endOtherSessions: "Cerrar las demás sesiones",
+  signOutEverywhere: "Cerrar todas las sesiones",
 };
 
 export type Messages = typeof es;

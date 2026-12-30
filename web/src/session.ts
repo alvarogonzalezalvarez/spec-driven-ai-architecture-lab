@@ -3,7 +3,7 @@ import { createConnectQueryKey, useQuery } from "@connectrpc/connect-query";
 import { matchQuery, QueryCache, QueryClient } from "@tanstack/react-query";
 import { AuthService } from "./gen/giftlist/auth/v1/auth_pb";
 
-const viewerKey = createConnectQueryKey({
+export const viewerKey = createConnectQueryKey({
   schema: AuthService.method.getViewer,
   cardinality: "finite",
 });

@@ -57,4 +57,18 @@ export const en: Messages = {
   copied: "Link copied.",
   notFound: "This page does not exist.",
   backHome: "Back to the start",
+  account: "Account",
+  accountTitle: "Your account",
+  verifyIntro: (address: string) =>
+    `To see and change your account, confirm that it is you with a code sent to ${address}.`,
+  noAddress:
+    "Your account has no verified email address. Ask whoever runs the app for help.",
+  sessions: "Open sessions",
+  thisSession: "This session",
+  unknownDevice: "Unknown device",
+  signedInAt: (date: string) => `Signed in: ${date}`,
+  lastUsedAt: (date: string) => `Last used: ${date}`,
+  endSession: "End",
+  endOtherSessions: "End the other sessions",
+  signOutEverywhere: "Sign out everywhere",
 };

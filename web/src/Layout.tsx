@@ -1,7 +1,7 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { useMutation } from "@connectrpc/connect-query";
 import { useQueryClient } from "@tanstack/react-query";
-import { Outlet } from "@tanstack/react-router";
+import { Link, Outlet } from "@tanstack/react-router";
 import { useContext } from "react";
 import { BrowserContext } from "./browser";
 import { AuthService } from "./gen/giftlist/auth/v1/auth_pb";
@@ -65,12 +65,18 @@ function SignOut() {
 
 export function Layout() {
   const viewer = useViewer();
+  const { t } = useI18n();
   return (
     <>
       <header>
         <h1>Giftlist</h1>
         <LanguageSwitch />
-        {viewer && <SignOut />}
+        {viewer && (
+          <>
+            <Link to="/account">{t.account}</Link>
+            <SignOut />
+          </>
+        )}
       </header>
       <main>
         <Outlet />
