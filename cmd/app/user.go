@@ -51,13 +51,15 @@ func runUser(
 	return 0
 }
 
-// execUser runs command and logs its security event, which names users by ID
-// only.
+// execUser runs command and logs its security event, also when it is refused or
+// fails. The event names users by ID only.
 func execUser(ctx context.Context, dsn string, c userCommand, logger *slog.Logger, stdout io.Writer) error {
 	event := []any{"command", "user " + c.name}
 	if c.user.Valid {
 		event = append(event, "user_id", c.user.String())
 	}
+	// What a failed command logs: it changed nothing, so no counts.
+	asked := len(event)
 	var ended auth.Ended
 	var err error
 	switch c.name {
@@ -92,6 +94,8 @@ func execUser(ctx context.Context, dsn string, c userCommand, logger *slog.Logge
 		err = errors.New("unknown command")
 	}
 	if err != nil {
+		// The messages are fixed ones, with no address or connection setting.
+		logger.WarnContext(ctx, "operator command", append(event[:asked], "failed", err.Error())...)
 		return err
 	}
 	logger.InfoContext(ctx, "operator command", event...)

@@ -122,6 +122,7 @@ func TestApp_02AC61_02AC63_02AC70_TheOperatorManagesUsers(t *testing.T) {
 		if code != 1 || stdout != "" || !strings.Contains(stderr, want) || strings.Contains(stderr, address) {
 			t.Errorf("recover to %q: exit %d, stderr %q; want %q", address, code, stderr, want)
 		}
+		logged(stderr, `"command":"user recover"`, ana, `"failed":`)
 	}
 
 	_, stderr = user("delete", "--user", ana)
