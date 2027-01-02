@@ -65,7 +65,7 @@ jobs:
           persist-credentials: false
 
       - name: Install toolchain (mise)
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
 
       # AC-21. The base is the PR's base commit or, on a push to main, the tip
       # before the push, so that the net change of the whole push is checked. It
@@ -124,7 +124,7 @@ jobs:
           persist-credentials: false
 
       - name: Install toolchain (mise)
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
 
       - name: Cache Go modules and build
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -188,7 +188,7 @@ jobs:
 
       # For mise run build:image, which runs go version -m on the image binary.
       - name: Install toolchain (mise)
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
 
       # Recorded because results depend on them (image .Size, exit codes, --wait).
       - name: Docker environment
